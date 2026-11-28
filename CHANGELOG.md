@@ -1,3 +1,15 @@
+## 2.3.3
+
+### 安全加固与稳定性修复
+- **代理凭据脱敏（高危隐私修复）**：`lib/shared/net.js` 导出 `redactProxyUrl`，`lib/cn/index.js` 与 `lib/intl/index.js` 在 `/status` 返回 `proxyUrl` 前剥离嵌入的 `username:password`，防止带账密代理在状态接口与前端页面中明文泄露。
+- **代理请求安全与稳定性加固（`lib/shared/net.js`）**：
+  - `createProxyFetch` 跟随 `3xx` 重定向时强制校验目标协议仅允许 `http:` / `https:`，阻断非 HTTP 协议跳转。
+  - 默认附加 `Accept-Encoding: identity`，避免上游返回压缩响应导致 Node 原生请求 JSON 解析失败。
+  - 为代理响应体增加 `8 MiB` 上限与 `30s` 兜底超时，防止超大流 OOM 或黑洞代理永久挂起。
+  - 为 SOCKS5 握手（`4 KiB`）与连通性探测响应头（`16 KiB`）增加缓冲上限，防止异常端口持续发垃圾数据耗尽内存。
+- **SOCKS5 IPv6 目标支持**：`openSocks5Tunnel` 剥离 IPv6 字面量方括号并实现 RFC 1928 `ATYP=0x04`（16 字节 IPv6 编码，兼容压缩格式与 IPv4 映射格式）。
+- **前端外链协议防御性校验**：`lib/client.js` 校验 `bal?.officialHome` 仅允许 `https://` 协议，否则回退内置官方地址。
+
 ## 2.3.2
 
 ### 修复与体验优化
