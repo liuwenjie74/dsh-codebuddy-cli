@@ -1,18 +1,27 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import net from 'node:net'
 import { readFile } from 'node:fs/promises'
 import { probeRegionConnectivity, createProxyFetch } from '../lib/shared/net.js'
 import { createAccountMaintenance } from '../lib/shared/account-maintenance.js'
 
 test('probeRegionConnectivity does not silently fall back to direct fetch on socks5 proxy', async () => {
-  // 2.3.2 really tunnels through SOCKS5, so a dead or non-SOCKS5 endpoint on 7897
-  // fails as PROBE_FAILED (refused/handshake) or PROBE_TIMEOUT (socket held open)
-  // depending on the host. The invariant is: never a silent direct-fetch success.
-  const res = await probeRegionConnectivity({ region: 'intl', proxyUrl: 'socks5://127.0.0.1:7897', timeoutMs: 1200 })
+  // 2.3.2 really tunnels through SOCKS5, so an unreachable SOCKS5 endpoint must fail
+  // loudly instead of being bypassed by a direct fetch. Bind an ephemeral port and
+  // close it first: the probe then hits a guaranteed-refused port on any host (a
+  // hardcoded 7897 may host a working proxy on a developer machine).
+  const probePort = await new Promise((resolve) => {
+    const server = net.createServer()
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address()
+      server.close(() => resolve(port))
+    })
+  })
+  const res = await probeRegionConnectivity({ region: 'intl', proxyUrl: `socks5://127.0.0.1:${probePort}`, timeoutMs: 2000 })
   assert.equal(res.ok, false)
   assert.ok(['PROBE_FAILED', 'PROBE_TIMEOUT'].includes(res.code), `unexpected code ${res.code}`)
   assert.equal(typeof res.message, 'string')
-  assert.equal(res.viaProxy, 'socks5://127.0.0.1:7897')
+  assert.equal(res.viaProxy, `socks5://127.0.0.1:${probePort}`)
 })
 
 test('createProxyFetch returns fallback when proxyUrl is empty or non-http and returns wrapper for http proxy', () => {
