@@ -1,0 +1,58 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { probeRegionConnectivity, createProxyFetch } from '../lib/shared/net.js'
+import { createAccountMaintenance } from '../lib/shared/account-maintenance.js'
+
+test('probeRegionConnectivity does not silently fall back to direct fetch on socks5 proxy', async () => {
+  const res = await probeRegionConnectivity({ region: 'intl', proxyUrl: 'socks5://127.0.0.1:7897' })
+  assert.equal(res.ok, false)
+  assert.equal(res.code, 'PROBE_FAILED')
+  assert.match(res.message, /SOCKS5/u)
+  assert.equal(res.viaProxy, 'socks5://127.0.0.1:7897')
+})
+
+test('createProxyFetch returns fallback when proxyUrl is empty or non-http and returns wrapper for http proxy', () => {
+  const dummy = async () => ({ ok: true })
+  assert.equal(createProxyFetch('', dummy), dummy)
+  assert.equal(createProxyFetch('http://127.0.0.1:7897', dummy), dummy)
+  assert.equal(createProxyFetch('socks5://127.0.0.1:7897'), fetch)
+  const wrapped = createProxyFetch('http://127.0.0.1:7897')
+  assert.equal(typeof wrapped, 'function')
+  assert.notEqual(wrapped, fetch)
+})
+
+test('keepaliveAccount preserves device grant failure when CLI refresh is deferred by active calls', async () => {
+  const fakeQuotaStore = {
+    read: async () => ({ source: 'device', refreshToken: 'rt-1', accessToken: 'at-1', expiresAt: 0 }),
+    write: async () => {}
+  }
+  const maint = createAccountMaintenance({
+    region: 'intl',
+    quotaStore: fakeQuotaStore,
+    getAccounts: () => ({ snapshot: async () => ({ accounts: [] }) }),
+    getConfig: () => ({}),
+    getActiveCalls: () => 2,
+    fetchImpl: async () => ({ status: 401, text: async () => JSON.stringify({ msg: 'expired' }) })
+  })
+  const res = await maint.keepaliveAccount({ accountId: 'acc-1' }, { allowCliRefresh: true })
+  assert.equal(res.ok, false)
+  assert.equal(res.keepalive.deferred, true)
+  assert.match(res.message, /顺延/u)
+})
+
+test('2.3.1 client fixes rename Save/Cancel labels, sticky Discard label, Toast reset, and backend channelLabel/proxy stripping', async () => {
+  const client = await readFile('lib/client.js', 'utf8')
+  assert.match(client, /setTimeout\(\(\) => \{ setNotice\(''\); setToastDismissed\(''\) \}, 4500\)/u)
+  assert.match(client, /zhAcct \? '保存' : 'Save'/u)
+  assert.match(client, /zhAcct \? '取消' : 'Cancel'/u)
+  assert.match(client, /放弃修改/u)
+  for (const reg of ['cn', 'intl']) {
+    const imgProc = await readFile(`lib/${reg}/cli-image-process.js`, 'utf8')
+    const rt = await readFile(`lib/${reg}/cli-runtime.js`, 'utf8')
+    assert.match(imgProc, /channelLabel = 'CLI 图片通道'/u)
+    assert.match(rt, /'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY'/u)
+  }
+  const cnProc = await readFile('lib/cn/cli-process.js', 'utf8')
+  assert.match(cnProc, /const abortedError = \(\) =>/u)
+})

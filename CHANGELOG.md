@@ -1,5 +1,15 @@
 # 更新记录 / Changelog
 
+## 2.3.1 - 2026-11-28
+
+- 修复：账号行内「改备注」及当前主账号「改备注」的确认/取消按钮文案不再误用「保存设置 / 取消移出」，统一改为清晰的「保存 / 取消」；同时将吸底未保存草稿条的取消按钮修正为「放弃修改」。
+- 修复：右下角 Toast 短提示在 4.5 秒自动消失或手动关闭时直接清空 `notice`，彻底修复连续触发相同短提示（如连续点击「复制此条」或「保存」）第二次不再弹出的 Bug。
+- 修复：`lib/shared/net.js` 的 `probeRegionConnectivity` 在填写 `socks5://` / `socks5h://` 代理时不再静默回落直连并误报 `viaProxy`，改为明确提示连通性探测仅支持 HTTP/HTTPS 代理（SOCKS5 仍正常注入 CLI 子进程）。
+- 新增：`lib/shared/net.js` 新增零依赖 `createProxyFetch`，并将其接入双区余额读取、设备授权、每日签到与令牌续期（`lib/{cn,intl}/index.js`、`lib/shared/account-maintenance.js`），实现配置 `proxyUrl` 后全链路代理闭环。
+- 修复：`lib/shared/account-maintenance.js` 中 `keepaliveAccount` 在活跃调用顺延 CLI 凭据续期时，若前一步设备授权续期已失败则保留失败结果而非覆盖为成功。
+- 修复：`lib/{cn,intl}/cli-runtime.js` 与 `lib/shared/accounts.js` 注入自定义 `proxyUrl` 时先按大小写不敏感剔除原有 `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`，避免 Windows 环境变量大小写冲突。
+- 修复：双区 `cli-image-process.js` 支持动态 `channelLabel`（纯文本流式模式传入「CLI 流式通道」，不再硬编码提示「CLI 图片通道」）；国内版 `lib/cn/cli-process.js` 对齐国际版，在 `ABORTED` 时同步提取 `stderr` 中的 401/402/502 上游错误分类。
+
 ## 2.3.0 - 2026-11-28
 
 - 变更（包名与产物命名）：包名与发布 tarball 统一由 `dsh-dkn-codebuddy-cli` 更名为 `dsh-codebuddy-cli`（本次产出 `dsh-codebuddy-cli-2.3.0.tgz`），同步更新 `package.json`、`cordis.patch.yml`、`lib/client.js`、`test/coexist.test.js` 与中英文文档；插件组件 ID（`llm-codebuddy-cli-cn` / `llm-codebuddy-cli-intl`）与提供方 ID 保持不变。

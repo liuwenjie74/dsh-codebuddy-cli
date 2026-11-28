@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { PLUGIN_VERSION } from '../lib/shared/version.js'
 import * as cnHttp from '../lib/cn/local-http.js'
 import * as intlHttp from '../lib/intl/local-http.js'
 import * as cnPrefs from '../lib/cn/model-prefs.js'
@@ -11,7 +12,7 @@ import * as intlResp from '../lib/intl/model-response.js'
 test('2.3.0 package rename and shared-module thin wrappers preserve regional boundaries', async () => {
   const pkg = JSON.parse(await readFile('package.json', 'utf8'))
   assert.equal(pkg.name, 'dsh-codebuddy-cli')
-  assert.equal(pkg.version, '2.3.0')
+  assert.equal(pkg.version, PLUGIN_VERSION)
 
   const patchYml = await readFile('cordis.patch.yml', 'utf8')
   assert.equal(patchYml.includes('dsh-dkn-' + 'codebuddy-cli'), false)
@@ -42,7 +43,7 @@ test('2.3.0 wires watchdog, stream mode, probeNetwork proxy guard, and all 6 fro
   assert.match(client, /const Chip = React\.memo\(/u)
   assert.match(client, /const memoModels = React\.useMemo\(/u)
   assert.match(client, /const memoLogs = React\.useMemo\(/u)
-  assert.match(client, /setTimeout\(\(\) => setToastDismissed\(notice\), 4500\)/u)
+  assert.match(client, /setTimeout\(\(\) => \{\s*setNotice\(''\);\s*setToastDismissed\(''\)\s*\}, 4500\)/u)
   assert.match(client, /entry\.controlClass \? '#94a3b8' : entry\.state === 'error' \? '#ef4444' : '#10b981'/u)
   assert.match(client, /复制此条/u)
   assert.match(client, /savePref\('textStreamMode'/u)
