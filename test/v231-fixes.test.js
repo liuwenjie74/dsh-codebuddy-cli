@@ -5,10 +5,13 @@ import { probeRegionConnectivity, createProxyFetch } from '../lib/shared/net.js'
 import { createAccountMaintenance } from '../lib/shared/account-maintenance.js'
 
 test('probeRegionConnectivity does not silently fall back to direct fetch on socks5 proxy', async () => {
-  const res = await probeRegionConnectivity({ region: 'intl', proxyUrl: 'socks5://127.0.0.1:7897' })
+  // 2.3.2 really tunnels through SOCKS5, so a dead or non-SOCKS5 endpoint on 7897
+  // fails as PROBE_FAILED (refused/handshake) or PROBE_TIMEOUT (socket held open)
+  // depending on the host. The invariant is: never a silent direct-fetch success.
+  const res = await probeRegionConnectivity({ region: 'intl', proxyUrl: 'socks5://127.0.0.1:7897', timeoutMs: 1200 })
   assert.equal(res.ok, false)
-  assert.equal(res.code, 'PROBE_FAILED')
-  assert.match(res.message, /SOCKS5/u)
+  assert.ok(['PROBE_FAILED', 'PROBE_TIMEOUT'].includes(res.code), `unexpected code ${res.code}`)
+  assert.equal(typeof res.message, 'string')
   assert.equal(res.viaProxy, 'socks5://127.0.0.1:7897')
 })
 
@@ -16,7 +19,7 @@ test('createProxyFetch returns fallback when proxyUrl is empty or non-http and r
   const dummy = async () => ({ ok: true })
   assert.equal(createProxyFetch('', dummy), dummy)
   assert.equal(createProxyFetch('http://127.0.0.1:7897', dummy), dummy)
-  assert.equal(createProxyFetch('socks5://127.0.0.1:7897'), fetch)
+  assert.notEqual(createProxyFetch('socks5://127.0.0.1:7897'), fetch)
   const wrapped = createProxyFetch('http://127.0.0.1:7897')
   assert.equal(typeof wrapped, 'function')
   assert.notEqual(wrapped, fetch)

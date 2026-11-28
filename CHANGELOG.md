@@ -1,3 +1,15 @@
+## 2.3.2
+
+### 修复与体验优化
+- **国际版词表修正**：修复 `locales/intl.zh.json` 与 `locales/intl.en.json` 中 `accountAdded`、`accountGuideSteps` 误写为 `Chinese Site` 的问题，统一更正为 `International Site`，并重建客户端词表。
+- **零依赖 SOCKS5 / SOCKS5H 代理隧道**：`lib/shared/net.js` 实现基于 Node 原生 `net.connect` 的 RFC 1928 / RFC 1929 SOCKS5 握手（支持无鉴权与用户名/密码鉴权、IPv4 与域名 `ATYP=0x03`），使连通性探测 `probeRegionConnectivity` 以及 `createProxyFetch`（额度读取、设备授权、签到、续期）完整支持 `http://`、`https://`、`socks5://`、`socks5h://` 四种代理协议。
+- **代理请求 3xx 重定向跟随**：`createProxyFetch` 新增最多 5 跳的 HTTP `301/302/303/307/308` 自动跟随（支持 `redirect: 'manual'`，跨源重定向自动剥离 `Authorization` 头）。
+- **前端交互打磨（`lib/client.js`）**：
+  - 账号内联「改备注」输入框自动聚焦（`autoFocus`）。
+  - 账号行「改备注」与「移出列表」二次确认状态互斥，展开其一时自动收起另一项。
+  - 修改 `proxyUrl` 输入框或点击「放弃修改」时自动清除旧的连通性探测结果 `netProbe`，避免过时测速误导。
+  - 用量页「最近失败记录」卡片直接展示 `firstByteMs`（首包耗时 / 无首包总耗时）、`streamPhase` 与 `noticeClass`，便于快速区分死节点断流与长思考超时。
+
 # 更新记录 / Changelog
 
 ## 2.3.1 - 2026-11-28
