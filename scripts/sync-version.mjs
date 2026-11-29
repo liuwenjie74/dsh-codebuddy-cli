@@ -58,6 +58,25 @@ for (const [file, pattern] of constTargets) {
   console.log(`[sync] ${file}: ${found[2]} -> ${version}`)
 }
 
+// ---- 1b. package-lock.json 根包版本同步 ----
+try {
+  const lockRaw = await read('package-lock.json')
+  const lockJson = JSON.parse(lockRaw)
+  const lockChanged = lockJson.version !== version || (lockJson.packages?.[''] && lockJson.packages[''].version !== version)
+  if (lockChanged) {
+    if (checkOnly) {
+      errors.push(`package-lock.json: 根版本 (${lockJson.version}) 与 package.json (${version}) 不一致`)
+    } else {
+      lockJson.version = version
+      if (lockJson.packages?.['']) lockJson.packages[''].version = version
+      await write('package-lock.json', `${JSON.stringify(lockJson, null, 2)}\n`)
+      console.log(`[sync] package-lock.json: -> ${version}`)
+    }
+  }
+} catch {
+  // 允许无 lockfile 场景跳过
+}
+
 // ---- 2. 文档里的版本与下载链接 ----
 const docTargets = ['README.md', 'README.en.md', 'docs/安装与迁移.md', 'docs/MIGRATION.en.md']
 // 版本号不能只认 1.x：升到 2.0.0 之后，写死主版本会让 README 与两份迁移文档停在
@@ -68,7 +87,6 @@ const docTargets = ['README.md', 'README.en.md', 'docs/安装与迁移.md', 'doc
 // 22.19.0 另有天然保护：候选起点前是数字，lookbehind 不成立。
 const UNRELATED_VERSIONS = new Set([
   '2.174.0', '2.177.0', '2.185.0', // ACCOUNT_CLI_VERSIONS：多账号隔离核查过的官方 CLI 版本
-  '0.2.0', '0.2.2', // model-catalog.js 的 ACP clientInfo 版本，不是插件版本
   // shared/quota-client.js 的设备授权 UA：这是冒充的官方客户端版本号，属协议数据；
   // 改掉会让授权与计费请求的指纹偏离官方客户端，可能直接被上游拒绝。
   '2.63.2'

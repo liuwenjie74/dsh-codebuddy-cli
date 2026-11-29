@@ -36,10 +36,14 @@ const args = process.argv.slice(2)
 const mode = args.includes('--from-client') ? 'from' : args.includes('--check') ? 'check' : 'write'
 const errors = []
 
-// 从对象字面量起点截到行尾，交给 new Function 求值。
-// 只接受纯字面量（全部是字符串键值），求值失败即认为候选收尾行不对，继续向后找。
+// 从对象字面量起点截到行尾，剥离生成横幅注释行后用 JSON.parse 安全解析（零动态代码执行）。
 function valueOf(text) {
-  return new Function('return (' + text.slice(text.indexOf('{')) + ')')()
+  const jsonText = text
+    .slice(text.indexOf('{'))
+    .split('\n')
+    .filter((line) => !/^\s*\/\//u.test(line))
+    .join('\n')
+  return JSON.parse(jsonText)
 }
 
 function locate(lines, name) {

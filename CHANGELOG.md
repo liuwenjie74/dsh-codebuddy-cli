@@ -1,4 +1,30 @@
-## 2.3.3
+# 更新记录 / Changelog
+
+## 2.3.4 - 2026-11-29
+
+### 安全加固（P0）
+- **阻断带账密代理落盘 `login.ps1`（`lib/shared/accounts.js`、`lib/shared/net.js`）**：新增 `hasProxyCredentials()`，当 `proxyUrl` 内嵌 `username:password` 时禁止将明文代理凭据写入磁盘 `login.ps1` 脚本（运行时子进程内存环境仍正常注入），彻底兑现本地脚本零凭据承诺。
+- **跨源重定向敏感头剥离与 SSRF/降级拦截（`lib/shared/net.js`）**：`createProxyFetch` 在跟随跨源 `3xx` 重定向时，除 `Authorization` 外同步剥离 `X-Refresh-Token`、`Cookie`、`Proxy-Authorization`、`X-User-Id`、`X-Enterprise-Id`、`X-Tenant-Id` 等全部鉴权与身份请求头；同时拦截 `https:` 向 `http:` 的降级跳转及跨源跳往本地回环/私网/链路本地地址（`127.0.0.0/8`、`169.254.0.0/16`、`::1` 等）。
+
+### 稳定性与双区一致性修复（P1）
+- **安装器代理接入与脚本校验（`lib/{cn,intl}/cli-runtime.js`）**：`ensureCli` 下载官方安装脚本时接入 `createProxyFetch(config.proxyUrl)`，并增加 UTF-8 合法性、空内容、二进制 `\0` 字节与网关 HTML 错误页拦截校验。
+- **用量存储冷启动竞态与目录统一（`lib/shared/usage-store.js`）**：修复 `ready` 异步加载覆盖启动窗口期内存增量记录的竞态问题；将国内版用量目录统一对齐至 `dsh-codebuddy-cli-cn/usage`（自动无损读取并迁移旧 `dsh-codebuddy-cli/usage` 历史数据）；补齐目录与文件 `lstat` 符号链接拦截，并将时间窗口查询优化为 `O(log N)` 二分切片。
+- **CLI 凭据续期优选逻辑修复（`lib/shared/cli-credentials.js`）**：修复 `refreshCliCredentialFile` 未消费 `localOnly` 参数及盲目 `break` 取首个 `.info` 文件的缺陷，改为按本区域名精确匹配优先、未过期优先排序选出最佳可续期凭据。
+- **代理连接健壮性加固（`lib/shared/net.js`）**：修复代理用户名/密码含未编码 `%` 时 `decodeURIComponent` 抛出 `URIError` 的问题；为 `probeViaProxy` 完整透传 `AbortSignal` 并在中止/超时分支销毁底层隧道与 TLS Socket。
+- **国内/国际双通道逻辑对齐与插件生命周期清理（`lib/{cn,intl}/*`）**：
+  - 国际版 `cliOutputError` 补齐 `CLI_TOOL_PROTOCOL_ERROR` 原生工具误调识别规则；
+  - 国际版预检 `ABORTED` 严格遵循 `logLevel` 控制并同步写入 `usage-store`；
+  - 国际版诊断单次失败采样 `armCapture` 排除 `IMAGE_OFFLOAD_REQUIRED` 控制事件；
+  - 国内版 `/status?checkCli=1` 补齐独立账号 `assertReady` 预检以正确更新 `accountError`；
+  - 国际版 `outputSchema` 补齐原生 `StructuredOutput` 协议约束 `description`；
+  - 双区 `index.js` 改为惰性初始化 `quotaStore`，并在插件卸载 `effect` 中排空并发等待队列 `slotWaiters`、重置计数器并刷盘释放 `usageStore`。
+- **锁文件与发布工作流门禁对齐（`package-lock.json`、`.github/workflows/release.yml`）**：同步 `package-lock.json` 中 `engines.dsh` 与 `@deepseek-ai/dsh-*` 对等依赖版本范围至 `>=0.2.1-rc.2 <0.5.0-0`；CI `release.yml` 升级执行 `npm run check:all` 完整覆盖版本、词表与链接门禁。
+
+### 性能与体验优化（P2）
+- **前端细节修复与防护（`lib/client.js`、`locales/*`）**：修复【账号管理】底部「查看多账号使用指南」误渲染 `accountRemoved` 文案的问题，补齐双区完整指南外链；为设置页动作请求增加超时保护与卸载守卫，移除账号时同步清理前端余额/缓存状态；为 CSV 导出增加公式前缀（`=+\-@`）转义防护。
+- **性能与工程瘦身**：`accounts.js` 增加基于 `mtimeMs + size` 的索引缓存与单次请求内 `route -> assertReady` 校验复用；`request.js` 内联图片扫描增加快速短路；`diagnostics.js` 补齐符号链接拦截、采样高敏凭据脱敏与按比例批量裁剪；`build-client-locales.mjs` 移除 `new Function` 改用纯 `JSON.parse`；双区 `model-catalog.js` 的 `clientVersion` 对齐 `PLUGIN_VERSION` 并将 `accountHome`、`proxyUrl` 纳入缓存键；清理 4 份词表中废弃的旧版 `guide*` 静态大段词条，精简客户端 bundle 体积。
+
+## 2.3.3 - 2026-11-29
 
 ### 安全加固与稳定性修复
 - **代理凭据脱敏（高危隐私修复）**：`lib/shared/net.js` 导出 `redactProxyUrl`，`lib/cn/index.js` 与 `lib/intl/index.js` 在 `/status` 返回 `proxyUrl` 前剥离嵌入的 `username:password`，防止带账密代理在状态接口与前端页面中明文泄露。
@@ -10,7 +36,7 @@
 - **SOCKS5 IPv6 目标支持**：`openSocks5Tunnel` 剥离 IPv6 字面量方括号并实现 RFC 1928 `ATYP=0x04`（16 字节 IPv6 编码，兼容压缩格式与 IPv4 映射格式）。
 - **前端外链协议防御性校验**：`lib/client.js` 校验 `bal?.officialHome` 仅允许 `https://` 协议，否则回退内置官方地址。
 
-## 2.3.2
+## 2.3.2 - 2026-11-28
 
 ### 修复与体验优化
 - **国际版词表修正**：修复 `locales/intl.zh.json` 与 `locales/intl.en.json` 中 `accountAdded`、`accountGuideSteps` 误写为 `Chinese Site` 的问题，统一更正为 `International Site`，并重建客户端词表。
@@ -21,8 +47,6 @@
   - 账号行「改备注」与「移出列表」二次确认状态互斥，展开其一时自动收起另一项。
   - 修改 `proxyUrl` 输入框或点击「放弃修改」时自动清除旧的连通性探测结果 `netProbe`，避免过时测速误导。
   - 用量页「最近失败记录」卡片直接展示 `firstByteMs`（首包耗时 / 无首包总耗时）、`streamPhase` 与 `noticeClass`，便于快速区分死节点断流与长思考超时。
-
-# 更新记录 / Changelog
 
 ## 2.3.1 - 2026-11-28
 
