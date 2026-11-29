@@ -54,3 +54,4 @@ c3cbbe82baed26cf54caa413b6fa0b51786a3a1f09527db5a42e4a31b3212bcf  dsh-dkn-codebu
 d3e002eee2d4417a6810e7f9798cfb4d1c19c1e61f8606ce0634549b757c17b2  dsh-codebuddy-cli-2.3.1.tgz
 c222ea2af52b244fb3f031a570a035dbe2101d7f0ac674913879b9fe71ba7a11  dsh-codebuddy-cli-2.3.2.tgz
 43e2ffd80a2c898e8a95ecd7ab9538157f9c3da9a3feace9cc5dd99af4dbb971  dsh-codebuddy-cli-2.3.3.tgz
+4259c22217ca1b785bfd06c97c77198a1dd66685f3b010f7bf19b033f52eb47f  dsh-codebuddy-cli-2.3.4.tgz
