@@ -235,3 +235,37 @@ test('P1-5 & P2-2 & P2-5: 国际版原生工具错误识别、IMAGE_OFFLOAD 不�
   assert.match(clientCode, /const safeCsvCell =/u)
   assert.match(clientCode, /t\('accountGuideUrl'\)/u)
 })
+
+test('方案A收口：前端无未受控裸 fetch、setup 轮询支持卸载中止、release 脚本无 shell:true 且死词条已清理', async () => {
+  const clientCode = await readFile('lib/client.js', 'utf8')
+  // 所有组件内 fetch 调用必须要么带 signal（Effect 级别 AbortController），要么走 fetchBounded
+  const rawFetchLines = clientCode
+    .split('\n')
+    .map((line, idx) => ({ line: line.trim(), num: idx + 1 }))
+    .filter(({ line }) => /\bfetch\(/.test(line) && !/fetchBounded\(/.test(line))
+  for (const hit of rawFetchLines) {
+    const allowed = /signal:/.test(hit.line) || /typeof AbortController !== 'function'/.test(hit.line)
+    assert.equal(allowed, true, `lib/client.js:${hit.num} 存在未受控的裸 fetch: ${hit.line}`)
+  }
+
+  // 验证 setup 轮询已接入 mountedRef.current 与 sleepBounded
+  const setupStart = clientCode.indexOf('const setup = async () => {')
+  const setupEnd = clientCode.indexOf('const checkCli = async () => {', setupStart)
+  const setupBody = clientCode.slice(setupStart, setupEnd)
+  assert.match(setupBody, /mountedRef\.current/u)
+  assert.match(setupBody, /sleepBounded\(/u)
+  assert.match(setupBody, /fetchBounded\(statusUrl/u)
+
+  // 验证 release.mjs 不再使用 shell: true（消除 Node 24 DEP0190 警告）
+  const releaseScript = await readFile('scripts/release.mjs', 'utf8')
+  assert.equal(releaseScript.includes('shell: true'), false)
+  assert.match(releaseScript, /cross-spawn/u)
+
+  // 验证国际版词表不再残留 guideCliError / guideLocalSize / guideSize 死键
+  for (const file of ['locales/intl.zh.json', 'locales/intl.en.json']) {
+    const data = JSON.parse(await readFile(file, 'utf8'))
+    for (const deadKey of ['guideCliError', 'guideCliErrorTitle', 'guideLocalSize', 'guideLocalSizeTitle', 'guideSize', 'guideSizeTitle']) {
+      assert.equal(Object.hasOwn(data, deadKey), false, `${file} 不应再残留死词条 ${deadKey}`)
+    }
+  }
+})

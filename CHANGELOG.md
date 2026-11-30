@@ -1,5 +1,18 @@
 # 更新记录 / Changelog
 
+## 2.3.5 - 2026-11-30
+
+### 稳定性与前端收口
+- **前端全量请求超时与卸载中止（`lib/client.js`）**：将剩余 10 处裸 `fetch()`（`preflight`、`quotaAction`、`setup` 轮询、`checkCli`、`probeNetwork`、`accountAction`、`postAccounts`、`confirmAccountLogin`、`runMaintenance` 状态刷新、`logRequest`）统一接入 `fetchBounded` 超时保护与 `abortControllersRef` 组件卸载自动中止，补全 `mountedRef.current` 状态守卫。
+- **安装轮询安全中止（`lib/client.js`）**：新增 `sleepBounded`，`setup()` 安装轮询循环在组件卸载时可立即退出，不再在后台继续轮询或触发已卸载组件的状态写入。
+
+### 文档与工程卫生
+- **六份核心文档校订（`docs/`）**：
+  - 修正 `docs/安装与迁移.md` 与 `docs/MIGRATION.en.md` 中历史预览版本号被误同步的问题，移除残留的内部研发代号；
+  - 全面对齐 `docs/intl/多账号使用指南.md` 与 `docs/intl/ACCOUNT_GUIDE.en.md` 至现行实现（裸模型 ID 路由、90 天持久化用量统计、`.info` 凭据读取用途说明、30 秒 + PID 存活探测的过期锁自动接管）；
+  - 更新 `docs/cn/工具适配范围.md` 与 `docs/cn/TOOL_COMPATIBILITY.en.md` 中过时的旧版本与静态用例数表述。
+- **死词条清理与跨平台构建卫生**：清理 `locales/intl.{zh,en}.json` 残留的 6 条旧 `guide*` 词条并重建客户端词表；`scripts/release.mjs` 打包改用 `cross-spawn` 移除 `shell: true` 消除 Node 24 `DEP0190` 弃用警告；新增 `.gitattributes` 统一跨平台行尾规范。
+
 ## 2.3.4 - 2026-11-29
 
 ### 安全加固（P0）

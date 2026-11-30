@@ -2,7 +2,7 @@
 
 [简体中文](工具适配范围.md) · [Home](../../README.en.md)
 
-For China 0.3.4. Tool names and argument schemas come from DSH at request time; there is no screenshot-tool name allowlist. DSH owns tool execution, permissions and history. Image support does not install a capture tool.
+Applies to the China channel (tool image attachments supported since 0.3.4 and maintained in current combined releases). Tool names and argument schemas come from DSH at request time; there is no screenshot-tool name allowlist. DSH owns tool execution, permissions and history. Image support does not install a capture tool.
 
 | Tool or result | Supported | Remaining limits |
 |---|---|---|
@@ -24,8 +24,8 @@ Uploads and tool images share one budget: at most 5 retained images, each conver
 
 ## Troubleshooting and validation
 
-Upgrade to 0.3.4 and restart for old tool-image errors. `IMAGE_TOOL_CALL_INVALID` means the producing tool/bridge omitted its call identity. `IMAGE_MODEL_UNSUPPORTED` requires a declared image model; `IMAGE_READ_FAILED` requires a fresh attachment; `IMAGE_OFFLOAD_REQUIRED` asks DSH to offload older occurrences. `CLI_LOCAL_PERMISSION_DENIED` means official CLI configuration/cache directory permissions need attention, even when its version command succeeds.
+Upgrade to the latest combined release and restart DSH for old tool-image errors. `IMAGE_TOOL_CALL_INVALID` means the producing tool/bridge omitted its call identity. `IMAGE_MODEL_UNSUPPORTED` requires a declared image model; `IMAGE_READ_FAILED` requires a fresh attachment; `IMAGE_OFFLOAD_REQUIRED` asks DSH to offload older occurrences. `CLI_LOCAL_PERMISSION_DENIED` means official CLI configuration/cache directory permissions need attention, even when its version command succeeds.
 
-All 79 automated checks pass. Three official CLI 2.174.0 / deepseek-v4.1-flash adapter calls passed with synthetic tool images: tool-only, mixed upload/tool images, and a failed tool with a visible image. The attachment service was an isolated test implementation. No real desktop was captured, and actual desktop/browser/third-party capture-tool UI flows remain unverified.
+The automated test suite covers tool provenance, mixed histories, offloading, cancellation, error frames, native output and log privacy. Three official CLI 2.174.0 / deepseek-v4.1-flash adapter calls passed with synthetic tool images: tool-only, mixed upload/tool images, and a failed tool with a visible image. The attachment service was an isolated test implementation. No real desktop was captured, and actual desktop/browser/third-party capture-tool UI flows remain unverified.
 
 [Fixed DSH image implementation](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.1-rc.3/packages/llm/llm-deepseek/src/images.ts) · [Official CodeBuddy image input](https://www.codebuddy.cn/docs/cli/headless)

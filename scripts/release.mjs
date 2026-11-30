@@ -18,6 +18,7 @@
 import { readFile, writeFile, readdir, rename, mkdir, stat } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
+import crossSpawn from 'cross-spawn'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { changelogSection } from './changelog-section.mjs'
@@ -35,8 +36,9 @@ const step = (title) => { index += 1; log(`\n=== step ${index}: ${title}`) }
 const fail = (m) => { console.error(`\n[fail] ${m}`); process.exit(1) }
 
 function run(cmd, args, opts = {}) {
-  const { shell = false, input = undefined, allowFail = false } = opts
-  const res = spawnSync(cmd, args, { cwd: root, encoding: 'utf8', input, shell, maxBuffer: 64 * 1024 * 1024 })
+  const { useCrossSpawn = false, input = undefined, allowFail = false } = opts
+  const runner = useCrossSpawn ? crossSpawn.sync : spawnSync
+  const res = runner(cmd, args, { cwd: root, encoding: 'utf8', input, maxBuffer: 64 * 1024 * 1024 })
   const out = `${res.stdout ?? ''}${res.stderr ?? ''}`.trim()
   if (res.status !== 0 && !allowFail) {
     if (out) console.error(out)
@@ -144,7 +146,8 @@ step('npm pack')
 if (dryRun) log(`[dry-run] 会产出 releases/${tgzName}`)
 else {
   await mkdir(rel('releases'), { recursive: true })
-  run('npm', ['pack'], { shell: true })
+  // 使用 cross-spawn 避免在 Windows 上启用 shell 执行触发 Node 24 DEP0190 弃用警告
+  run('npm', ['pack'], { useCrossSpawn: true })
   await rename(rel(tgzName), tgzPath)
   log(`[ok] releases/${tgzName}`)
 }

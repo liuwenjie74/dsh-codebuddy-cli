@@ -1,8 +1,8 @@
 # International Isolated Account Guide
 
-The account pool gives each International Site account its own CodeBuddy CLI configuration directory and Windows user-directory environment. A model labelled with an environment in DSH stays bound to that environment, including later tool-result and image follow-ups.
+The account pool gives each International Site account its own CodeBuddy CLI configuration directory and Windows user-directory environment. The model picker lists bare model IDs and routes requests to the account currently selected in settings; when quota-based rotation is enabled, an exhausted account yields to the next signed-in account.
 
-Windows is supported with the official CodeBuddy CLI `2.174.0` and above: the npm `codebuddy.cmd` or the official `codebuddy.exe`. `2.174.0 / 2.177.0` are verified and newer builds are used with a warning. Native executables rely on honouring the isolated directories -- an account that does not show a local sign-in reports no credential and never borrows another account. Other operating systems and non-official entrypoints (for example an arbitrary `node.exe` running a custom script) cannot use isolated account calls. Default single-account mode remains available. Real dual-account sign-in, token refresh and official billing attribution have not been verified with real accounts.
+Windows is supported with the official CodeBuddy CLI `2.174.0` and above: the npm `codebuddy.cmd` or the official `codebuddy.exe`. `2.174.0 / 2.177.0 / 2.185.0` are verified and newer builds are used with a warning. Native executables rely on honouring the isolated directories -- an account that does not show a local sign-in reports no credential and never borrows another account. Other operating systems and non-official entrypoints (for example an arbitrary `node.exe` running a custom script) cannot use isolated account calls. Default single-account mode remains available.
 
 ## Add and sign in
 
@@ -10,15 +10,15 @@ Windows is supported with the official CodeBuddy CLI `2.174.0` and above: the np
 2. Prepare the official sign-in command. It starts a dedicated PowerShell script and contains no login credential.
 3. Run the command in a new PowerShell window. Choose **International Site** in the official CLI sign-in menu, verify the account identity, finish sign-in, and exit the CLI.
 4. Select the environment in settings and refresh the model catalog.
-5. Choose a model carrying that label in the DSH model picker. An existing conversation stays bound to its original environment when the settings selection changes.
+5. Choose the desired model in the DSH model picker; requests are routed to the isolated account currently selected on the settings page.
 
 Adding or selecting an environment and refreshing its model catalog send no model prompt. Catalog refresh does not run DSH business tools. The first actual conversation is subject to the selected model and the official service's usage rules.
 
-## Binding and failures
+## Routing and failures
 
-The account model ID includes its environment binding. A conversation using an A-labelled model continues to use A after the settings page switches to B, including later tool and image follow-ups. If A is removed from the management list, its old conversations fail explicitly; they do not switch to B or the default sign-in. While an isolated environment is selected, old unbound model IDs are rejected. Select a model carrying the environment label in DSH.
+The model picker exposes bare model IDs without mandatory environment prefixes, routing requests to the currently selected account in settings. Legacy conversations carrying an older environment-bound model ID are still recognised; if that bound account has been removed from the management list, those old conversations fail explicitly instead of silently falling back to another account or the default sign-in.
 
-The plugin does not rotate accounts by default: a 401, network error, permission failure or timeout is reported as-is, because switching accounts would only repeat the failure and hide the real cause. Only when "switch account when credits run out" is enabled on the settings page, and the upstream explicitly reports a quota error (`CLI_INSUFFICIENT_BALANCE` or HTTP 402) before anything has been streamed, does the plugin mark that account as exhausted (10-minute cooldown) and step aside to the next account that has a sign-in record. Rerun the generated official sign-in command for the affected environment and choose International Site. The CLI gate is a shape check plus a floor: 2.174.0 and above are allowed, with 2.174.0 and 2.177.0 verified; a newer build is used with a warning, and only an unparsable or below-floor version is refused. The default single-account mode is unaffected by this gate.
+The plugin does not rotate accounts by default: a 401, network error, permission failure or timeout is reported as-is, because switching accounts would only repeat the failure and hide the real cause. Only when "switch account when credits run out" is enabled on the settings page, and the upstream explicitly reports a quota error (`CLI_INSUFFICIENT_BALANCE` or HTTP 402) before anything has been streamed, does the plugin mark that account as exhausted (10-minute cooldown) and step aside to the next account that has a sign-in record. Rerun the generated official sign-in command for the affected environment and choose International Site. The CLI gate is a shape check plus a floor: 2.174.0 and above are allowed, with 2.174.0, 2.177.0 and 2.185.0 verified; a newer build is used with a warning, and only an unparsable or below-floor version is refused. The default single-account mode is unaffected by this gate.
 
 ## Remove an environment
 
@@ -26,8 +26,8 @@ Before removing an entry, switch to the default single account or another enviro
 
 ## Local counters and privacy
 
-Settings shows request, input-token and output-token counters for each environment within the current plugin process. The counters reset when the plugin restarts; they are not official billing, credit balances or remaining quota. Use the official usage page for billing information.
+Settings shows locally persisted request, input-token and output-token counters by account, model and day (retained for 90 days by default across restarts). These figures are local estimates rather than official billing statements; use the official usage page for authoritative billing information.
 
-The plugin checks only whether a sign-in file exists and is nonempty; it does not read its contents. Sign-in data stays in each isolated environment. Labels, directories and credentials are not placed in model prompts; diagnostic logs use only a random environment ID and do not record labels, directories or sign-in file contents. Logs are never uploaded automatically.
+The plugin reads the official CLI sign-in status and `.info` identity/token fields inside each isolated environment only to display account identity, query official credit balances, run daily check-ins, and perform optional atomic token refresh. Sign-in data stays inside each isolated environment and is never copied across accounts. Labels, directories and credentials are never placed in model prompts; diagnostic logs use only a random environment ID and never record labels, directories or raw credential contents. Logs are never uploaded automatically.
 
-If the account list, an environment directory or a lock file is invalid, isolated account operations stop with an error instead of silently using the default account. An existing lock is treated as another process updating the list; the plugin does not decide whether a lock is stale or take it over.
+If the account list or an environment directory is invalid, isolated account operations stop with an error instead of silently using the default account. If a lock file is left behind by a crashed process, the plugin safely reclaims it once the lock is older than 30 seconds and the holding PID is no longer alive; if another active process is updating the list, concurrent writes are rejected with an error.
