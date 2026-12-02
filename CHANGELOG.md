@@ -1,5 +1,15 @@
 # 更新记录 / Changelog
 
+## 2.4.1 - 2026-12-02
+
+### 前端 UI/UX 全面升级（`lib/client.js`）
+- **全局交互态与微动效**：新增 `useScopedStyles`（含无头环境能力检测兜底），为 `.cb-ui` 作用域下的按钮、输入框、下拉框、表格行与折叠面板补齐 `:hover`、`:active`、`:focus-visible`、焦点光环、禁用态、表格行悬停高亮、折叠箭头旋转（`.cb-caret`）及 `prefers-reduced-motion` 适配。
+- **暗色对比度与危险操作层级**：优化 `T_BRAND`、`T_OK`、`T_WARN`、`T_DANGER` 语义色阶；移除 `Hint` 浮层刺眼的 `CanvasText` 边框；新增 `dangerButtonStyle` 区分账号移出和清空日志的二次确认按钮。
+- **顶栏收敛与首屏空间释放**：将 `UnifiedSettingsPage` 区域切换器并入主标题栏右侧，移除外层独立分割 `<header>`；删除与导航重复的胶囊跳转行，将状态指示点与计数徽标直接融入 Tab 栏。
+- **表单对齐与卡片视觉统一**：统一 `label()` 支持字段副说明文字，使 `firstByteTimeoutField`、`maxConcurrency`、`proxyUrlField` 恢复左右双栏对齐；统一卡片圆角为 `12px`，通过 `.cb-stack-rows > *:first-child` 消除首行双虚线叠加。
+- **模型工具栏双排重构**：拆分为「状态分段 + 常驻批量操作」与「搜索框 + 能力筛选」两排，避免窄屏乱折行同时保持批量按钮常驻占位不抖动。
+- **骨架屏、空状态与细节打磨**：新增 `Skeleton` 与 `EmptyState` 组件用于额度/日志加载及无匹配一键重置；用量加载增加 `opacity` 过渡；Toast 在存在未保存修改时动态避让（`bottom: 76`）；`Switch` 滑块改用 GPU `transform` 位移；趋势柱状图改用 Flex 柱条消除 SVG 拉伸变形；`Hint` 按钮通过 `::after` 扩展点击热区。
+
 ## 2.4.0 - 2026-12-02
 
 ### 双区架构去重与工程化升级
