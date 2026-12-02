@@ -1,5 +1,19 @@
 # 更新记录 / Changelog
 
+## 2.3.6 - 2026-12-02
+
+### 高危缺陷修复
+- **用量历史防覆盖保护（`lib/shared/usage-store.js`）**：当 `usage-history.jsonl` 超出 `16 MiB` 上限跳过读取时，触发磁盘压缩前先将超大旧文件原子归档为 `.oversized-<timestamp>.bak`，避免历史数据被仅含新增量的小文件直接覆盖清空。
+- **国际版未归类 CLI 失败映射修复（`lib/intl/cli-response.js`）**：`readResult` 正确排除 `noticeClass: 'unclassified'`，使未归类失败完整回落到 `unknownFailureMessage()` 并保留 `subtype`/`error_code` 与超上下文指引，不再误报非 JSON 输出兜底文案。
+- **秒级 `expiresAt` 凭据过期误判修复（`lib/shared/cli-credentials.js`）**：`readCandidate` 统一将 `< 1e12` 的秒级时间戳换算为毫秒，解决部分 CLI 版本写入秒级过期时间导致签到与额度查询误判过期的问题。
+- **本地路由顶层异常兜底（`lib/{cn,intl}/index.js`）**：为 `/actions` 与 `/diagnostics` 补齐顶层 `try/catch`，防止未预期异常导致本地 HTTP 响应挂死。
+- **多账号过期锁接管竞态修复（`lib/shared/accounts.js`）**：`acquireLock` 接管过期锁时改用原子 `rename` 抢占后再删除，消除多进程并发 `unlink` 误删新锁的 TOCTOU 竞态。
+
+### 安全性、稳定与文案修复
+- **代理断流快速失败与边界校验收紧（`lib/shared/{net,quota-store,local-http}.js`、`lib/{cn,intl}/index.js`）**：`openHttpConnectTunnel` 与 `singleProxiedRequest` 补齐非 CONNECT 响应及半途断流监听；SSRF 校验新增 CGNAT（`100.64.0.0/10`）与多播/保留段（`>= 224`）拦截；`quota-store` 禁止 `..` 键名；`local-http` 兼容 `Content-Type` 大小写；`preflight` 校验 `configDir` 改用 `lstat` 拦截符号链接。
+- **额度隔离与国际版预检诊断对齐（`lib/{cn,intl}/index.js`）**：`readAccountQuotaInner` 补传 `localOnly: !config?.accountId`；国际版 `streamWith` 预检失败按 `ABORTED` 区分 `info` 日志级别并补全 `[diagnostic-id:...]` 溯源标识。
+- **前端指南误提示修复（`lib/client.js`）**：移除账号管理「查看多账号使用指南」展开区末尾误渲染的 `accountRemoved` 提示。
+
 ## 2.3.5 - 2026-11-30
 
 ### 稳定性与前端收口
