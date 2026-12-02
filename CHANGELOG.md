@@ -1,5 +1,13 @@
 # 更新记录 / Changelog
 
+## 2.4.0 - 2026-12-02
+
+### 双区架构去重与工程化升级
+- **前端双语词表全量迁移（F5）**：将 `lib/client.js` 中 26+ 处硬编码中英文正则分支迁移至 `locales/cn.zh.json` 与 `locales/cn.en.json`（新增 28 个词表键），重新生成内联词表区块并通过 `npm run check:locales` 全量校验。
+- **首批双区高频模块下沉至 `lib/shared/`（L1 Batch 1）**：将 `cli-runtime.js`、`cli-process.js`、`images.js`、`request.js` 4 对高度重复的双区模块抽离为参数化工厂（`createCliRuntimeModule`、`createCliProcessModule`、`createImagesModule`、`createRequestModule`），`lib/cn/` 与 `lib/intl/` 保留为薄封装并通过延迟包装函数消除 ESM 循环依赖 TDZ。
+- **CI 严格测试与跨平台矩阵（L2）**：升级 `.github/workflows/ci.yml`，在 `ubuntu-latest` 与 `windows-latest` 双平台矩阵上执行无 `--test-force-exit` 的 `npm run test:strict` 及 `npm run check:all`。
+- **回归测试覆盖**：新增 `test/v240-refactor.test.js`，全量严格测试 390 项全部通过。
+
 ## 2.3.7 - 2026-12-02
 
 ### 性能与生命周期收口

@@ -29,7 +29,7 @@ test('2.3.0 package rename and shared-module thin wrappers preserve regional bou
 test('2.3.0 wires watchdog, stream mode, probeNetwork proxy guard, and all 6 frontend UX improvements', async () => {
   for (const reg of ['cn', 'intl']) {
     const idx = await readFile(`lib/${reg}/index.js`, 'utf8')
-    const proc = await readFile(`lib/${reg}/cli-process.js`, 'utf8')
+    const proc = await readFile('lib/shared/cli-process.js', 'utf8')
     const imgProc = await readFile(`lib/${reg}/cli-image-process.js`, 'utf8')
     assert.match(idx, /firstByteTimeoutMs:/u)
     assert.match(idx, /textStreamMode:/u)

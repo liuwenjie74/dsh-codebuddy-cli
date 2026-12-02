@@ -10,7 +10,11 @@ permissions:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
@@ -23,6 +27,7 @@ jobs:
         run: npm ci
 
       - name: Syntax check
+        shell: bash
         run: |
           set -e
           for f in $(git ls-files 'lib/**/*.js' 'scripts/*.mjs' 'test/**/*.js' 'test/**/*.mjs'); do
@@ -30,14 +35,8 @@ jobs:
           done
           echo 'syntax ok'
 
-      - name: Tests (cn / intl / root)
-        run: npm run test:all
+      - name: Tests (strict, cn / intl / root)
+        run: npm run test:strict
 
-      - name: Version consistency
-        run: node scripts/sync-version.mjs --check
-
-      - name: Locales and links
-        run: |
-          node scripts/build-client-locales.mjs --check
-          node scripts/check-locales.mjs
-          node scripts/check-links.mjs
+      - name: Version, locales, and link consistency
+        run: npm run check:all

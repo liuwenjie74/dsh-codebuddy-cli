@@ -56,15 +56,15 @@ test('keepaliveAccount preserves device grant failure when CLI refresh is deferr
 test('2.3.1 client fixes rename Save/Cancel labels, sticky Discard label, Toast reset, and backend channelLabel/proxy stripping', async () => {
   const client = await readFile('lib/client.js', 'utf8')
   assert.match(client, /setTimeout\(\(\) => \{ setNotice\(''\); setToastDismissed\(''\) \}, 4500\)/u)
-  assert.match(client, /zhAcct \? '保存' : 'Save'/u)
-  assert.match(client, /zhAcct \? '取消' : 'Cancel'/u)
-  assert.match(client, /放弃修改/u)
+  assert.match(client, /t\('renameSaveBtn'\)/u)
+  assert.match(client, /t\('renameCancelBtn'\)/u)
+  assert.match(client, /t\('discardChanges'\)/u)
+  const rt = await readFile('lib/shared/cli-runtime.js', 'utf8')
+  assert.match(rt, /'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY'/u)
+  const sharedProc = await readFile('lib/shared/cli-process.js', 'utf8')
+  assert.match(sharedProc, /const abortedError = \(\) =>/u)
   for (const reg of ['cn', 'intl']) {
     const imgProc = await readFile(`lib/${reg}/cli-image-process.js`, 'utf8')
-    const rt = await readFile(`lib/${reg}/cli-runtime.js`, 'utf8')
     assert.match(imgProc, /channelLabel = 'CLI 图片通道'/u)
-    assert.match(rt, /'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY'/u)
   }
-  const cnProc = await readFile('lib/cn/cli-process.js', 'utf8')
-  assert.match(cnProc, /const abortedError = \(\) =>/u)
 })

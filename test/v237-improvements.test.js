@@ -70,7 +70,7 @@ test('M6 & L3 & F2–F4: 生命周期清理、缓存上限、首帧原因码与�
   }
   const catalogSrc = await readFile('lib/shared/model-catalog.js', 'utf8')
   assert.match(catalogSrc, /MAX_CATALOG_ENTRIES\s*=\s*32/u)
-  for (const file of ['lib/cn/cli-runtime.js', 'lib/intl/cli-runtime.js']) {
+  for (const file of ['lib/shared/cli-runtime.js']) {
     const src = await readFile(file, 'utf8')
     assert.match(src, /MAX_INSPECT_CACHE\s*=\s*32/u)
   }

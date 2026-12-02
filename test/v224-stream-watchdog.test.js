@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises'
 test('both regions wire textStreamMode and firstByteTimeoutMs across index, cli-process, cli-image-process, and client UI', async () => {
   for (const reg of ['cn', 'intl']) {
     const idx = await readFile(`lib/${reg}/index.js`, 'utf8')
-    const proc = await readFile(`lib/${reg}/cli-process.js`, 'utf8')
+    const proc = await readFile('lib/shared/cli-process.js', 'utf8')
     const imgProc = await readFile(`lib/${reg}/cli-image-process.js`, 'utf8')
     assert.match(idx, /firstByteTimeoutMs:/u)
     assert.match(idx, /textStreamMode:/u)
