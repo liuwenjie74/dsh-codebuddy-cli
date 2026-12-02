@@ -1,5 +1,17 @@
 # 更新记录 / Changelog
 
+## 2.3.7 - 2026-12-02
+
+### 性能与生命周期收口
+- **用量查询增量索引（`lib/shared/usage-store.js`）**：维护增量 `modelCounts`，使 `query()` 仅遍历命中时间窗口切片 `inTime`，消除每次查询对全量 5 万条记录的扫描。
+- **插件热重载状态重置与缓存上限（`lib/{cn,intl}/index.js`、`lib/shared/model-catalog.js`、`lib/{cn,intl}/cli-runtime.js`、`lib/shared/account-maintenance.js`）**：在 `ctx.effect` 卸载清理回调中重置 `runtimeStatus` 并清空 `quotaState`、`quotaFailures`、`quotaLoggedAt`、`legacyAdopted` 与 `accountUsage`；为 `modelCatalog` 与 `inspectCache` 增加 32 条上限；移除账号时联动清理 `currentMaintenance` 缓存。
+- **跨平台凭据目录与诊断细节（`lib/shared/cli-credentials.js`、`lib/shared/quota-client.js`、`lib/{cn,intl}/cli-image-process.js`）**：修复非 Windows 平台默认凭据目录仍拼接 `AppData/Local` 的问题；`packageExpiry` 对无时区字符串显式按东八区（`+08:00`）解析；首帧超时 `streamReason` 独立标记为 `first-byte-timeout`；`checkinAll`/`keepaliveAll` 睡眠等待后重检中止信号。
+
+### 前端渲染与交互体验优化（`lib/client.js`、`locales/intl.*.json`）
+- **日志检索与折叠列表性能优化**：日志搜索仅索引轻量元数据字段（跳过 256 KiB 失败采样文本）；日志时间线抽离 `LogTimelineEntry` 子组件并改为展开后惰性序列化 `JSON.stringify`；模型排序、启用计数与最大上下文窗口计算收进 `memoModels` 的 `useMemo`。
+- **表单校验、防重与 Toast 分级**：数值输入框保留用户编辑草稿，避免清空输入框跳回 `0`；`save()` 增加 `firstByteTimeoutMs < timeoutMs` 交叉校验；账号页「刷新额度」按钮接入 `quotaBusy` 聚合禁用与加载态；Toast 区分错误（红色边框与 `role="alert"`）与成功提示。
+- **响应式排版与无障碍（a11y）**：`fieldRowStyle` 与 `creditPanel` 支持窄屏自动折行不溢出；`Switch` 补齐键盘聚焦轮廓；`Hint` 弹窗改为真实高度定位并支持 `Esc`/外部点击关闭；主导航增加 `role="tablist"`/`role="tab"` 左右键切换；补全重命名框与本地化关闭按钮 `aria-label`。
+
 ## 2.3.6 - 2026-12-02
 
 ### 高危缺陷修复

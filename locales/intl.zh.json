@@ -108,6 +108,7 @@
   "streamReasonMissingResult": "关闭前缺少最终结果",
   "streamReasonExit": "CLI 非零退出",
   "streamReasonDeadline": "达到总时限",
+  "streamReasonFirstByte": "首帧超时（无上游响应）",
   "streamReasonCancelled": "请求被取消",
   "streamReasonTooLarge": "输出超出上限",
   "streamReasonSpawn": "CLI 启动失败",

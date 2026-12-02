@@ -108,6 +108,7 @@
   "streamReasonMissingResult": "Final result missing at close",
   "streamReasonExit": "CLI exited nonzero",
   "streamReasonDeadline": "Request deadline reached",
+  "streamReasonFirstByte": "First-byte timeout (no upstream response)",
   "streamReasonCancelled": "Request cancelled",
   "streamReasonTooLarge": "Output limit exceeded",
   "streamReasonSpawn": "CLI failed to start",
