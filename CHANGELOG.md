@@ -1,5 +1,20 @@
 # 更新记录 / Changelog
 
+## 2.4.4 - 2026-12-04
+
+### 后端边缘健壮性与性能优化（P2）
+- **双区路由与诊断对齐（`lib/{cn,intl}/index.js`、`lib/intl/cli-response.js`、`lib/{cn,intl}/diagnostics.js`）**：`preflight` 增加 `firstByteTimeoutMs < timeoutMs` 交叉校验；`dispose` 清空 `quotaInFlight` 与 `legacyAdoptInFlight`；国际版 `accounts.begin` 延后至获取并发槽位之后避免排队期间锁定账号，`readResult` 显式保留真实诊断 `reason`；`diagnostics` 启动超 2 MiB 时先原子归档为 `.oversized-*.bak` 防止后续写入静默清空历史记录。
+- **共享存储、运行时与时间边界收口（`lib/shared/*`）**：
+  - `account-maintenance.js`：`keepaliveAccount` 单飞复用支持补跑 `allowCliRefresh`，`startScheduler` 入口检查 `signal?.aborted` 并清理 `abort` 监听；
+  - `model-prefs.js`：落盘成功后再更新内存 `hidden` 消除脏读窗口；`model-catalog.js`：`snapshot()` 改为只读查询不污染/驱逐缓存，ACP 响应处理完 `id === 2` 后立即 `break`；
+  - `local-http.js`：`readLocalJson` 捕获 `SyntaxError` 统一抛出 `invalidError`；`request.js` 过滤 `JSON.stringify` 返回 `undefined` 的字段并兜底非数组 `tools`；
+  - `cli-runtime.js`：`resolveCli` 校验 `stat().isFile()` 防止误匹配目录，`ensureCli` 透传 `maxResponseBytes: 256 * 1024`；`cli-process.js`：`stderr` 回调增加 `if (settled) return`；
+  - `images.js`：限制 `attachmentId` 控制字符与 `]` 并在 `versions` 缓存 Base64 结果；`quota-client.js`：`billingBody()` 统一按 UTC+8 格式化；`usage-store.js`：`resolveWindow` 改用 `Date#setDate` 消除跨夏令时 1 小时偏移，`record()` 压缩判断移入串行队列内部消除高频重复全量压缩。
+
+### 门禁统一与自动化测试安全网
+- **严格测试门禁统一（`scripts/release.mjs`、`.github/workflows/release.yml`）**：发布链路与 CI 统一使用无 `--test-force-exit` 的严格测试模式。
+- **补齐核心测试盲区**：新增 [test/v244-backend.test.js](test/v244-backend.test.js)、[test/scripts.test.js](test/scripts.test.js) 与 [test/v241-ui.test.js](test/v241-ui.test.js)，全量严格测试 408 项全部通过。
+
 ## 2.4.3 - 2026-12-04
 
 ### 前端交互修复与 UI/UX 细节收口（`lib/client.js`）

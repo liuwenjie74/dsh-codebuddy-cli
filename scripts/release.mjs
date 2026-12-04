@@ -131,7 +131,7 @@ log(`[ok] ${codeFiles.length} 个文件语法通过`)
 step('三批回归（cn / intl / root）')
 const testFiles = (await walkFiles(rel('test'))).filter((f) => f.endsWith('.test.js'))
 if (testFiles.length === 0) fail('test/ 下没有找到任何 *.test.js')
-node(['--test', '--test-force-exit', '--test-timeout=60000', ...testFiles])
+node(['--test', '--test-timeout=60000', ...testFiles])
 log(`[ok] ${testFiles.length} 个测试文件通过`)
 
 // ---- 4b. 词表与链接检查 ----
