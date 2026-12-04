@@ -66,7 +66,7 @@ test('every account row renders its own details and actions',async t=>{
  assert.ok(text.includes('刘文杰')&&text.includes('b2090505'),'a signed-in row shows the identity the CLI recorded')
  // The process usage line belongs to the current account card only: a row that
  // repeats it just makes the same number appear three times.
- const listText=()=>JSON.stringify(panel().findAll(node=>node.props&&node.props.id==='cb-account-list')[0].findAll(()=>true).flatMap(node=>node.children||[]).filter(child=>typeof child==='string'))
+ const listText=()=>JSON.stringify(panel().findAll(node=>node.props&&typeof node.props.id==='string'&&node.props.id.startsWith('cb-account-list'))[0].findAll(()=>true).flatMap(node=>node.children||[]).filter(child=>typeof child==='string'))
  assert.ok(!listText().includes('本进程记录'),'rows no longer repeat the process usage line')
  assert.ok(!rowButtons().some(node=>labelOf(node)==='更多操作'),'the row menu is gone')
  assert.equal(rowButtons().filter(node=>labelOf(node)==='刷新额度').length,1,'one page-level button refreshes every account')

@@ -15,18 +15,19 @@ node scripts/release.mjs <X.Y.Z> --dry-run   # 先演练：不写文件、不打
 node scripts/release.mjs <X.Y.Z>             # 正式发布
 ```
 
-脚本按顺序执行，任一步失败立即停止并打印**复现命令**：
+脚本在执行前先预检 `CHANGELOG.md` 目标小节是否存在，随后按顺序执行，任一步失败立即停止并打印**复现命令**：
 
 1. `bump package.json`
-2. `scripts/sync-version.mjs`（同步派生版本号）+ `--check`（全仓不得残留非当前版本的字面量）
+2. `scripts/sync-version.mjs`（同步派生版本号）+ `--check`（校验版本号一致）
 3. `node --check` 全部 `lib/`、`scripts/`、`test/` 下的 JS
-4. 三批回归（`test/cn`、`test/intl`、`test/`），带 `--test-force-exit --test-timeout=60000`
-5. `npm pack` → `releases/<name>-<version>.tgz`
-6. 计算 SHA-256 → 写入 `releases/SHA256SUMS.txt`
-7. 单次提交 + 推送 `main`
-8. 打/移 tag 并推送
-9. 建 GitHub Release（正文取 CHANGELOG 对应小节）+ 上传资产
-10. 自校验
+4. 三批回归（`test/cn`、`test/intl`、`test/`）
+5. `npm run check:locales && npm run check:links`（词表内联、双语键、`fix_*` 指引与仓库链接校验）
+6. `npm pack` → `releases/<name>-<version>.tgz`
+7. 计算 SHA-256 → 写入 `releases/SHA256SUMS.txt`
+8. 单次提交 + 推送 `main`
+9. 打/移 tag 并推送
+10. 建 GitHub Release（正文取 CHANGELOG 对应小节）+ 上传资产（覆盖时先校验 DELETE 204）
+11. 自校验
 
 ## 三条硬约束（每条都对应一次真实事故）
 
@@ -45,12 +46,12 @@ git push --force-with-lease=refs/tags/<tag>:<远端 sha> origin refs/tags/<tag>
 
 **版本号只有一个权威源。**
 
-`package.json` 的 `version`。其余位置（`lib/shared/version.js`、`lib/client.js` 的内联常量、README 与两份迁移文档）由 `scripts/sync-version.mjs` 派生；`--check` 模式在 `lib/`、`test/`、`scripts/` 与 README/package.json 里扫描任何非当前版本的 `1.x.y` 字面量并失败。`CHANGELOG.md` 与 `releases/` 天然排除（前者保留历史小节，后者是产物）。
+`package.json` 的 `version`。其余位置（`lib/shared/version.js`、`lib/client.js` 的内联常量、README 与两份迁移文档）由 `scripts/sync-version.mjs` 派生并校验；`--check` 模式在 `lib/`、`scripts/` 与 README/package.json 里校验三段式版本号一致性。`CHANGELOG.md` 与 `releases/` 天然排除（前者保留历史小节，后者是产物）。
 
 ## CI
 
-- `.github/workflows/ci.yml`：push `main` 与所有 PR 跑语法检查、三批回归、版本一致性校验。
-- `.github/workflows/release.yml`：push `v*` tag 时先校验**tag 版本 == 包内 version == CHANGELOG 小节**，三者不一致直接失败不发布；通过后 `npm pack` 并用 `GITHUB_TOKEN` 建 Release、上传资产。
+- `.github/workflows/ci.yml`：push `main` 与所有 PR 在 `ubuntu-latest` 与 `windows-latest` 双平台矩阵上跑 `npm run check:all` 与无 `--test-force-exit` 的 `npm run test:strict`。
+- `.github/workflows/release.yml`：push `v*` tag 时先校验**tag 版本 == 包内 version == CHANGELOG 小节**并运行 `npm run check:all`，三者不一致直接失败不发布；通过后 `npm pack` 并用 `GITHUB_TOKEN` 建 Release、上传资产。
 
 ## 失败怎么复盘
 

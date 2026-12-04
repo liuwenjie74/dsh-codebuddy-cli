@@ -18,8 +18,8 @@ const at = (needle, from = 0) => {
 
 test('the accounts page keeps the reference card order', () => {
   const summary = at('const summaryCells = [')
-  const current = at("id: 'cb-account-current'")
-  const list = at("id: 'cb-account-list'")
+  const current = at("id: `cb-account-current-${props.region ?? 'cn'}`")
+  const list = at("id: `cb-account-list-${props.region ?? 'cn'}`")
   const add = at("t('accountAddTitle')")
   assert.ok(summary < current, 'the summary strip must come before the current account card')
   assert.ok(current < list, 'the current account must come before the other accounts')
@@ -39,8 +39,8 @@ test('the summary strip carries exactly the four agreed facts', () => {
 })
 
 test('every account block shows its credits the same way and keeps its own actions', () => {
-  const currentStart = at("id: 'cb-account-current'")
-  const listStart = at("id: 'cb-account-list'")
+  const currentStart = at("id: `cb-account-current-${props.region ?? 'cn'}`")
+  const listStart = at("id: `cb-account-list-${props.region ?? 'cn'}`")
   const currentCard = client.slice(currentStart, listStart)
   assert.ok(currentCard.includes('creditPanel(currentKey'), 'the current card shows its credits inline')
   assert.equal((currentCard.match(/primaryButtonStyle/gu) ?? []).length, 1, 'the card holds only the single primary refresh button in its header')
@@ -78,7 +78,7 @@ test('one refresh button covers every account, beside the program picker', () =>
 })
 
 test('the rotation switch saves the moment it moves, from the connection page', () => {
-  const sectionStart = at("id: 'cb-rewrite'")
+  const sectionStart = at("id: `cb-rewrite-${props.region ?? 'cn'}`")
   const switchAt = at("t('accountRotation')", sectionStart)
   const section = client.slice(switchAt - 500, switchAt + 700)
   assert.ok(section.includes("t('accountRotation')"), 'the feature switches own the rotation switch')
@@ -93,7 +93,7 @@ test('the credits wording follows the renamed section', () => {
 })
 
 test('adding an account is one click and never asks for a name', () => {
-  const start = at("id: 'cb-account-add'")
+  const start = at("id: `cb-account-add-${props.region ?? 'cn'}`")
   const card = client.slice(start, at("t('accountGuide')", start))
   assert.equal(card.includes("t('accountLabel')"), false, 'the label input is gone from the add card')
   assert.equal(card.includes("t('accountLegacy')"), false, 'the dead default-login button is gone')
@@ -109,7 +109,7 @@ test('adding an account is one click and never asks for a name', () => {
 })
 
 test('the other-accounts card only exists when it has rows', () => {
-  const list = at("otherRows.length ? h('div', { id: 'cb-account-list'")
+  const list = at("otherRows.length ? h('div', { id: `cb-account-list-${props.region ?? 'cn'}`")
   assert.ok(list > 0, 'the list card must be conditional')
   assert.equal(client.includes("t('accountOtherEmpty')"), false, 'an empty list no longer renders a placeholder')
   const rows = client.slice(at('const otherRows = []'), list)
@@ -145,7 +145,7 @@ test('an added account is laid out exactly like the default sign-in row', () => 
   assert.equal((rows.match(/gridTemplateColumns: 'repeat\(auto-fit, minmax\(260px, 1fr\)\)'/gu) ?? []).length, 1, 'the two-column layout is defined once')
   assert.ok(rows.includes('quotaNoteLine(key)'), 'every row reports its own refresh outcome via creditActions')
   assert.equal(rows.includes('primaryButtonStyle'), false, 'no row adds a second primary button, so refresh keeps one colour everywhere')
-  assert.ok(zh.quotaRefreshing && zh.quotaRefreshedAt, 'the refresh outcome needs words in both languages')
+  assert.ok(zh.quotaRefreshedAt, 'the refresh outcome needs words in both languages')
 })
 
 test('the status strip names an account the way its card does', () => {

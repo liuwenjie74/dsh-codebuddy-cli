@@ -87,7 +87,7 @@ while (index >= 0) {
   if (parsed) {
     let clean
     try {
-      clean = decodeURIComponent(parsed[1])
+      clean = decodeURIComponent(parsed[1].split('#')[0].split('?')[0])
     } catch {
       errors.push('lib/client.js: 仓库内链接无法解码 -> ' + tail)
       clean = null

@@ -13,7 +13,7 @@ const en = JSON.parse(await readFile(new URL('../locales/guidance.en.json', impo
 test('error-code guidance is registered for both regions and rendered on failures', () => {
   assert.ok(client.includes('...guidanceZh'), 'the cn dictionary must merge the guidance table')
   assert.ok(client.includes('...guidanceEn'), 'the intl dictionary must merge the guidance table')
-  assert.ok(client.includes('const guidance = (code) =>'), 'a guidance lookup helper must exist')
+  assert.ok(client.includes('const guidance = React.useCallback((code) =>') || client.includes('const guidance = (code) =>'), 'a guidance lookup helper must exist')
   assert.ok(client.includes("guidance(lastCall.errorCode ?? 'CLI_ERROR')"), 'the last failed call must show its fix')
   assert.ok(client.includes('guidance(failure.errorCode)'), 'recent failures must show their fix')
   assert.ok(client.includes('guidance(failed.code)'), 'a blocked save must show the fix for the failing check')

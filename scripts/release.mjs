@@ -82,8 +82,12 @@ const pkgPath = rel('package.json')
 const pkgText = await readFile(pkgPath, 'utf8')
 const pkg = JSON.parse(pkgText)
 const previous = pkg.version
-theVersion: log(`当前版本 ${previous} -> 目标版本 ${target}${dryRun ? '（dry-run：不产生任何副作用）' : ''}`)
+log(`当前版本 ${previous} -> 目标版本 ${target}${dryRun ? '（dry-run：不产生任何副作用）' : ''}`)
 if (previous === target) warn(`package.json 已经是 ${target}，本次不发 bump，只重跑打包与发布`)
+
+// 在任何写文件/提交/推送前先校验 CHANGELOG 小节，避免漏写导致半途失败留下脏 tag
+const releaseBody = await changelogSection(target)
+if (!releaseBody) fail(`CHANGELOG.md 中没有 ${target} 的小节，Release 正文无法生成`)
 
 if (!dryRun) {
   const status = git(['status', '--porcelain']).out
@@ -255,8 +259,7 @@ step('创建 GitHub Release 并上传资产')
 if (dryRun) log(`[dry-run] 会以 CHANGELOG 的 ${target} 小节为正文创建 Release 并上传资产`)
 else {
   const token = readToken()
-  const body = await changelogSection(target)
-  if (!body) fail(`CHANGELOG.md 中没有 ${target} 的小节，Release 正文无法生成`)
+  const body = releaseBody
   const existing = await api(`https://api.github.com/repos/${owner}/${repo}/releases/tags/${tag}`, {}, token)
   let release = existing.status === 200 ? existing.json : null
   if (!release) {
@@ -274,7 +277,8 @@ else {
 
   for (const asset of release.assets ?? []) {
     if (asset.name !== tgzName) continue
-    await api(`https://api.github.com/repos/${owner}/${repo}/releases/assets/${asset.id}`, { method: 'DELETE' }, token)
+    const del = await api(`https://api.github.com/repos/${owner}/${repo}/releases/assets/${asset.id}`, { method: 'DELETE' }, token)
+    if (del.status !== 204) fail(`删除同名旧资产 ${asset.id} 失败：${del.status} ${del.text.slice(0, 200)}`)
     log(`[ok] 删除同名旧资产 ${asset.id}`)
   }
 

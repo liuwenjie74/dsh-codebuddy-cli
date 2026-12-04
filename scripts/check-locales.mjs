@@ -28,30 +28,40 @@ const DERIVED = ['sidebarEntry', 'pageEntryHint', 'channelUnavailable', 'regionP
 const errors = []
 const readKeys = async (file) => new Set(Object.keys(JSON.parse(await readFile(rel(file), 'utf8'))))
 
-const zh = new Set(DERIVED)
-const en = new Set(DERIVED)
+const cnZhKeys = await readKeys('locales/cn.zh.json')
+const cnEnKeys = await readKeys('locales/cn.en.json')
+const intlZhKeys = await readKeys('locales/intl.zh.json')
+const intlEnKeys = await readKeys('locales/intl.en.json')
+const fbZhKeys = await readKeys('locales/feedback.zh.json')
+const fbEnKeys = await readKeys('locales/feedback.en.json')
 
-for (const [label, zhFile, enFile] of PAIRS) {
-  const zhKeys = await readKeys(zhFile)
-  const enKeys = await readKeys(enFile)
-  for (const key of zhKeys) zh.add(key)
-  for (const key of enKeys) en.add(key)
+const checkPair = (label, zhFile, enFile, zhKeys, enKeys) => {
   const onlyZh = [...zhKeys].filter((key) => !enKeys.has(key))
   const onlyEn = [...enKeys].filter((key) => !zhKeys.has(key))
   if (onlyZh.length > 0) errors.push(label + '：' + zhFile + ' 有 ' + enFile + ' 缺少的键 -> ' + onlyZh.join(', '))
   if (onlyEn.length > 0) errors.push(label + '：' + enFile + ' 有 ' + zhFile + ' 缺少的键 -> ' + onlyEn.join(', '))
 }
+checkPair('国内版', 'locales/cn.zh.json', 'locales/cn.en.json', cnZhKeys, cnEnKeys)
+checkPair('国际版', 'locales/intl.zh.json', 'locales/intl.en.json', intlZhKeys, intlEnKeys)
+checkPair('反馈面板', 'locales/feedback.zh.json', 'locales/feedback.en.json', fbZhKeys, fbEnKeys)
+
+const cnZh = new Set([...DERIVED, ...cnZhKeys, ...fbZhKeys])
+const cnEn = new Set([...DERIVED, ...cnEnKeys, ...fbEnKeys])
+const intlZh = new Set([...cnZh, ...intlZhKeys])
+const intlEn = new Set([...cnEn, ...intlEnKeys])
 
 const client = await readFile(rel('lib/client.js'), 'utf8')
 const used = new Set()
 for (const match of client.matchAll(/\bt\(\s*(['"])([A-Za-z0-9_]+)\1\s*\)/gu)) used.add(match[2])
 
 for (const key of used) {
-  if (!zh.has(key)) errors.push("t('" + key + "') 在中文词表里不存在")
-  if (!en.has(key)) errors.push("t('" + key + "') 在英文词表里不存在")
+  if (!cnZh.has(key)) errors.push("t('" + key + "') 在国内版中文词表里不存在")
+  if (!cnEn.has(key)) errors.push("t('" + key + "') 在国内版英文词表里不存在")
+  if (!intlZh.has(key)) errors.push("t('" + key + "') 在国际版中文词表里不存在")
+  if (!intlEn.has(key)) errors.push("t('" + key + "') 在国际版英文词表里不存在")
 }
 
-const unused = [...zh].filter((key) => !used.has(key) && !DERIVED.includes(key))
+const unused = [...intlZh].filter((key) => !used.has(key) && !DERIVED.includes(key))
 if (unused.length > 0) {
   console.log('[info] 未被 t() 字面量引用的键 ' + unused.length + ' 个（可能含动态键，仅提示）：' + unused.join(', '))
 }
@@ -63,14 +73,14 @@ const guidanceZhKeys = await readKeys('locales/guidance.zh.json')
 const guidanceEnKeys = await readKeys('locales/guidance.en.json')
 for (const key of guidanceZhKeys) if (!guidanceEnKeys.has(key)) errors.push('guidance：locales/guidance.en.json 缺少键 ' + key)
 for (const key of guidanceEnKeys) if (!guidanceZhKeys.has(key)) errors.push('guidance：locales/guidance.zh.json 缺少键 ' + key)
-const codeRe = /(?:CodeBuddyCliError\(\s*|error:\s*|code:\s*|errorCode:\s*)['"]([A-Z][A-Z0-9_]+)['"]/g
+const codeRe = /(?:CodeBuddyCliError\(\s*|fail\(\s*|failure\(\s*|error:\s*|code:\s*|errorCode:\s*)['"]([A-Z][A-Z0-9_]+)['"]|[,[\n]\s*'(CLI_[A-Z0-9_]+)'/g
 const thrownCodes = new Set()
 async function scanCodes(dir) {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name)
     if (entry.isDirectory()) { await scanCodes(full); continue }
     if (!entry.name.endsWith('.js')) continue
-    for (const match of (await readFile(full, 'utf8')).matchAll(codeRe)) thrownCodes.add(match[1])
+    for (const match of (await readFile(full, 'utf8')).matchAll(codeRe)) thrownCodes.add(match[1] || match[2])
   }
 }
 await scanCodes(rel('lib'))

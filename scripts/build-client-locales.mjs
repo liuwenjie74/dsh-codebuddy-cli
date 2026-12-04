@@ -68,7 +68,8 @@ function render(name, value, file) {
 }
 
 const clientText = await readFile(rel(CLIENT), 'utf8')
-const lines = clientText.split('\n')
+const eol = clientText.includes('\r\n') ? '\r\n' : '\n'
+const lines = clientText.replace(/\r\n/gu, '\n').split('\n')
 
 if (mode === 'from') {
   await mkdir(rel('locales'), { recursive: true })
@@ -121,7 +122,7 @@ if (mode === 'from') {
       for (const edit of [...edits].sort((a, b) => b.start - a.start)) {
         out.splice(edit.start, edit.end - edit.start + 1, ...edit.rendered)
       }
-      const next = out.join('\n')
+      const next = out.join(eol)
       if (next === clientText) {
         console.log('[ok] ' + CLIENT + ' 的词表区块已是最新')
       } else {

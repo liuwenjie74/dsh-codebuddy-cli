@@ -1,5 +1,17 @@
 # 更新记录 / Changelog
 
+## 2.4.3 - 2026-12-04
+
+### 前端交互修复与 UI/UX 细节收口（`lib/client.js`）
+- **Toast 色调隔离与窄屏适配**：新增 `showInfo` / `clearNotice` 并监听 `notice` 清空时自动复位 `noticeTone`（不再受限于局部状态残留）；Toast `maxWidth` 调整为 `min(460px, calc(100vw - 40px))` 避免窄屏溢出。
+- **只读模式与异步竞态修复**：`textInput` 补齐 `disabled: busy || !!action || readOnly` 防止只读态编辑死锁；`loadBalances` 改为单行即时更新消除跨账号批量覆盖竞态；`Hint` 按钮阻止 `<summary>` 冒泡并监听滚动/缩放重测定位；日志加载/清空/收起接入递增 `logSeq` 防错位撑开，空日志时正确展示 `logConsoleEmpty`；`exportCallsCsv` 延迟 5s 释放 `ObjectURL`，`IssueFeedback.choosePictures` / `quotaAction` / `runMaintenance` 补齐 `mountedRef` 与 `response.ok` 防护。
+- **性能与样式修复**：使用 `React.useCallback` 稳定 `LogTimelineEntry` 回调引用，修复 `React.memo` 失效；`.cb-ui button:not(:disabled):hover` 补 `!important` 解决内联边框覆盖问题；为 `SettingsLauncher` 与未就绪早退页补齐 `.cb-ui` 类名；`useScopedStyles` 增加引用计数清理与热更新刷新；模型表头取消全选改为仅移除当前可见项；消除 4 处双区重复 DOM `id` 并清理死状态；用量页查询失败新增 `usageError` 提示条，Logs 页网络摘要补齐 `status?.proxyUrl`。
+
+### 词表精简、错误指引补齐与工程脚本加固（`locales/`、`scripts/`、`docs/`）
+- **补齐 25 项运行时错误码处置指引（`locales/guidance.{zh,en}.json`）**：扩展 `scripts/check-locales.mjs` 正则覆盖 `failure()` 与响应规则表错误码，补全 `CLI_INSUFFICIENT_BALANCE`、`CLI_CONTEXT_TOO_LARGE`、`CLI_ACCESS_DENIED`、`CLI_RATE_LIMITED`、`CLI_NETWORK_ERROR`、`ACCOUNT_*`、`CHECKIN_*` 等全部缺失 `fix_*` 指引。
+- **词表去重与死词条清理**：清理 33 个无引用死词条，精简 `locales/intl.{zh,en}.json` 中 273 个与 `cn` 完全一致的重复键（仅保留 133 个区域覆盖键），将 `nativeOutput` 迁入基础词表并更新 `check-locales.mjs` 按合并后双区分别校验；同步更新 `accountValidation`（含 `2.185.0`）与 `proxyUrlHint`（含 `socks5h://`）。
+- **工程脚本与文档同步**：`scripts/release.mjs` 前置校验 `CHANGELOG` 小节并检查资产 `DELETE` 204 状态；`scripts/build-client-locales.mjs` 兼容 CRLF 行尾；`scripts/check-links.mjs` 代码内链接剥离 `#anchor`/`?query`；同步更新 `README.md`、`README.en.md` 与 `docs/RELEASE.md`。
+
 ## 2.4.2 - 2026-12-04
 
 ### 高危安全与稳定性热修（P0）
