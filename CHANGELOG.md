@@ -1,5 +1,21 @@
 # 更新记录 / Changelog
 
+## 2.4.2 - 2026-12-04
+
+### 高危安全与稳定性热修（P0）
+- **代理连接隔离与隧道释放（`lib/shared/net.js`）**：`singleProxiedRequest` 显式禁用 `globalAgent`（`agent: false`）并在 `finish` 时统一销毁一次性隧道 `tunnelSocket`，彻底消除 Node 19+ `keepAlive` 连接池复用导致的隧道 Socket 泄漏、连接串用及静默绕过代理风险。
+- **用量历史超大文件防覆盖保护加固（`lib/shared/usage-store.js`）**：引入独立 `pendingOversizedArchive` 标志（不被写错误覆写），冷启动检测到超大文件后首次写入即原子归档为 `.oversized-*.bak`，归档 `rename` 仅忽略 `ENOENT`，防止 16 MiB 历史用量文件被覆盖丢失。
+
+### 后端并发、凭据与安全加固（P1）
+- **双区错误码分类与首帧超时对齐（`lib/{cn,intl}/cli-response.js`、`lib/intl/cli-image-process.js`）**：双区 `cliOutputError` 补齐 `401/403/429` 的 `(?:(?:API\s+)?Error:\s*)?(?:HTTP\s+)?` 前缀识别，`failureNotice` 状态白名单扩展至 `400/401/402/403/429/502`；修复国际版 `firstByteTimer` 调用 `finish` 时将 `streamReason` 覆写为 `deadline` 的漂移缺陷。
+- **并发槽位取消接力与账号移除竞态防护（`lib/{cn,intl}/index.js`）**：`acquireCallSlot` 在唤醒后遇外部取消时接力唤醒下一等待者，避免后续排队请求永久饥饿；`POST /accounts` `remove` 分支补齐磁盘授权令牌清理与 `quotaLoggedAt`/`legacyAdopted` 清理，并按账号 key 引入 `quotaEpoch` 阻断 `disconnect`/`remove` 与飞行中额度读取的写回竞态。
+- **文件锁持有者校验、凭据并发续期互斥与脱敏扩展（`lib/shared/{accounts,cli-credentials,cli-runtime,checkin-client,quota-store,account-maintenance,net,request-audit}.js`）**：
+  - `accounts.js` 锁文件写入随机 `token` 并在释放前校验持有者，写盘失败后重置 `lastMtimeMs`/`lastSize` 消除脏缓存；
+  - `cli-credentials.js` 增加按文件维度的进程内 single-flight 互斥并在写回前复检 `.logged-out`；`inspectCli` 缓存键纳入 `Boolean(config.accountId)`；
+  - `checkin-client.js` 严格校验 HTTP 2xx 与显式数值业务码；`quota-store.js` 增加按 key 写/删串行化队列；`account-maintenance.js` 遇 `QUOTA_REFRESH_REJECTED` 自动清理失效令牌；
+  - `net.js` `openHttpConnectTunnel` 保留并 `unshift` 第 3 参数 `head`，SSRF 校验补齐 IPv6 `::/96`、`fec0::/10`、`ff00::/8`；`request-audit.js` 扩展 Bearer 字符集并新增标准三段式 JWT 脱敏。
+- **回归测试覆盖**：新增 `test/v242-fixes.test.js`，全量严格测试 398 项全部通过。
+
 ## 2.4.1 - 2026-12-02
 
 ### 前端 UI/UX 全面升级（`lib/client.js`）
