@@ -7,6 +7,7 @@ test('both regions wire textStreamMode and firstByteTimeoutMs across index, cli-
     const idx = await readFile(`lib/${reg}/index.js`, 'utf8')
     const proc = await readFile('lib/shared/cli-process.js', 'utf8')
     const imgProc = await readFile(`lib/${reg}/cli-image-process.js`, 'utf8')
+    const imgShared = await readFile('lib/shared/cli-image-process.js', 'utf8')
     assert.match(idx, /firstByteTimeoutMs:/u)
     assert.match(idx, /textStreamMode:/u)
     assert.match(idx, /'PREFLIGHT_FIRST_BYTE_TIMEOUT'/u)
@@ -14,7 +15,8 @@ test('both regions wire textStreamMode and firstByteTimeoutMs across index, cli-
     assert.match(proc, /firstByteTimeoutMs\s*=\s*0/u)
     assert.match(proc, /firstByteTimer/u)
     assert.match(imgProc, /firstByteTimeoutMs\s*=\s*0/u)
-    assert.match(imgProc, /frame\.type !== 'system' && firstByteTimer/u)
+    assert.match(imgShared, /firstByteTimer = setTimeout/u)
+    assert.match(imgProc, /frame\.type !== 'system'\) ctrl\.clearFirstByte\(\)/u)
   }
   const client = await readFile('lib/client.js', 'utf8')
   assert.match(client, /savePref\('textStreamMode'/u)

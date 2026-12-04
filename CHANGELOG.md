@@ -1,5 +1,14 @@
 # 更新记录 / Changelog
 
+## 2.5.0 - 2026-12-04
+
+### 双区核心模块下沉 `lib/shared/` 架构重构（L1 Batch 2）
+- **诊断存储下沉（`lib/shared/diagnostics.js`）**：抽离 `createDiagnosticsModule` 参数化工厂，统一双区脱敏、请求样本落盘、2 MiB 超大文件自动归档与并发写队列，保留各自区域摘要与隐私字段配置。
+- **响应解析与错误分类下沉（`lib/shared/cli-response.js`）**：抽离 `CodeBuddyCliError`、`isRecord`、`unknownFailureMessage`、`failureNotice`、`finalResult` 与 `buildNoticePatterns`，消除双区正则规则表重复维护。
+- **JSONL 图片子进程生命周期下沉（`lib/shared/cli-image-process.js`）**：抽离 `runJsonlChildProcess` 统一管理 spawn、总超时/首帧超时、stdout 行切分与大小熔断、stderr 截取、drain 排空与进程树终止，保留双区独立诊断状态机。
+- **配额控制器与并发门控下沉（`lib/shared/region-controllers.js`）**：抽离 `createQuotaController` 与 `createConcurrencyGate`，消除 `lib/{cn,intl}/index.js` 中约 620 行重复配额状态机、epoch 竞态防护、旧授权迁移与并发槽位调度逻辑。
+- **全量严格验证**：`npm run check:all` 与 `npm run test:strict`（408 / 408）全量通过。
+
 ## 2.4.4 - 2026-12-04
 
 ### 后端边缘健壮性与性能优化（P2）

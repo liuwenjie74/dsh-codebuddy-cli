@@ -63,9 +63,11 @@ test('L3: account-maintenance 支持 forget 清理且信号中止时不再继续
 })
 
 test('M6 & L3 & F2–F4: 生命周期清理、缓存上限、首帧原因码与前端性能优化/无障碍特性', async () => {
+  const sharedCtrl = await readFile('lib/shared/region-controllers.js', 'utf8')
+  assert.match(sharedCtrl, /quotaState\.byKey\.clear\(\)/u)
   for (const file of ['lib/cn/index.js', 'lib/intl/index.js']) {
     const src = await readFile(file, 'utf8')
-    assert.match(src, /quotaState\.byKey\.clear\(\)/u)
+    assert.match(src, /quota\.detach\(/u)
     assert.match(src, /currentMaintenance\?\.forget\(body\.id\)/u)
   }
   const catalogSrc = await readFile('lib/shared/model-catalog.js', 'utf8')

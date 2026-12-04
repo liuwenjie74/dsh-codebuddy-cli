@@ -32,9 +32,11 @@ test('the accounts panel states one status per row and always reaches a terminal
   assert.equal(source.includes('const pending = rows.filter((row) => !row.pathError'), true)
   // A stored ticket that dies before its own stamp is exchanged once before the
   // rejection is counted, so one early 401 does not park the row in "failed".
+  const sharedCtrl = await readFile(path.join(root, 'lib', 'shared', 'region-controllers.js'), 'utf8')
+  assert.equal(sharedCtrl.includes('quotaRejected(quota) && stored.refreshToken'), true, 'a rejected stored ticket is exchanged once')
   for (const region of ['cn', 'intl']) {
     const adapter = await readFile(path.join(root, 'lib', region, 'index.js'), 'utf8')
-    assert.equal(adapter.includes('quotaRejected(quota) && stored.refreshToken'), true, `${region}: a rejected stored ticket is exchanged once`)
+    assert.equal(adapter.includes('createQuotaController('), true, `${region}: uses shared quota controller`)
   }
 })
 

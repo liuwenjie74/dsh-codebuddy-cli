@@ -58,16 +58,18 @@ test('v2.4.2 #3: 双区 cliOutputError 正确分类带 HTTP 前缀的 401/403/42
 })
 
 test('v2.4.2 #4/#5/#6: 双区并发槽位取消接力、账号移除清理令牌与 epoch 防护、国际版首帧超时原因', async () => {
+  const ctrlSrc = await readFile(path.join(ROOT, 'lib/shared/region-controllers.js'), 'utf8')
   const cnSrc = await readFile(path.join(ROOT, 'lib/cn/index.js'), 'utf8')
   const intlSrc = await readFile(path.join(ROOT, 'lib/intl/index.js'), 'utf8')
   const intlImgSrc = await readFile(path.join(ROOT, 'lib/intl/cli-image-process.js'), 'utf8')
 
+  assert.ok(ctrlSrc.includes('if (getActiveCalls() + pendingSlots < limit) slotWaiters.shift()?.()'), 'acquireCallSlot 须在取消时接力唤醒')
+  assert.ok(ctrlSrc.includes('const quotaEpoch = new Map()'), '须维护 quotaEpoch 防止飞行中额度读复活写回')
+  assert.ok(ctrlSrc.includes('await getQuotaStore().clear(id)'), 'removeAccount 须清理磁盘令牌')
+  assert.ok(ctrlSrc.includes('quotaLoggedAt.delete(id)'), 'removeAccount 须清理 quotaLoggedAt')
+  assert.ok(ctrlSrc.includes('legacyAdopted.delete(id)'), 'removeAccount 须清理 legacyAdopted')
   for (const [name, src] of [['cn', cnSrc], ['intl', intlSrc]]) {
-    assert.ok(src.includes('if (runtimeStatus.activeCalls + pendingSlots < limit) slotWaiters.shift()?.()'), `${name} acquireCallSlot 须在取消时接力唤醒`)
-    assert.ok(src.includes('const quotaEpoch = new Map()'), `${name} 须维护 quotaEpoch 防止飞行中额度读复活写回`)
-    assert.ok(src.includes('await getQuotaStore().clear(body.id)'), `${name} remove 分支须清理磁盘令牌`)
-    assert.ok(src.includes('quotaLoggedAt.delete(body.id)'), `${name} remove 分支须清理 quotaLoggedAt`)
-    assert.ok(src.includes('legacyAdopted.delete(body.id)'), `${name} remove 分支须清理 legacyAdopted`)
+    assert.ok(src.includes('await quota.removeAccount(body.id)'), `${name} remove 分支须调用 quota.removeAccount`)
   }
   assert.ok(
     intlImgSrc.includes("{ reason: 'first-byte-timeout', initiator: 'deadline' }"),
