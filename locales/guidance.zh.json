@@ -95,5 +95,7 @@
   "fix_CHECKIN_FAILED": "每日签到未成功，请查看返回提示或稍后重试。",
   "fix_CHECKIN_UID_MISSING": "当前账号缺少有效 UID 信息，无法执行活跃上报。请重新登录或重新完成设备授权。",
   "fix_CHECKIN_HEATMAP_FAILED": "查询国际版活跃状态失败。请检查网络代理后重试。",
-  "fix_CHECKIN_REPORT_FAILED": "上报国际版活跃信标失败。请检查网络代理后重试。"
+  "fix_CHECKIN_REPORT_FAILED": "上报国际版活跃信标失败。请检查网络代理后重试。",
+  "fix_CLI_PATH_INVALID": "CLI 路径不合法。请填写本机官方 CodeBuddy CLI 可执行文件（如 codebuddy.exe / codebuddy.cmd），不支持网络共享（UNC）路径或其他程序。",
+  "fix_CLI_ARGUMENT_INVALID": "传给 CLI 的模型或推理档位参数包含非法字符。请刷新模型列表后重新选择有效项。"
 }

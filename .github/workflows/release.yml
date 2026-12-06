@@ -7,6 +7,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -51,8 +55,12 @@ jobs:
         run: |
           set -e
           TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          TGZ="releases/dsh-codebuddy-cli-${VERSION}.tgz"
+          if [ ! -f "$TGZ" ]; then
+            echo "::error::未找到目标版本构建包 $TGZ"
+            exit 1
+          fi
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "$TAG" --notes-file /tmp/notes.md
-          for f in releases/*.tgz; do
-            gh release upload "$TAG" "$f" --clobber
-          done
+          gh release upload "$TAG" "$TGZ" --clobber
           gh release view "$TAG" --json assets -q '.assets[] | "\(.name) \(.size) \(.digest)"'

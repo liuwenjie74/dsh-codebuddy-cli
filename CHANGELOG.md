@@ -1,5 +1,20 @@
 # 更新记录 / Changelog
 
+## 2.5.5 - 2026-12-06
+
+### 高危安全与稳定性热修（代码审计波次 1 · P0 全部 8 项）
+- **防止宿主进程崩溃与用量数据异常（`lib/shared/model-catalog.js`、`lib/shared/usage-store.js`、`lib/shared/cli-process.js`）**：
+  - `queryModelCatalog` 解析 JSONL 行时校验非数组对象并包裹异常兜底，防止 `null`/原始值行在 `stdout` 事件回调中触发 `uncaughtException`；
+  - `usage-store` 裁剪改用 `Date.now()` 避免异常未来时间戳清空 90 天历史，并引入 `writeSeq`/`compactedSeq` 序号消除跨 500 条并发压缩时的磁盘重复双写；
+  - `cli-process` 将活跃子进程集合与 `exit` 钩子提升为进程级单例，Windows 退出前同步执行 `taskkill /T /F` 防止孤儿孙进程泄漏。
+- **PowerShell 注入防护、先脱敏后截断与 CLI 安全加固（`lib/shared/accounts.js`、`lib/shared/diagnostics.js`、`lib/shared/cli-runtime.js`、`lib/{cn,intl}/index.js`）**：
+  - `quotePs` 与 `loginCommand` 遇到 PowerShell 5.1 Unicode 智能单引号（U+2018–U+201B）或换行时改用 Base64 运行时解码，拒绝 `\0`；`cli.version` 先 `.trim()`；`login.ps1` 改用独占临时文件 + 原子 `rename` 写入；
+  - `diagnostics.sample` 调整为**先脱敏后截断**（超长样本保留 8 KiB 安全重叠边际），补齐 JWT、`Basic` Auth、URL 内嵌账密、敏感查询参数、PEM 私钥与无引号键值脱敏，全链路线性无回溯防 ReDoS；
+  - `resolveCli`/`inspectCli` 拒绝 UNC 路径与非官方可执行文件名；`ensureCli` 调整为优先走官方 npm 托管前缀安装，无 npm 时再回退受控 HTTPS 脚本并支持 `installerSha256` 摘要校验；双区主控严格校验 `selectedModel`/`effort`/`tool.name` 防 CLI Flag 注入，并补齐 `CLI_PATH_INVALID`/`CLI_ARGUMENT_INVALID` 双语指引。
+- **前端锚点修复与异步竞态治理（`lib/client.js`）**：修复账号概览 4 格指标带锚点 ID 缺少区域后缀导致跳转失效的问题；为 `/status` 轮询增加单调序号、15s 超时与上轮中止防止旧响应回退；统一托管全部延迟定时器与 `IssueFeedback` 卸载清理，补齐异步 `mountedRef` 保护、`useEffect` 依赖与 `cancelAdd` 失败分支守卫。
+- **发布链路单一真值源改造（`scripts/release.mjs`、`.github/workflows/release.yml`）**：本地发版默认仅负责版本同步、校验、白名单暂存、提交并推 tag，Release 与精确版本 `.tgz` 上传交由 CI 单一链路执行（保留 `--local-release` 应急开关）；补齐 GitHub API 30s 超时、`SHA256SUMS.txt` 行尾精确去重与 CI `concurrency` 锁。
+- **回归测试安全网**：新增 [test/v255-p0-fixes.test.js](test/v255-p0-fixes.test.js)，全量严格测试 416 / 416 项全部通过。
+
 ## 2.5.4 - 2026-12-06
 
 ### 修复 DSH 暗色主题下主按钮白底白字与图表全白缺陷（`lib/client.js`）

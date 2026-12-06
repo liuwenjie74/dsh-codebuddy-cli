@@ -2,9 +2,10 @@
 // 一条命令发版。CI 侧由 .github/workflows/release.yml 承担同等校验。
 //
 // 用法：
-//   node scripts/release.mjs <X.Y.Z>             正式发布
-//   node scripts/release.mjs <X.Y.Z> --dry-run   只演练：不写文件、不打包、不提交、不推送
-//   node scripts/release.mjs <X.Y.Z> --yes       保留开关（本脚本不交互，默认即执行）
+//   node scripts/release.mjs <X.Y.Z>                  正式发布（本地提交并推 tag，Release 由 CI 自动创建上传）
+//   node scripts/release.mjs <X.Y.Z> --local-release  强制由本机直传 GitHub Release（仅无 CI 应急场景）
+//   node scripts/release.mjs <X.Y.Z> --dry-run        只演练：不写文件、不打包、不提交、不推送
+//   node scripts/release.mjs <X.Y.Z> --yes            保留开关（本脚本不交互，默认即执行）
 //
 // 设计约束（每条都对应此前发布时真实踩过的坑）：
 //   1. 版本只认 package.json；其余位置由 scripts/sync-version.mjs 派生并校验，
@@ -15,7 +16,7 @@
 //      成功与否只记录不阻塞，并明确标注「本机链路不可达 != 资产缺失」。
 //   4. 凭据只在内存里用：从 git credential fill 临时读取，不落文件、不打印。
 
-import { readFile, writeFile, readdir, rename, mkdir, stat } from 'node:fs/promises'
+import { readFile, writeFile, readdir, mkdir, stat } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import crossSpawn from 'cross-spawn'
@@ -27,7 +28,25 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const rel = (p) => path.join(root, p)
 const argv = process.argv.slice(2)
 const dryRun = argv.includes('--dry-run')
+const localRelease = argv.includes('--local-release')
 const target = argv.find((a) => !/^-/u.test(a))
+const GITHUB_API_TIMEOUT_MS = 30000
+const RELEASE_ALLOWED_PATHS = new Set([
+  'package.json',
+  'package-lock.json',
+  'lib/client.js',
+  'lib/shared/version.js',
+  'releases/SHA256SUMS.txt',
+  'CHANGELOG.md',
+  'README.md',
+  'README.en.md',
+])
+const RELEASE_ALLOWED_PREFIXES = ['docs/']
+
+function isAllowedReleasePath(filePath) {
+  const normalized = filePath.replace(/\\/gu, '/').replace(/^"|"$/gu, '')
+  return RELEASE_ALLOWED_PATHS.has(normalized) || RELEASE_ALLOWED_PREFIXES.some((prefix) => normalized.startsWith(prefix))
+}
 
 const log = (m) => console.log(m)
 const warn = (m) => console.log(`[warn] ${m}`)
@@ -75,7 +94,7 @@ async function walkFiles(dir, acc = []) {
 }
 
 if (!target || !/^\d+\.\d+\.\d+$/u.test(target)) {
-  fail('用法：node scripts/release.mjs <X.Y.Z> [--dry-run] [--yes]')
+  fail('用法：node scripts/release.mjs <X.Y.Z> [--dry-run] [--local-release] [--yes]')
 }
 
 const pkgPath = rel('package.json')
@@ -101,7 +120,12 @@ step('bump package.json')
 if (previous === target) log('[skip] 版本未变化')
 else if (dryRun) log(`[dry-run] 会把 package.json 的 version 改为 ${target}`)
 else {
-  await writeFile(pkgPath, pkgText.replace(/("version"\s*:\s*")[^"]+(")/u, `$1${target}$2`), 'utf8')
+  // 仅精确替换 package.json 顶层缩进（2 空格）的 "version" 字段，防止误伤嵌套字段
+  const nextPkgText = pkgText.replace(/^(\s{2}"version"\s*:\s*")[^"]+(")/mu, `$1${target}$2`)
+  if (nextPkgText === pkgText || JSON.parse(nextPkgText).version !== target) {
+    fail('未能精确定位 package.json 顶层 version 字段，已中止 bump')
+  }
+  await writeFile(pkgPath, nextPkgText, 'utf8')
   log(`[ok] package.json -> ${target}`)
 }
 
@@ -150,9 +174,8 @@ step('npm pack')
 if (dryRun) log(`[dry-run] 会产出 releases/${tgzName}`)
 else {
   await mkdir(rel('releases'), { recursive: true })
-  // 使用 cross-spawn 避免在 Windows 上启用 shell 执行触发 Node 24 DEP0190 弃用警告
-  run('npm', ['pack'], { useCrossSpawn: true })
-  await rename(rel(tgzName), tgzPath)
+  // 使用 --pack-destination 直接输出到 releases/，避免根目录残留与跨分区 rename 失败
+  run('npm', ['pack', '--pack-destination', 'releases'], { useCrossSpawn: true })
   log(`[ok] releases/${tgzName}`)
 }
 
@@ -173,7 +196,13 @@ if (dryRun) {
   const sumsPath = rel('releases/SHA256SUMS.txt')
   let sums = ''
   try { sums = await readFile(sumsPath, 'utf8') } catch { sums = '' }
-  const kept = sums.split(/\r?\n/u).filter((line) => line.trim() && !line.includes(tgzName))
+  // 按第二列文件名精确去重，避免 includes() 误删包含子串的其他版本条目
+  const kept = sums.split(/\r?\n/u).filter((line) => {
+    const trimmed = line.trim()
+    if (!trimmed) return false
+    const parts = trimmed.split(/\s+/u)
+    return parts[parts.length - 1] !== tgzName
+  })
   kept.push(`${localSha}  ${tgzName}`)
   await writeFile(sumsPath, `${kept.join('\n')}\n`, 'utf8')
   log(`[ok] ${tgzName} ${info.size} bytes sha256=${localSha}`)
@@ -181,12 +210,20 @@ if (dryRun) {
 
 // ---- 7. 提交与推送 ----
 step('提交并推送 main')
-if (dryRun) log(`[dry-run] 会做单次提交「release: ${target}」并推送 origin/main`)
+if (dryRun) log(`[dry-run] 会按白名单暂存发布文件，做单次提交「release: ${target}」并推送 origin/main`)
 else {
-  git(['add', '-A'])
-  const pending = git(['status', '--porcelain']).out
-  if (pending) git(['commit', '-m', `release: ${target}`, '-m', '由 scripts/release.mjs 生成：版本同步、打包、校验值与 Release 资产一致。'])
-  else warn('没有需要提交的改动（工作区已被前面步骤覆盖）')
+  const changedLines = git(['status', '--porcelain']).out.split(/\r?\n/u).filter(Boolean)
+  const changedPaths = changedLines.map((line) => line.slice(3).trim()).filter(Boolean)
+  const unexpected = changedPaths.filter((p) => !isAllowedReleasePath(p))
+  if (unexpected.length > 0) {
+    fail(`检测到发布白名单之外的未预期改动，已拒绝提交：\n${unexpected.join('\n')}`)
+  }
+  if (changedPaths.length > 0) {
+    git(['add', '--', ...changedPaths])
+    git(['commit', '-m', `release: ${target}`, '-m', '由 scripts/release.mjs 生成：版本同步、打包、校验值与 Release 资产一致。'])
+  } else {
+    warn('没有需要提交的改动（工作区已被前面步骤覆盖）')
+  }
   git(['push', 'origin', 'main'])
   log('[ok] main 已推送')
 }
@@ -241,6 +278,7 @@ const [, owner, repo] = repoMatch
 async function api(url, init = {}, token = '') {
   const res = await fetch(url, {
     ...init,
+    signal: init.signal ?? AbortSignal.timeout(GITHUB_API_TIMEOUT_MS),
     headers: {
       accept: 'application/vnd.github+json',
       authorization: `Bearer ${token}`,
@@ -256,8 +294,14 @@ async function api(url, init = {}, token = '') {
 }
 
 step('创建 GitHub Release 并上传资产')
-if (dryRun) log(`[dry-run] 会以 CHANGELOG 的 ${target} 小节为正文创建 Release 并上传资产`)
-else {
+if (dryRun) {
+  log(localRelease
+    ? `[dry-run] --local-release 模式：会以 CHANGELOG 的 ${target} 小节创建 Release 并由本机上传资产`
+    : `[dry-run] 默认模式：推送 tag ${tag} 后交由 .github/workflows/release.yml 自动创建 Release 并上传 ${tgzName}`)
+} else if (!localRelease) {
+  log(`[ok] tag ${tag} 已推送；GitHub Release 与 ${tgzName} 资产上传交由 CI (.github/workflows/release.yml) 单一链路执行，避免双端竞态。`)
+  log(`查看流水线：https://github.com/${owner}/${repo}/actions`)
+} else {
   const token = readToken()
   const body = releaseBody
   const existing = await api(`https://api.github.com/repos/${owner}/${repo}/releases/tags/${tag}`, {}, token)
@@ -285,6 +329,7 @@ else {
   const bytes = await readFile(tgzPath)
   const upload = await fetch(`https://uploads.github.com/repos/${owner}/${repo}/releases/${release.id}/assets?name=${encodeURIComponent(tgzName)}`, {
     method: 'POST',
+    signal: AbortSignal.timeout(GITHUB_API_TIMEOUT_MS),
     headers: { authorization: `Bearer ${token}`, 'content-type': 'application/octet-stream', 'user-agent': 'dsh-release-script' },
     body: bytes,
   })
@@ -295,8 +340,8 @@ else {
 
 // ---- 10. 自校验 ----
 step('自校验：以服务端 size + digest 为判定依据')
-if (dryRun) {
-  log('[dry-run] 跳过远端校验')
+if (dryRun || !localRelease) {
+  log(dryRun ? '[dry-run] 跳过远端校验' : '[skip] Release 由 CI 异步构建上传，请在 GitHub Actions 完成后核对 Release 页面资产')
 } else {
   const token = readToken()
   const detail = await api(`https://api.github.com/repos/${owner}/${repo}/releases/tags/${tag}`, {}, token)
