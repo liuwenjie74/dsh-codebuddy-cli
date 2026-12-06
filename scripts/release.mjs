@@ -213,7 +213,11 @@ step('提交并推送 main')
 if (dryRun) log(`[dry-run] 会按白名单暂存发布文件，做单次提交「release: ${target}」并推送 origin/main`)
 else {
   const changedLines = git(['status', '--porcelain']).out.split(/\r?\n/u).filter(Boolean)
-  const changedPaths = changedLines.map((line) => line.slice(3).trim()).filter(Boolean)
+  // 兼容 run() 对首行 .trim() 去除前导空格，按状态码前缀正则提取真实路径
+  const changedPaths = changedLines
+    .map((line) => line.replace(/^\s*[MARCUD?!]{1,2}\s+/u, '').trim())
+    .map((entry) => (entry.includes(' -> ') ? entry.split(' -> ').at(-1).trim() : entry))
+    .filter(Boolean)
   const unexpected = changedPaths.filter((p) => !isAllowedReleasePath(p))
   if (unexpected.length > 0) {
     fail(`检测到发布白名单之外的未预期改动，已拒绝提交：\n${unexpected.join('\n')}`)
