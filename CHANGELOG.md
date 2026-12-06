@@ -1,5 +1,12 @@
 # 更新记录 / Changelog
 
+## 2.5.1 - 2026-12-06
+
+### 前端视觉基底与克制设计规范重建（去模板化一期 · `lib/client.js`）
+- **中性灰阶与单一主强调色令牌**：重建 `.cb-ui` 作用域 CSS 变量与设计令牌（`T_LINE`/`T_LINE_STRONG`/`T_SUBTLE`/`T_SOFT`/`T_BRAND`），彻底移除顶栏 CB 徽标与配额进度条的蓝紫渐变，将用量堆叠条与状态指示从高饱和多色收敛为克制的单强调色 + 低饱和语义色阶。
+- **锐利圆角与 1px 细线层级**：收紧圆角阶梯（容器 `8px`、控件/子块 `6px`、微标 `4px`），移除卡片厚重投影并统一 `fieldRowStyle` / `switchRowStyle` / `creditPackages` 为 `1px solid` 细线，消除虚实混杂分隔线；版本号降级为无框等宽灰字。
+- **基础原语与克制微交互**：移除全局 `button:hover` 的 `filter: brightness(1.08)`、强制描边与 `scale(0.99)` 按压缩放，改为按控件变体精确区分的 `110ms` 背景/边框过渡；重构 `Chip`（4px 细框微标）、`Segmented`（无阴影细框分段器）、`EmptyState`（去除图标套框）、`Hint`（弱化无框信息字形）与 `Switch`（更利落的 34×20 比例）。
+
 ## 2.5.0 - 2026-12-04
 
 ### 双区核心模块下沉 `lib/shared/` 架构重构（L1 Batch 2）

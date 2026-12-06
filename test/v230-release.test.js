@@ -46,7 +46,7 @@ test('2.3.0 wires watchdog, stream mode, probeNetwork proxy guard, and all 6 fro
   assert.match(client, /const memoModels = React\.useMemo\(/u)
   assert.match(client, /const memoLogs = React\.useMemo\(/u)
   assert.match(client, /setTimeout\(\(\) => \{\s*setNotice\(''\);\s*setToastDismissed\(''\)\s*\}, 4500\)/u)
-  assert.match(client, /entry\.controlClass \? '#94a3b8' : entry\.state === 'error' \? '#ef4444' : '#10b981'/u)
+  assert.match(client, /entry\.controlClass \? T_MUTED : entry\.state === 'error' \? T_DANGER : T_OK/u)
   assert.match(client, /复制此条/u)
   assert.match(client, /savePref\('textStreamMode'/u)
   assert.match(client, /draft\.firstByteTimeoutMs/u)
