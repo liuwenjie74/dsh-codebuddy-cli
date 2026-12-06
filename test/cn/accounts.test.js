@@ -66,7 +66,7 @@ test('isolated child env scrubs competing credentials and preserves the parent a
   assert.equal(cliEnv({}, parent).CODEBUDDY_API_KEY, 'PRIVATE_A', 'legacy behavior remains unchanged')
 })
 test('missing credentials fail closed and only unusable CLI versions are refused', async t => {
-  const { store } = await setup(t)
+  const { store } = await setup(t, { resolveInvocation: async () => ({ command: 'C:\\Program Files\\nodejs\\node.exe', args: ['C:\\npm\\node_modules\\@tencent-ai\\codebuddy-code\\bin\\codebuddy'] }) })
   const a = await store.add('A'); await store.select(a.id)
   const config = await store.selected({})
   let inspections = 0

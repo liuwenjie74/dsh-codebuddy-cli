@@ -1,5 +1,23 @@
 # 更新记录 / Changelog
 
+## 2.5.6 - 2026-12-06
+
+### 并发一致性、跨平台持久化与安全纵深加固（代码审计波次 2 · P1：B-01 ~ B-12）
+- **跨流程令牌单飞互斥与持久层原子写加固（`lib/shared/atomic-fs.js`、`lib/shared/quota-store.js`、`lib/shared/accounts.js`、`lib/shared/model-prefs.js`、`lib/shared/usage-store.js`）**：
+  - 新增共享 `renameWithRetry` 为全持久层补齐 Windows 杀软短锁（`EPERM`/`EBUSY`/`EACCES`）指数退避重试；`model-prefs` 改为按 Windows / macOS / Linux 平台分流目录；
+  - `quota-store` 提供进程级按 `(storeRoot, key)` 串行化刷新锁 `refreshWithLock` 与支持 `expectedRefreshToken` 的 CAS `clear()`，统一收口签到、保活与配额读取的设备授权刷新，彻底防止并发旋转令牌被 401 分支误删；
+  - `accounts.mutate()` 改为在独立草稿上变更并待原子重命名成功后再提交内存状态与副作用，`add()` 写盘失败自动回滚新建空 UUID 目录防止锁死；`login.ps1` 版本校验在 `WaitForExit` 前启动 `ReadToEndAsync()` 彻底消灭 >4 KiB 管道死锁；`failover()` 过滤跨区/加密/过期凭据且 `snapshot()` 合并单次扫盘并仅展示未过期耗尽时间。
+- **子进程排空、并发门控与凭据边界修复（`lib/shared/cli-image-process.js`、`lib/shared/region-controllers.js`、`lib/shared/cli-credentials.js`）**：
+  - `runJsonlChildProcess` 先置 `settled = true` 并清理定时器/监听再 `try/catch` 调用 `hooks.onFinish`，进入 `startDrain` 立即停止总超时，`stderr` 补齐 16 MiB 熔断与 UTF-16 代理对安全截断；
+  - `region-controllers` 并发门控引入生命周期 `generation` 隔离卸载重入；`readAccountQuota` 在途复用校验 `epoch` 与 `force` 标记；`removeAccount` 按 `${id}|` 前缀彻底清理 `quotaLoggedAt` 与 `quotaEpoch`；
+  - `cli-credentials` 在 `localOnly` 默认目录禁止认领无 `domain` 模糊记录；秒级 `expiresAt` 续期写盘保持原单位而返回值统一规范为毫秒级；Windows 并发单飞键小写归一化并补齐 `flag: 'wx'` 与错误脱敏。
+- **网络代理、本地 HTTP、环境隔离与维护调度加固（`lib/shared/net.js`、`lib/shared/local-http.js`、`lib/shared/cli-runtime.js`、`lib/cn/accounts.js`、`lib/shared/{account-maintenance,checkin-client,quota-client}.js`、`lib/{cn,intl}/index.js`）**：
+  - `net.js` 在 `unshift` 粘包前暂停 socket、完善 `probeViaProxy` 协议/端口 `Host`/连接清理、`createProxyFetch` 完整兼容 `Headers` 实例与二进制 body、SSRF 补齐 NAT64/6to4/Teredo 及 `x-api-key`/`x-access-token`/`x-domain` 跨源头剥离；
+  - `local-http.js` 强校验 `req.socket.remoteAddress` 回环地址、`Sec-Fetch-Site`、默认端口规范化与 `readLocalJson` 10s 超时/超限排空；
+  - `cliEnv`/`isolatedAccountEnv` 剥离第三方云/AI 密钥、`NODE_OPTIONS`、`NODE_TLS_REJECT_UNAUTHORIZED` 与代理场景 `NO_PROXY`；CN 统一开启 `checkInvocationInAssertReady: true`；`inspectCli`/`checkCli` 使用引用计数取消避免单方取消连坐他人；
+  - `account-maintenance` 保留设备续期成功态防 CLI 顺延重复刷盘、将纯设备授权账号纳入批量维护并加 `ticking` 重入锁；`checkin-client` 与 `quota-client` 限制直连响应 ≤2 MiB、补齐无 `AbortSignal.any` 超时合成、严校验国际版返回体防假成功、CN Step 1 401 短路并补齐 `fix_CHECKIN_UNAUTHORIZED` 双语指引、按区域隔离授权跳转域。
+- **回归测试安全网**：新增 [test/v256-p1-fixes.test.js](test/v256-p1-fixes.test.js)，全量严格测试 425 / 425 项全部通过。
+
 ## 2.5.5 - 2026-12-06
 
 ### 高危安全与稳定性热修（代码审计波次 1 · P0 全部 8 项）
