@@ -367,5 +367,7 @@
   "factReported": "已返回",
   "factMissing": "缺失",
   "factYes": "有效",
-  "factNo": "无效"
+  "factNo": "无效",
+  "openFeedbackTool": "展开反馈打包器",
+  "hideFeedbackTool": "收起反馈打包器"
 }

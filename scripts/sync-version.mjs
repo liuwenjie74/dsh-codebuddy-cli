@@ -31,9 +31,10 @@ if (!/^\d+\.\d+\.\d+$/u.test(version)) {
   process.exit(1)
 }
 
-// ---- 1. 版本常量：服务端（shared）与客户端 bundle 各一份 ----
+// ---- 1. 版本常量：服务端（shared）与客户端源码/产物 ----
 const constTargets = [
   ['lib/shared/version.js', /(export const PLUGIN_VERSION = ')([^']+)(')/u],
+  ['src/client/00-header.js', /(\bconst PLUGIN_VERSION = ')([^']+)(')/u],
   ['lib/client.js', /(\bconst PLUGIN_VERSION = ')([^']+)(')/u],
 ]
 
@@ -130,7 +131,7 @@ for (const file of docTargets) {
 // 版本解析用例里的伪造版本号等），逐字扫必然误报。测试侧的等价约束见下面 3b 的定向检查。
 // 本脚本自身也不参与扫描（它含说明性文字与正则片段，见下方 self 判断），
 // 否则会用自己的注释把自己判成残留。
-const scanDirs = ['lib', 'scripts']
+const scanDirs = ['lib', 'src', 'scripts']
 const scanFiles = ['README.md', 'README.en.md', 'package.json', 'cordis.patch.yml']
 const skipNames = new Set(['CHANGELOG.md', 'package-lock.json'])
 const textFile = /\.(?:m?js|cjs|json|md|ya?ml)$/u

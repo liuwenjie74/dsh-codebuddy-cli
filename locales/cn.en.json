@@ -367,5 +367,7 @@
   "factReported": "present",
   "factMissing": "missing",
   "factYes": "valid",
-  "factNo": "invalid"
+  "factNo": "invalid",
+  "openFeedbackTool": "Open feedback bundler",
+  "hideFeedbackTool": "Hide feedback bundler"
 }

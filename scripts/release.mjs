@@ -34,6 +34,7 @@ const GITHUB_API_TIMEOUT_MS = 30000
 const RELEASE_ALLOWED_PATHS = new Set([
   'package.json',
   'package-lock.json',
+  'src/client/00-header.js',
   'lib/client.js',
   'lib/shared/version.js',
   'releases/SHA256SUMS.txt',
@@ -161,11 +162,12 @@ log(`[ok] ${testFiles.length} 个测试文件通过`)
 // ---- 4b. 词表与链接检查 ----
 // 词表以 locales/*.json 为唯一手写来源，生成块必须一致；t() 的键必须中英都存在；
 // 仓库内链接必须可达。这三条不通过就不该出包——护栏不进发布链路等于没有。
-step('词表与链接检查（生成块、t() 键、仓库内链接）')
+step('词表、前端产物与链接检查（模块化构建、生成块、t() 键、仓库内链接）')
+node(['scripts/build-client.mjs', '--check'])
 node(['scripts/build-client-locales.mjs', '--check'])
 node(['scripts/check-locales.mjs'])
 node(['scripts/check-links.mjs'])
-log('[ok] 词表与链接检查通过')
+log('[ok] 词表、前端产物与链接检查通过')
 
 // ---- 5. 打包 ----
 const tgzName = `${pkg.name}-${target}.tgz`
@@ -177,6 +179,13 @@ else {
   // 使用 --pack-destination 直接输出到 releases/，避免根目录残留与跨分区 rename 失败
   run('npm', ['pack', '--pack-destination', 'releases'], { useCrossSpawn: true })
   log(`[ok] releases/${tgzName}`)
+  // 友好提示清理本地堆积的旧版本 .tgz 安装包（已被 .gitignore 忽略，不影响仓库体积）
+  try {
+    const oldPackages = (await readdir(rel('releases'))).filter((f) => f.endsWith('.tgz') && f !== tgzName)
+    if (oldPackages.length > 5) {
+      log(`[hint] 本地 releases/ 目录已保留 ${oldPackages.length} 个旧版本 .tgz 安装包，可按需手动清理节省磁盘空间`)
+    }
+  } catch {}
 }
 
 // ---- 6. 校验值与清单 ----

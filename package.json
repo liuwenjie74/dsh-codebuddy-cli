@@ -12,13 +12,15 @@
     "url": "https://github.com/liuwenjie74/dsh-codebuddy-cli/issues"
   },
   "scripts": {
-    "test": "node --test --test-force-exit --test-timeout=60000 test/cn/*.test.js test/intl/*.test.js test/*.test.js",
-    "test:all": "node --test --test-force-exit --test-timeout=60000 test/cn/*.test.js test/intl/*.test.js test/*.test.js",
+    "test": "node --test --test-timeout=60000 test/cn/*.test.js test/intl/*.test.js test/*.test.js",
+    "test:all": "node --test --test-timeout=60000 test/cn/*.test.js test/intl/*.test.js test/*.test.js",
     "test:strict": "node --test --test-timeout=60000 test/cn/*.test.js test/intl/*.test.js test/*.test.js",
+    "build:client": "node scripts/build-client.mjs",
+    "check:client": "node scripts/build-client.mjs --check",
     "check": "node scripts/sync-version.mjs --check",
     "check:locales": "node scripts/build-client-locales.mjs --check && node scripts/check-locales.mjs",
     "check:links": "node scripts/check-links.mjs",
-    "check:all": "npm run check && npm run check:locales && npm run check:links",
+    "check:all": "npm run check && npm run check:client && npm run check:locales && npm run check:links",
     "locales": "node scripts/build-client-locales.mjs",
     "release": "node scripts/release.mjs"
   },

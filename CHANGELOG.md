@@ -1,5 +1,22 @@
 # 更新记录 / Changelog
 
+## 2.6.0 - 2026-12-06
+
+### 架构重构、前端模块化与按需反馈改造（代码审计波次 4 · P2：C-01 ~ C-14）
+- **前端模块化拆树、组件收敛与按需反馈打包器（`src/client/*`、`scripts/build-client.mjs`、`lib/client.js`、`locales/cn.{zh,en}.json`）**：
+  - 将 4,300+ 行单文件前端拆分为 `src/client/{00-header,10-helpers,20-primitives,30-feedback,40-settings-page,50-entry}.js` 6 个清晰模块树，新增零依赖构建器 `scripts/build-client.mjs`（支持原子写盘与 `--check` 门禁）产出完全自包含的单文件 `lib/client.js`，并纳入 `npm run check:all` 与发版白名单；
+  - `useScopedStyles` 将引用计数同步存入 DOM `el.dataset.cbRefs`，防止多实例或热重载并存时旧闭包误删共享 `<style>`；抽离 `<SwitchRow />` 收敛 8 组重复功能开关、抽离 `<InlineRename />` 收敛两份账号内联重命名表单；
+  - 将 `createFeedbackKit` 改造为懒单例 `getFeedbackKit()`（首屏正常态不再急切分配 CRC32 表与打包闭包），并在日志页底部提供默认收起的「展开反馈打包器」按需挂载入口；清理全部前端死常量、死样式与死组件。
+- **后端解耦与公共抽象（`lib/shared/upstream-http.js`、`lib/shared/account-helpers.js`、`lib/shared/{quota-client,checkin-client,cli-runtime,accounts}.js`、`lib/{cn,intl}/{cli-runtime,accounts}.js`）**：
+  - 抽取 `lib/shared/upstream-http.js` 统一上游请求 UA、头净化、带超时信号合成、2 MiB 响应限流与计费通用头，消除 `quota-client.js` 与 `checkin-client.js` 重复代码；
+  - 抽取无状态 `lib/shared/account-helpers.js` 彻底消除 `cli-runtime` ↔ `accounts` 的 ESM 循环依赖与延迟闭包，`accountInvocationForm` 严检 `node.exe` 仅允许单一官方入口参数，`lastCliVerdict` 移入 `createAccountStore` 实例内消除跨实例状态污染。
+- **后端缓存、流式加载、解析与健壮性优化（`lib/shared/{cli-invocation,cli-runtime,usage-store,net,model-catalog,diagnostics,text-envelope,model-response,rotation,quota-store,cli-process,model-prefs}.js`、`lib/{cn,intl}/{index,request}.js`）**：
+  - 为 `cliInvocation` 与 `resolveCli` 增加 30s TTL 短缓存及轻量 `access` 自动失效回退；`ensureCli` 失败附带两阶段 `installDiagnostics`；`queryModelCatalog` 保留尾部 16 KiB `stderr` 参与 `CLI_LOGIN_REQUIRED` 分类；
+  - `usage-store` 启动改为流式 `readline` 加载、写盘/压缩成功后自动清除瞬态 `USAGE_WRITE_FAILED`、严格拒绝 `2026-02-31` 等溢出日期；
+  - `net.js` 的 `openHttpConnectTunnel` 显式设 `agent: false`、`probeViaProxy` 改为精确 `Buffer.byteLength` 计数；`diagnostics` 分离 `storageError` 与 `sampleStorageError` 且双区 `status()` 统一 `await logs.ready`；`text-envelope` 改为切片数组拼接、`model-response` 缓存首次 `JSON.parse` 结果；补齐 `rotation` 与 `quota-store` 入参防御及跨平台目录，清理后端不可达分支与死导出。
+- **工程门禁与回归测试（`package.json`、`scripts/{sync-version,release}.mjs`、`test/v260-p2-refactor.test.js`）**：
+  - 默认 `npm test` 与 `test:all` 移除 `--test-force-exit` 对齐严格模式；`release.mjs` 补齐 `build-client --check` 与本地旧 `.tgz` 堆积提示；新增 12 组波次 4 专项回归测试，全量严格测试 447 / 447 项全部通过。
+
 ## 2.5.7 - 2026-12-06
 
 ### 性能治理、双区行为收敛与工程护栏加固（代码审计波次 3 · P1：B-13 ~ B-19）
