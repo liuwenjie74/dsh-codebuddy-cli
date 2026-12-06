@@ -1,5 +1,21 @@
 # 更新记录 / Changelog
 
+## 2.5.7 - 2026-12-06
+
+### 性能治理、双区行为收敛与工程护栏加固（代码审计波次 3 · P1：B-13 ~ B-19）
+- **前端渲染性能、Toast 状态机与安全加固（`lib/client.js`）**：
+  - `useFormSnapshot` 改用 `React.useCallback` 稳定订阅与快照引用；`/status` 轮询与操作回包统一经 `applyStatus` 序列化摘要去重，内容未变时不再触发 10s 全树重绘；使用 `React.useMemo` 缓存原始日志 JSON、用量统计派生数据以及反馈面板大日志/附件脱敏预览；
+  - 将全部 10+ 处裸 `setNotice(...)` 收口至 `showOk`/`showError`/`showInfo`/`clearNotice`，移除死状态 `toastDismissed` 并以 `noticeSeq` 确保重复操作重新触发 4.5s 自动消失计时，彻底消除成功提示沿用红色错误样式的污染；
+  - 抽象统一 `SafeExternalLink` 组件（强制校验 `https://` 并附带 `rel="noopener noreferrer"`）覆盖 `toolCoverageUrl`、`installationGuide`、`accountGuideUrl` 与官网外链；CLI 路径 `<code title>` 改为展示脱敏短路径；扩充 `createFeedbackKit().redact()` 覆盖 PEM 私钥、`Basic` Auth、JWT、URL 账密/敏感查询参数以及 Windows/macOS/Linux 用户目录名。
+- **后端内存、正则、I/O 与双区行为收敛（`lib/shared/{images,request,request-audit,cli-image-process,model-catalog,diagnostics}.js`、`lib/{cn,intl}/{index,images}.js`）**：
+  - `images.js` 附件缓存不再持有原始 `Uint8Array` 降低大图峰值内存，并新增 `countRetainedImageBlocks`；`request.js` 移除 `visited.delete(value)` 杜绝 DAG 指数级重复遍历，合并 `rewriteSystemScope`/`scanIdentities` 与 `buildRequestSample` 扫描；`request-audit.js` 优化电话号码正则消除多项式回溯；
+  - `cli-image-process.js` 与 `model-catalog.js` 的 JSONL 行切分改为单趟游标 $O(N)$ 扫描，且 `runJsonlChildProcess` 支持分段数组写入 `stdin`；`diagnostics.js` 支持微任务合并写盘与可选 `flushDelayMs` 定时防抖，接入 `renameWithRetry` 并提供 `flush()` 在导出、清空与卸载时强制落盘；
+  - 双区行为收敛：国内版仅在存在未卸载图片块时拉取 ACP 目录；双区 `imageBase64 === false` 按实际未卸载图数一次性返回 `offloadImages`；国际版消除重复 `assertInlineImageDataUriBudget`、统一中文配置目录错误文案并在成功路径 `recordCall` 补齐 `processDiagnostics`。
+- **国际化护栏与工程辅助脚本加固（`scripts/{check-locales,sync-version,build-client-locales,check-links}.mjs`、`locales/{cn,intl}.{zh,en}.json`）**：
+  - `check-locales.mjs` 扩展扫描 `translate()` 与三元键，迁出 `lib/client.js` 全部 22 处 `isZh ?` 硬编码文案入词表，清理 32 个历史死键并补齐 6 个国内版缺失公共键（全仓 383 键双语对齐、零候选死键）；
+  - `sync-version.mjs` 仅忽略 lockfile `ENOENT` 并直接导入 `ACCOUNT_CLI_VERIFIED_VERSIONS`；`build-client-locales.mjs` 升级为显式 `@locales-start/@locales-end` 边界定位与临时文件 `renameWithRetry` 原子写盘；`check-links.mjs` 从 `package.json` 动态派生仓库前缀并跳过 Markdown 围栏/行内代码块。
+- **回归测试安全网**：同步更新 3 处旧版 Toast 源码断言，新增 [test/v257-p1-perf-fixes.test.js](test/v257-p1-perf-fixes.test.js)，全量严格测试 435 / 435 项全部通过。
+
 ## 2.5.6 - 2026-12-06
 
 ### 并发一致性、跨平台持久化与安全纵深加固（代码审计波次 2 · P1：B-01 ~ B-12）

@@ -51,8 +51,23 @@ const intlZh = new Set([...cnZh, ...intlZhKeys])
 const intlEn = new Set([...cnEn, ...intlEnKeys])
 
 const client = await readFile(rel('lib/client.js'), 'utf8')
+// 仅扫描业务代码区域，排除顶部由 build-client-locales 生成的内联词表区块
+const codeStart = client.indexOf('// ---- 2. browser-side helpers')
+const clientCode = codeStart >= 0 ? client.slice(codeStart) : client
 const used = new Set()
-for (const match of client.matchAll(/\bt\(\s*(['"])([A-Za-z0-9_]+)\1\s*\)/gu)) used.add(match[2])
+// 1. 直接 t('key')
+for (const match of clientCode.matchAll(/\bt\(\s*(['"])([A-Za-z0-9_]+)\1\s*\)/gu)) used.add(match[2])
+// 2. translate(t, 'key', ...)
+for (const match of clientCode.matchAll(/\btranslate\(\s*t\s*,\s*(['"])([A-Za-z0-9_]+)\1/gu)) used.add(match[2])
+// 3. 三元键 t(cond ? 'keyA' : 'keyB') 与 translate(t, cond ? 'keyA' : 'keyB', ...)
+for (const match of clientCode.matchAll(/\bt\(\s*[^()\n]+?\?\s*(['"])([A-Za-z0-9_]+)\1\s*:\s*(['"])([A-Za-z0-9_]+)\3\s*\)/gu)) {
+  used.add(match[2])
+  used.add(match[4])
+}
+for (const match of clientCode.matchAll(/\btranslate\(\s*t\s*,\s*[^()\n]+?\?\s*(['"])([A-Za-z0-9_]+)\1\s*:\s*(['"])([A-Za-z0-9_]+)\3/gu)) {
+  used.add(match[2])
+  used.add(match[4])
+}
 
 for (const key of used) {
   if (!cnZh.has(key)) errors.push("t('" + key + "') 在国内版中文词表里不存在")
@@ -61,9 +76,25 @@ for (const key of used) {
   if (!intlEn.has(key)) errors.push("t('" + key + "') 在国际版英文词表里不存在")
 }
 
-const unused = [...intlZh].filter((key) => !used.has(key) && !DERIVED.includes(key))
+// 识别静态可见的动态拼接前缀键（如 nav*, logLevel*, feedback*, accountIdentity*, label/textInput 字段键等），减少误报以暴露真实死键
+const dynamicPatterns = [
+  /^nav(?:connection|models|accounts|usage|logs)$/u,
+  /^logLevel(?:Error|Info|Debug)$/u,
+  /^feedback(?:Tier(?:required|recommended|optional)|title|actual|steps|expected|errorText|occurredAt|dshVersion|model|sessionId|diagnosticId|tool|context|frequency|missingReason|network|workaround)$/u,
+  /^accountIdentity(?:ENCRYPTED|EXPIRED|FOREIGN_REGION|MISSING|UNREADABLE)$/u,
+  /^metric(?:Entries|Failures|Samples|SamplesRedacted)$/u
+]
+const dynamicUsed = new Set(used)
+for (const key of intlZh) {
+  if (dynamicUsed.has(key)) continue
+  if (dynamicPatterns.some((re) => re.test(key))) { dynamicUsed.add(key); continue }
+  // 匹配作为字面量字符串键传入 label('key') / textInput('key') / 数组映射 ['key', ...] 的情况
+  if (clientCode.includes(`'${key}'`) || clientCode.includes(`"${key}"`)) dynamicUsed.add(key)
+}
+
+const unused = [...intlZh].filter((key) => !dynamicUsed.has(key) && !DERIVED.includes(key))
 if (unused.length > 0) {
-  console.log('[info] 未被 t() 字面量引用的键 ' + unused.length + ' 个（可能含动态键，仅提示）：' + unused.join(', '))
+  console.log('[info] 未被引用的候选死键 ' + unused.length + ' 个：' + unused.join(', '))
 }
 
 // ⑫ 错误码处置指引：cn/intl 共用一张 fix_<CODE> 表。lib 里每一个以错误码形式

@@ -14,6 +14,7 @@
 import { readFile, writeFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { ACCOUNT_CLI_VERIFIED_VERSIONS } from '../lib/shared/cli-version.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const checkOnly = process.argv.includes('--check')
@@ -73,20 +74,18 @@ try {
       console.log(`[sync] package-lock.json: -> ${version}`)
     }
   }
-} catch {
-  // 允许无 lockfile 场景跳过
+} catch (error) {
+  // 仅允许无 lockfile（ENOENT）场景跳过，JSON 损坏或写入权限异常必须显式报错
+  if (error?.code !== 'ENOENT') {
+    errors.push(`package-lock.json: 读取、解析或写入失败（${error?.message || String(error)}）`)
+  }
 }
 
 // ---- 2. 文档里的版本与下载链接 ----
 const docTargets = ['README.md', 'README.en.md', 'docs/安装与迁移.md', 'docs/MIGRATION.en.md']
-// 版本号不能只认 1.x：升到 2.0.0 之后，写死主版本会让 README 与两份迁移文档停在
-// 旧主版本，而残留扫描用同一条正则也同样看不见，属静默错误。这里改成通用三段式
-// 匹配，再排除两类非插件版本：
-//   - 官方 CLI 版本（lib/cn/accounts.js 的 ACCOUNT_CLI_VERSIONS，也被账号说明文案引用）；
-//   - 依赖/引擎版本区间（匹配位置前面紧跟 ^ ~ > < = 的那些，如 ^4.0.5、>=22.19.0）。
-// 22.19.0 另有天然保护：候选起点前是数字，lookbehind 不成立。
+// 从公共常量动态导入官方 CLI 核查版本，避免手工同步漂移；并保留上游协议 UA 版本白名单。
 const UNRELATED_VERSIONS = new Set([
-  '2.174.0', '2.177.0', '2.185.0', // ACCOUNT_CLI_VERSIONS：多账号隔离核查过的官方 CLI 版本
+  ...ACCOUNT_CLI_VERIFIED_VERSIONS,
   // shared/quota-client.js 的设备授权 UA：这是冒充的官方客户端版本号，属协议数据；
   // 改掉会让授权与计费请求的指纹偏离官方客户端，可能直接被上游拒绝。
   '2.63.2'

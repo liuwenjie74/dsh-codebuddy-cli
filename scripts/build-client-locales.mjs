@@ -10,9 +10,11 @@
 //   node scripts/build-client-locales.mjs                由 JSON 重建 client.js 的词表区块
 //   node scripts/build-client-locales.mjs --check        只校验区块与 JSON 是否一致（CI 与发布脚本用）
 
-import { readFile, writeFile, mkdir } from 'node:fs/promises'
+import { readFile, writeFile, mkdir, unlink } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { renameWithRetry } from '../lib/shared/atomic-fs.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const rel = (p) => path.join(root, p)
@@ -31,6 +33,19 @@ const BLOCKS = [
 ]
 
 const banner = (file) => '      // 由 ' + file + ' 生成，请勿手改；改词表请改该 JSON 后运行 node scripts/build-client-locales.mjs'
+const startMarker = (name) => `    // @locales-start:${name}`
+const endMarker = (name) => `    // @locales-end:${name}`
+
+// 同目录临时文件原子落盘，避免写入中途失败破坏 350 KiB 单文件产物
+async function writeFileAtomic(filePath, content) {
+  const tempPath = `${filePath}.${randomUUID().slice(0, 8)}.tmp`
+  try {
+    await writeFile(tempPath, content, { encoding: 'utf8', flag: 'wx' })
+    await renameWithRetry(tempPath, filePath)
+  } finally {
+    await unlink(tempPath).catch(() => {})
+  }
+}
 
 const args = process.argv.slice(2)
 const mode = args.includes('--from-client') ? 'from' : args.includes('--check') ? 'check' : 'write'
@@ -47,6 +62,21 @@ function valueOf(text) {
 }
 
 function locate(lines, name) {
+  // 优先匹配显式起止边界标记，彻底消除对 4 空格缩进的脆弱假设
+  const markedStart = lines.findIndex((line) => line.trim() === startMarker(name).trim())
+  if (markedStart >= 0) {
+    const markedEnd = lines.findIndex((line, idx) => idx > markedStart && line.trim() === endMarker(name).trim())
+    if (markedEnd > markedStart) {
+      try {
+        const value = valueOf(lines.slice(markedStart + 1, markedEnd).join('\n'))
+        if (value && typeof value === 'object' && !Array.isArray(value)) return { start: markedStart, end: markedEnd, value }
+      } catch {
+        return null
+      }
+    }
+    return null
+  }
+  // 兼容尚未写入显式边界标记的旧版文件，按声明行回退定位
   const startText = '    const ' + name + ' = {'
   const start = lines.findIndex((line) => line.trimEnd() === startText)
   if (start < 0) return null
@@ -64,7 +94,7 @@ function locate(lines, name) {
 
 function render(name, value, file) {
   const body = JSON.stringify(value, null, 2).split('\n').slice(1, -1).map((line) => '    ' + line)
-  return ['    const ' + name + ' = {', banner(file), ...body, '    }']
+  return [startMarker(name), '    const ' + name + ' = {', banner(file), ...body, '    }', endMarker(name)]
 }
 
 const clientText = await readFile(rel(CLIENT), 'utf8')
@@ -79,7 +109,7 @@ if (mode === 'from') {
       errors.push(CLIENT + ': 找不到 ' + name + ' 区块')
       continue
     }
-    await writeFile(rel(file), JSON.stringify(found.value, null, 2) + '\n', 'utf8')
+    await writeFileAtomic(rel(file), JSON.stringify(found.value, null, 2) + '\n')
     console.log('[ok] ' + name + ' -> ' + file + '（' + Object.keys(found.value).length + ' 个键）')
   }
 } else {
@@ -126,7 +156,7 @@ if (mode === 'from') {
       if (next === clientText) {
         console.log('[ok] ' + CLIENT + ' 的词表区块已是最新')
       } else {
-        await writeFile(rel(CLIENT), next, 'utf8')
+        await writeFileAtomic(rel(CLIENT), next)
         console.log('[ok] ' + CLIENT + ' 的词表区块已按 locales/*.json 重建')
       }
     }

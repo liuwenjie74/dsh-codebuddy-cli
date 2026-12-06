@@ -55,7 +55,7 @@ test('keepaliveAccount preserves device grant failure when CLI refresh is deferr
 
 test('2.3.1 client fixes rename Save/Cancel labels, sticky Discard label, Toast reset, and backend channelLabel/proxy stripping', async () => {
   const client = await readFile('lib/client.js', 'utf8')
-  assert.match(client, /setTimeout\(\(\) => \{ setNotice\(''\); setToastDismissed\(''\) \}, 4500\)/u)
+  assert.match(client, /setTimeout\(\(\) => \{ clearNotice\(\) \}, 4500\)/u)
   assert.match(client, /t\('renameSaveBtn'\)/u)
   assert.match(client, /t\('renameCancelBtn'\)/u)
   assert.match(client, /t\('discardChanges'\)/u)

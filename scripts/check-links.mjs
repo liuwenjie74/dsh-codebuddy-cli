@@ -44,6 +44,44 @@ async function walk(dir, acc = []) {
   return acc
 }
 
+// 剥离 Markdown 围栏代码块与行内代码片段，避免代码示例中的假链接触发误报
+function stripMarkdownCode(markdownText) {
+  const lines = markdownText.replace(/\r\n/gu, '\n').split('\n')
+  const out = []
+  let fence = null
+  for (const line of lines) {
+    const m = /^\s*(`{3,}|~{3,})/u.exec(line)
+    if (m) {
+      if (!fence) fence = m[1][0]
+      else if (line.trimStart().startsWith(fence.repeat(3))) fence = null
+      out.push('')
+      continue
+    }
+    if (fence) {
+      out.push('')
+      continue
+    }
+    out.push(line.replace(/`[^`\n]+`/gu, ''))
+  }
+  return out.join('\n')
+}
+
+// 从 package.json 动态派生仓库 HTTPS 前缀，避免硬编码用户名与仓库名
+async function deriveRepoMarker() {
+  const pkg = JSON.parse(await readFile(rel('package.json'), 'utf8'))
+  const raw = typeof pkg.repository === 'string' ? pkg.repository : pkg.repository?.url || pkg.homepage || ''
+  const normalized = String(raw)
+    .trim()
+    .replace(/^git\+/u, '')
+    .replace(/#.*$/u, '')
+    .replace(/\.git$/u, '')
+    .replace(/\/+$/u, '')
+  if (!/^https:\/\/github\.com\/[^/]+\/[^/]+$/u.test(normalized)) {
+    throw new Error(`无法从 package.json 派生有效的 GitHub 仓库地址：${raw}`)
+  }
+  return `${normalized}/`
+}
+
 const markdown = [rel('README.md'), rel('README.en.md'), rel('CHANGELOG.md'), ...(await walk(rel('docs')))]
 
 for (const file of markdown) {
@@ -54,7 +92,8 @@ for (const file of markdown) {
     errors.push(path.relative(root, file) + ': 文件不存在')
     continue
   }
-  for (const match of text.matchAll(/\]\(([^)\s]+)(?:\s+"[^"]*")?\)/gu)) {
+  const scannable = stripMarkdownCode(text)
+  for (const match of scannable.matchAll(/\]\(([^)\s]+)(?:\s+"[^"]*")?\)/gu)) {
     const target = match[1]
     if (/^(?:https?:|mailto:|tel:|#)/u.test(target)) {
       if (/^https?:/u.test(target)) external.add(target)
@@ -76,7 +115,7 @@ for (const file of markdown) {
 
 // 代码内指向本仓库的文档链接（toolCoverageUrl / accountGuideUrl 等）
 const client = await readFile(rel('lib/client.js'), 'utf8')
-const marker = 'https://github.com/liuwenjie74/dsh-codebuddy-cli/'
+const marker = await deriveRepoMarker()
 const stopChars = new Set(["'", '"', '`', ')', ' ', '\n', '\t', '>', ']'])
 let index = client.indexOf(marker)
 while (index >= 0) {
