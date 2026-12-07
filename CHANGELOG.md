@@ -1,5 +1,24 @@
 # 更新记录 / Changelog
 
+## 2.6.1 - 2026-12-07
+
+### 高危安全、文件锁死锁与稳定性修复（代码审计第二轮 · P0/P1）
+- **日志脱敏 ReDoS 防护与诊断存储安全（`lib/shared/request-audit.js`、`lib/shared/diagnostics.js`）**：
+  - 修复邮箱与 Base64 正则的二次方 ReDoS 回溯风险（补充负向边界），扩充 PEM 私钥、Basic 认证及常见云/代码托管密钥脱敏规则；`buildRequestSample` 按字节截断时保留合法 UTF-16 代理对边界；
+  - `maskSampleSecrets` 覆盖转义 JSON 字符串凭证与 `x-refresh-token` / `x-access-token` / `x-api-key` 等敏感请求头；`recordRequestSample` 增加写盘前二次脱敏与 128 KiB 体积门限；`clear()` 同步清理 `requests/*.json` 与计数；读取损坏日志时自动以 `renameWithRetry` 归档 `.corrupt-*.bak`。
+- **账号锁防死锁与持久化数据完整保护（`lib/shared/{atomic-fs,accounts,usage-store,model-prefs,quota-store}.js`）**：
+  - 新增 `readFileWithRetry` 处理 Windows 杀软短锁瞬态错误；`accounts.js` 补全锁释放指数退避与 inode（`lockIno`）校验、在 `acquireLock` 接入 `renameWithRetry`、`add()` 使用 `.staging-<uuid>` 提交后原子改名以消除异常中止遗留空目录导致的死锁、`failover()` 仅路由有效且凭证未损坏账号并暴露 `activeCalls(id)`；
+  - `usage-store.js` 为 `compactDisk()` 引入 `14 MiB` 字节上限尾部裁剪，并在 `USAGE_READ_FAILED`（含 `pendingCorruptArchive`）及 `USAGE_FILE_TOO_LARGE` 后安全归档恢复；`model-prefs.js` 增加 `mtimeMs + size` 外部修改感知、损坏前备份与 `MODEL_PREFS_UNSAFE` 拒写保护；`quota-store.js` 新增 `readStrict` 区分真实 I/O 异常与 `ENOENT`/`SyntaxError`，提供 CAS `clear` 与跨进程 `.refresh-<key>.lock` 互斥锁 `refreshWithLock`。
+- **签到、保活与配额状态机并发收敛（`lib/shared/{checkin-client,region-controllers,account-maintenance}.js`、`lib/{cn,intl}/index.js`）**：
+  - `parseGrowthHeatmap` 合法接受 `{ cells: [] }` 空热力图响应，保留 `{}` 失败契约；
+  - `region-controllers.js` 为 `currentQuotaEpoch` 维护跨 `detach()` 的 `generation` 代际计数，在 `adoptLegacyGrant` 与 `quotaPoll` 加入代际校验及 `invalidateCache(key)` 接口防止并发断连后的陈旧写回；
+  - `account-maintenance.js` 收敛连续拒绝阈值（`rejectLimit = 3`）并在失效时联动清理缓存，独立追踪 `cliDate` 调度状态，使用订阅计数 `attachSharedAbort` 隔离外部取消信号，保留设备与 CLI 各自失败上下文并在双区入口接入按账号粒度的 `getActiveCalls(key)` 守卫。
+- **本地 HTTP 鉴权与代理 SSRF 防护（`lib/shared/{local-http,net}.js`、`lib/{cn,intl}/index.js`）**：
+  - `trustedLocalRequest` 对所有 `http.IncomingMessage`、携带 `socket` 属性的请求对象及 `requireRemoteAddress: true` 选项强制核验本机回环地址；`readLocalJson` 超限时立即中止迭代器并销毁底层流；
+  - `net.js` 扩充 IPv4 `192.0.0.0/24` 及 IPv6 `::ffff:0:0:0/96`、`64:ff9b:1::/48` 私网段拦截与跨源重定向 DNS Rebinding 检测，禁止非法非空 `proxyUrl` 静默降级直连，跨源重定向剥离请求体与敏感头，修复 IP 字面量 `tls.connect` 主机参数并统一请求头大小写去重，`probeRegionConnectivity` 将 `>= 500`/网络故障统一判为失败并对代理凭据脱敏。
+- **回归测试安全网（`test/v261-security-stability.test.js`）**：
+  - 新增 13 项定向测试覆盖上述安全与稳定性修复点，全仓严格测试 `460 / 460` 全部通过，`npm run check:all` 全部通过。
+
 ## 2.6.0 - 2026-12-06
 
 ### 架构重构、前端模块化与按需反馈改造（代码审计波次 4 · P2：C-01 ~ C-14）
