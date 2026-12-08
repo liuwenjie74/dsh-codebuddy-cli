@@ -81,7 +81,7 @@ const dynamicPatterns = [
   /^nav(?:connection|models|accounts|usage|logs)$/u,
   /^logLevel(?:Error|Info|Debug)$/u,
   /^feedback(?:Tier(?:required|recommended|optional)|title|actual|steps|expected|errorText|occurredAt|dshVersion|model|sessionId|diagnosticId|tool|context|frequency|missingReason|network|workaround)$/u,
-  /^accountIdentity(?:ENCRYPTED|EXPIRED|FOREIGN_REGION|MISSING|UNREADABLE)$/u,
+  /^accountIdentity(?:ENCRYPTED|EXPIRED|FOREIGN_REGION|MISSING|UNREADABLE|UNSAFE)$/u,
   /^metric(?:Entries|Failures|Samples|SamplesRedacted)$/u
 ]
 const dynamicUsed = new Set(used)

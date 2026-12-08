@@ -181,24 +181,47 @@ test('cli-credentials 精确匹配当前区域 domain 优先于无 domain 记录
   })
 })
 
-test('images 去重累计唯一 attachmentId 字节预算，request 支持 developer 角色改写与循环引用兜底', async () => {
-  const bigBuf = Buffer.alloc(1.5 * 1024 * 1024, 65) // Base64 约 2 MiB，重复 5 次合计 < 8 MiB（去重后仅 2 MiB）
+test('images 复用 Base64 编码缓存并按实际发送份数累加 8 MiB 预算，request 支持 developer 角色改写与循环引用兜底', async () => {
+  const bigBuf = Buffer.alloc(1.5 * 1024 * 1024, 65) // Base64 约 2 MiB，重复 5 次实际发送约 10 MiB > 8 MiB 必须触发卸载
+  let reads = 0
   const imgBlock = {
     type: 'image',
     attachment: { attachmentId: 'dup-img', mediaType: 'image/png', bytes: bigBuf.length, width: 100, height: 100 }
   }
+  await assert.rejects(
+    () => prepareImages(
+      { messages: [{ role: 'user', content: [imgBlock, imgBlock, imgBlock, imgBlock, imgBlock] }] },
+      {
+        supportsImages: true,
+        attachments: {
+          readImageRequest: async () => {
+            reads += 1
+            return { data: bigBuf, bytes: bigBuf.length, mediaType: 'image/png', width: 100, height: 100 }
+          }
+        }
+      }
+    ),
+    (err) => err?.code === 'IMAGE_OFFLOAD_REQUIRED' && err?.failure?.offloadImages === 1
+  )
+  assert.equal(reads, 1, '重复 attachmentId 仍应复用单次附件读取与 Base64 缓存')
+
+  const smallBuf = Buffer.alloc(64, 65)
+  const smallBlock = {
+    type: 'image',
+    attachment: { attachmentId: 'dup-small', mediaType: 'image/png', bytes: smallBuf.length, width: 10, height: 10 }
+  }
   const prep = await prepareImages(
-    { messages: [{ role: 'user', content: [imgBlock, imgBlock, imgBlock, imgBlock, imgBlock] }] },
+    { messages: [{ role: 'user', content: [smallBlock, smallBlock, smallBlock] }] },
     {
       supportsImages: true,
       attachments: {
-        readImageRequest: async () => ({ data: bigBuf, bytes: bigBuf.length, mediaType: 'image/png', width: 100, height: 100 })
+        readImageRequest: async () => ({ data: smallBuf, bytes: smallBuf.length, mediaType: 'image/png', width: 10, height: 10 })
       }
     }
   )
-  assert.equal(prep.nativeImages.length, 5)
-  assert.equal(prep.diagnostics.imageBytes, bigBuf.length)
-  assert.equal(prep.diagnostics.imageBase64Bytes, bigBuf.toString('base64').length)
+  assert.equal(prep.nativeImages.length, 3)
+  assert.equal(prep.diagnostics.imageBytes, smallBuf.length * 3)
+  assert.equal(prep.diagnostics.imageBase64Bytes, smallBuf.toString('base64').length * 3)
 
   // developer 角色系统消息支持改写自称，循环引用抛出标准 REQUEST_INVALID
   const devReq = makeRequest({

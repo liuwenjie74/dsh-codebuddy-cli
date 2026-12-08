@@ -20,6 +20,7 @@
   "accountIdentityFOREIGN_REGION": "The readable sign-in record belongs to another region ({nickname} at {domain}) and is never used for this region's credits; sign in to this region's account here, or use the device authorisation.",
   "accountIdentityMISSING": "This account has no sign-in record yet. Run its login command first.",
   "accountIdentityUNREADABLE": "The sign-in record could not be read, so the identity is unconfirmed.",
+  "accountIdentityUNSAFE": "Refused to read the sign-in credential because its directory contains a symbolic link.",
   "copyAuthLink": "Copy authorisation link",
   "accountLabel": "Account label",
   "accountLegacy": "Use default CLI sign-in",

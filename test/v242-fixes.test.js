@@ -64,7 +64,7 @@ test('v2.4.2 #4/#5/#6: 双区并发槽位取消接力、账号移除清理令牌
   const intlSrc = await readFile(path.join(ROOT, 'lib/intl/index.js'), 'utf8')
   const intlImgSrc = await readFile(path.join(ROOT, 'lib/intl/cli-image-process.js'), 'utf8')
 
-  assert.ok(ctrlSrc.includes('if (getActiveCalls() + pendingSlots < limit) slotWaiters.shift()?.()'), 'acquireCallSlot 须在取消时接力唤醒')
+  assert.ok(ctrlSrc.includes('giveSlotToNext()'), 'acquireCallSlot 须在取消时接力唤醒')
   assert.ok(ctrlSrc.includes('const quotaEpoch = new Map()'), '须维护 quotaEpoch 防止飞行中额度读复活写回')
   assert.ok(ctrlSrc.includes('await getQuotaStore().clear(id)'), 'removeAccount 须清理磁盘令牌')
   assert.ok(ctrlSrc.includes('quotaLoggedAt.delete(id)'), 'removeAccount 须清理 quotaLoggedAt')

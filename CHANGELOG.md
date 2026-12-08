@@ -1,5 +1,33 @@
 # 更新记录 / Changelog
 
+## 2.7.1 - 2026-12-08
+
+### 后端安全纵深、P0 稳定性、CLI 安装路径与状态存储一致性全面加固（代码审计第三轮 · 后端修复版）
+- **P0 进程崩溃消除与锁/代理关键缺陷修复（`lib/shared/{quota-store,net,local-http}.js`、`lib/intl/local-http.js`）**：
+  - 修复 `quota-store.js` 中 `serializeKey` 与 `refreshWithLock` 裸调 `next.finally(...)` 未处理派生 Promise 拒绝的问题，彻底杜绝磁盘/刷新异常触发 Node 22 `UnhandledPromiseRejection` 导致宿主进程崩溃；延长跨进程刷新锁退避等待至 ~8–10 秒、禁止静默吞掉 `symlink-not-allowed`、写锁异常清理 0 字节死锁文件并在 Windows 下归一化 `key` 大小写；
+  - 修复 `net.js` 中 `singleProxiedRequest` 同时传 `agent: false` 与 `createConnection` 导致 Node.js 静默忽略 `createConnection`、请求绕过 HTTP/SOCKS5 代理隧道直接裸连公网的高危缺陷；`isPrivateOrLoopbackHost` 剥离 FQDN 末尾点号并拦截单标签及 `.internal`/`.local`/`.lan`/`.home.arpa`/`.localdomain` 等常见内网后缀；为 `singleProxiedRequest` 补充 `arrayBuffer()` 原始字节接口与 `settled` 守卫；
+  - `local-http.js` 对 GET 请求同步拦截 `Sec-Fetch-Site: cross-site`、按服务端实际协议校验跨协议 `Origin`、兼容 `Uint8Array` 块并在超时分支清理异步迭代器；`lib/intl/local-http.js` 透传 `timeoutMs`。
+- **三端 PEM ReDoS 根治与日志/请求/反馈脱敏加固（`lib/shared/{diagnostics,request-audit}.js`、`src/client/30-feedback.js`）**：
+  - 前后端三处 PEM 私钥脱敏由回溯正则重构为严格 $O(N)$ 单趟线性扫描（`redactPemPrivateKeys`），消除重复未闭合 `BEGIN` 引发的数秒主线程卡死；
+  - 修复 `diagnostics.js` 启动遇 `LOG_UNSAFE_PATH` 被误当损坏文件在 `assertNoSymlink` 前归档绕过符号链接保护的漏洞，细化符号链接与普通文件阻塞错误区分；修复 `persistIfDirty` 提前清零 `dirty` 导致瞬态写盘失败永久丢数；`recordRequestSample` 改为按 64 KiB UTF-8 字节安全截断；
+  - 统一 `request-audit.js`、`diagnostics.js` 与 `30-feedback.js` 脱敏规则，补齐未闭合 PEM、KV 敏感键、单/双引号转义、含冒号 `Bearer`、Windows JSON 双反斜杠路径及 UTF-16 代理对边界截断保护。
+- **CLI 安装路径阻断修复、启动解析与凭据目录安全（`lib/shared/{cli-runtime,cli-invocation,cli-credentials}.js`、`locales/cn.{zh,en}.json`）**：
+  - `cliCandidates` 补充 `<base>/cli/node_modules/.bin`（双平台），彻底修复 `ensureCli` 执行 `npm install --prefix` 后必报 `CLI_NOT_FOUND` 被迫回退无签名脚本（及 Windows ARM64 失败）的阻断问题；`ensureCli` 优先走 `arrayBuffer()` 保障 SHA-256 与 UTF-8 字节保真并校验直连最终落点仍为官方 HTTPS 域；`inspectCli` 入口拦截预取消信号并补齐 `stat.isFile()` 校验；配置代理时同步注入 `ALL_PROXY`/`all_proxy`；
+  - `cli-invocation.js` 剥离 Windows `PATH` 项首尾双引号、拒绝 `.cmd` shim 解析出的 UNC 路径并校验 `isFile()`；
+  - `cli-credentials.js` 将 `assertSafeAuthDirectory` 扩展至全部 4 层（含 `CodeBuddyExtension`）、在续期写盘前增加 TOCTOU 复检、透传 `CLI_CREDENTIAL_UNSAFE` 并补齐 `accountIdentityUNSAFE` 双语词条；统一 `parseExpiresAtMs()` 与 `expMs` 降序选候选，写回前严格校验 token 类型/长度并 `try/catch` 包装 `refreshFn`。
+- **并发状态机、账号/维护一致性与热重载防护（`lib/shared/{region-controllers,account-maintenance,accounts,account-helpers,region-index,model-prefs}.js`）**：
+  - `region-controllers.js` 改用全局单调递增 `epochSeq` 且 `removeAccount` 保留 epoch 墓碑，彻底阻断已删账号凭据被在途请求幽灵复活；补齐首次刷新拒绝分支 `stale()` 与写删盘容错；`createConcurrencyGate` 升级为 FIFO 槽位 handoff 防高并发插队饥饿；为 `quotaState.pending`/`quotaLoggedAt` 增加 TTL 惰性淘汰上限；
+  - `account-maintenance.js` 引入账号 epoch 与 `forget` 主动 abort（同步联动 `quotaDisconnect`）；`attachSharedAbort` 订阅归零同步移除 `inFlight*` 消灭僵尸任务；取消态禁止覆写当日成功缓存；修复 `keepaliveAccount` 升级双刷失败令牌、`checkinAccount` 缓存令牌 401 持锁刷新重试、国际版无独立账号/非 Windows 平台纳入 `legacy` 维护；
+  - `accounts.js` `load()` 接入 `readFileWithRetry`、`add()` 在 `commitHooks` 重命名失败时补偿回滚 `index.json` 消灭无目录幽灵账号、`failover()` 移出串行队列并预检目录安全、`serializedRead` 超时跳过幽灵读；`login.ps1` 与 `isolatedAccountEnv` 对齐敏感环境变量、通配 `NO_PROXY`、`HOMEDRIVE`/`HOMEPATH` 及 `ALL_PROXY`；
+  - `region-index.js` 同步 `releaseAccount()` 与 `releaseActive()` 并单独维护 `legacyActiveCalls` 保护 `.info` 写锁；卸载置 `disposed` 守卫防止异步 `catch` 污染已 flush 日志；`acquireCallSlot` 取消记账、`checkCli` 遇 `ABORTED` 不入 5s 节流并隔离账号状态、删除账号清理 `lastCliCheckedAt`、`setModelVisibility` 防全隐藏逻辑下沉 `model-prefs.js` 串行写事务内（同时保留 `MODEL_PREFS_UNSAFE` 并消除并发读写竞态）。
+- **图片预算、用量存储与上游解析边界加固（`lib/shared/{images,usage-store,quota-client,checkin-client,upstream-http,request,model-catalog,model-response}.js`）**：
+  - `images.js` 保留单次附件读取与 Base64 编码缓存，并按实际推入 `nativeImages` 的发送份数累加 8 MiB 预算与卸载基数，确保与真实 CLI 载荷严格一致；
+  - `usage-store.js` 启动按体积阈值与过期裁剪落差触发压缩避免高频重启撞破 16 MiB、修复 `legacyFile` 超限归档路径、剥离 `query({ now })` 的破坏性 `pruneInMemory(now)`、修复反序日期丢首尾天与 `image-offload` 误计入 `errorCalls`、保留 `USAGE_UNSAFE_PATH` 及修复 DST/跨天小时桶；
+  - `quota-client.js` 翻页失败直接返回失败不再伪装 `ok: true` 截断余额；`checkin-client.js` 全面迁移至 `timedFetch`、预检超时早退并拒绝国际版 `/v2/report` 空 `{}` 假成功；`upstream-http.js` 加固 `readBoundedJson` reader 释放、chunk 类型拷贝与读体超时；
+  - `request.js` 扩展内联图片 data URI 正则覆盖 RFC 2397 MIME 参数与换行折行 Base64；`model-catalog.js` 收紧倍率正则排除字母粘连、为 `401` 补词边界、`ABORTED` 不入 60s 冷却与已退出进程不建冗余 `cleanupTimer`；`model-response.js` 严格校验原生结构化 `text`/`toolCalls` 类型、为 `canonicalValue` 增加 32 层深度守卫并阻止多代码块跨块误剥离 markdown fence。
+- **回归测试与全仓门禁（`test/v271-backend-hardening.test.js`）**：
+  - 新增 8 组专项回归测试覆盖上述全部 P0/P1/P2 修复点，同步更新 `test/v262-runtime-convergence.test.js` 与 `test/cli-credentials.test.js`；重建前端产物并全量通过 `npm run check:all`、`npm run test:strict` 与 `npm pack --dry-run`。
+
 ## 2.7.0 - 2026-12-08
 
 ### 前端设置页模块化拆分、交互性能与文案工程化加固（代码审计第二轮 · P2/P3）

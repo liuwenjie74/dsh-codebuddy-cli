@@ -159,6 +159,6 @@ test('a readable record from the other region is reported instead of "encrypted"
 
 test('every reported code has a UI explanation', () => {
   assert.deepEqual([...CLI_CREDENTIAL_CODES].sort(), [
-    'CLI_CREDENTIAL_ENCRYPTED', 'CLI_CREDENTIAL_EXPIRED', 'CLI_CREDENTIAL_FOREIGN_REGION', 'CLI_CREDENTIAL_MISSING', 'CLI_CREDENTIAL_UNREADABLE'
+    'CLI_CREDENTIAL_ENCRYPTED', 'CLI_CREDENTIAL_EXPIRED', 'CLI_CREDENTIAL_FOREIGN_REGION', 'CLI_CREDENTIAL_MISSING', 'CLI_CREDENTIAL_UNREADABLE', 'CLI_CREDENTIAL_UNSAFE'
   ])
 })
