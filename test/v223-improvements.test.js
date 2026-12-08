@@ -46,5 +46,5 @@ test('both regions support proxyUrl, rename action, Plan A bare model ids, and c
   assert.match(client, /renamingId/u)
   assert.match(client, /draft\.proxyUrl/u)
   assert.match(client, /fetch\(`\$\{usageUrl\}\?\$\{qs\.toString\(\)\}`, \{ signal: controller\.signal/u)
-  assert.match(client, /fetch\(props\.diagnosticsUrl \?\? DIAGNOSTICS_PATH, \{ signal: controller\.signal/u)
+  assert.match(client, /fetch\(diagnosticsUrl, \{ signal: controller\.signal/u)
 })

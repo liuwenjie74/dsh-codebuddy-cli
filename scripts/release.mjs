@@ -42,7 +42,7 @@ const RELEASE_ALLOWED_PATHS = new Set([
   'README.md',
   'README.en.md',
 ])
-const RELEASE_ALLOWED_PREFIXES = ['docs/']
+const RELEASE_ALLOWED_PREFIXES = ['docs/', 'src/client/']
 
 function isAllowedReleasePath(filePath) {
   const normalized = filePath.replace(/\\/gu, '/').replace(/^"|"$/gu, '')
@@ -67,7 +67,8 @@ function run(cmd, args, opts = {}) {
   return { status: res.status, out }
 }
 
-const git = (args, opts) => run('git', args, opts)
+// 关闭 quotePath 避免含中文的文件路径（如 docs/安装与迁移.md）被 git 输出八进制转义
+const git = (args, opts) => run('git', ['-c', 'core.quotePath=false', ...args], opts)
 const node = (args, opts) => run(process.execPath, args, opts)
 
 function readToken() {
@@ -115,6 +116,21 @@ if (!dryRun) {
   const branch = git(['rev-parse', '--abbrev-ref', 'HEAD']).out.trim()
   if (branch !== 'main') fail(`当前分支是 ${branch}，请切到 main 再发布`)
 }
+
+// ---- 0. 只读前置门禁（不修改工作区，避免失败后遗留脏 package.json） ----
+step('只读前置门禁（语法检查 / 构建与词表一致性 / 打包演练）')
+const preCheckFiles = [
+  ...(await walkFiles(rel('lib'))),
+  ...(await walkFiles(rel('scripts'))),
+  ...(await walkFiles(rel('test'))),
+].filter((f) => /\.(?:m?js)$/u.test(f))
+for (const file of preCheckFiles) node(['--check', file])
+node(['scripts/build-client.mjs', '--check'])
+node(['scripts/build-client-locales.mjs', '--check'])
+node(['scripts/check-locales.mjs'])
+node(['scripts/check-links.mjs'])
+run('npm', ['pack', '--dry-run'], { useCrossSpawn: true })
+log(`[ok] 只读前置门禁通过（${preCheckFiles.length} 个源码文件）`)
 
 // ---- 1. bump ----
 step('bump package.json')
@@ -269,7 +285,7 @@ else {
   if (!before.raw) {
     git(['push', 'origin', `refs/tags/${tag}`])
   } else if (before.commit === head) {
-    log(`[ok] 远端 ${tag} 已指向 HEAD，无需推送`)
+    log(`[ok] 远端 ${tag} 已指向 HEAD（${head}），跳过重复推送`)
   } else {
     log(`[info] 远端 ${tag} 当前 tag 对象 ${before.raw}，指向提交 ${before.commit || '(未知)'}`)
     git(['push', `--force-with-lease=refs/tags/${tag}:${before.raw}`, 'origin', `refs/tags/${tag}`])

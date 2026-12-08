@@ -104,14 +104,25 @@ const guidanceZhKeys = await readKeys('locales/guidance.zh.json')
 const guidanceEnKeys = await readKeys('locales/guidance.en.json')
 for (const key of guidanceZhKeys) if (!guidanceEnKeys.has(key)) errors.push('guidance：locales/guidance.en.json 缺少键 ' + key)
 for (const key of guidanceEnKeys) if (!guidanceZhKeys.has(key)) errors.push('guidance：locales/guidance.zh.json 缺少键 ' + key)
-const codeRe = /(?:CodeBuddyCliError\(\s*|fail\(\s*|failure\(\s*|error:\s*|code:\s*|errorCode:\s*)['"]([A-Z][A-Z0-9_]+)['"]|[,[\n]\s*'(CLI_[A-Z0-9_]+)'/g
+// 支持识别多参数 fail()/CodeBuddyCliError()、对象 code/error/errorCode 字段及领域码字面量与回退表达式，
+// 避免因多参写法或 `|| 'CODE'` 回退漏检真实缺失的 fix_* 引导键。
+const domainPrefix = '(?:CLI|ACCOUNT|TOOL|KEEPALIVE|QUOTA|CHECKIN|MODEL|IMAGE|REQUEST|STRUCTURED|PREFLIGHT|PROBE|MAINTENANCE)'
+const ignoredSystemCodes = new Set(['ENOENT', 'EACCES', 'EEXIST', 'EPERM', 'EISDIR', 'ENOTDIR', 'EBUSY', 'EMFILE', 'ECONNREFUSED', 'ETIMEDOUT', 'ECONNRESET'])
+const codeRe = new RegExp(
+  `(?:CodeBuddyCliError\\([^\\n;]{0,120}?|fail\\([^\\n;]{0,120}?|failure\\([^\\n;]{0,120}?|\\berror:\\s*|\\bcode:\\s*|\\berrorCode:\\s*)['"]([A-Z][A-Z0-9_]+)['"]` +
+  `|(?:\\|\\||\\?\\?|new Error\\(|[,[\\n]|storageError\\s*=)\\s*['"](${domainPrefix}_[A-Z0-9_]+)['"]`,
+  'gu'
+)
 const thrownCodes = new Set()
 async function scanCodes(dir) {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name)
     if (entry.isDirectory()) { await scanCodes(full); continue }
     if (!entry.name.endsWith('.js')) continue
-    for (const match of (await readFile(full, 'utf8')).matchAll(codeRe)) thrownCodes.add(match[1] || match[2])
+    for (const match of (await readFile(full, 'utf8')).matchAll(codeRe)) {
+      const code = match[1] || match[2]
+      if (!ignoredSystemCodes.has(code)) thrownCodes.add(code)
+    }
   }
 }
 await scanCodes(rel('lib'))

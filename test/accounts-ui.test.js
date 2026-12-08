@@ -18,8 +18,8 @@ const at = (needle, from = 0) => {
 
 test('the accounts page keeps the reference card order', () => {
   const summary = at('const summaryCells = [')
-  const current = at("id: `cb-account-current-${props.region ?? 'cn'}`")
-  const list = at("id: `cb-account-list-${props.region ?? 'cn'}`")
+  const current = at('id: `cb-account-current-${region}`')
+  const list = at('id: `cb-account-list-${region}`')
   const add = at("t('accountAddTitle')")
   assert.ok(summary < current, 'the summary strip must come before the current account card')
   assert.ok(current < list, 'the current account must come before the other accounts')
@@ -39,8 +39,8 @@ test('the summary strip carries exactly the four agreed facts', () => {
 })
 
 test('every account block shows its credits the same way and keeps its own actions', () => {
-  const currentStart = at("id: `cb-account-current-${props.region ?? 'cn'}`")
-  const listStart = at("id: `cb-account-list-${props.region ?? 'cn'}`")
+  const currentStart = at('id: `cb-account-current-${region}`')
+  const listStart = at('id: `cb-account-list-${region}`')
   const currentCard = client.slice(currentStart, listStart)
   assert.ok(currentCard.includes('creditPanel(currentKey'), 'the current card shows its credits inline')
   assert.equal((currentCard.match(/primaryButtonStyle/gu) ?? []).length, 1, 'the card holds only the single primary refresh button in its header')
@@ -52,7 +52,7 @@ test('every account block shows its credits the same way and keeps its own actio
   assert.ok(panel.includes('creditPackages('), 'the package breakdown lives in the credits panel, so every block gets it')
   assert.ok(!panel.includes("t('quotaDisconnect')") || panel.indexOf("t('quotaDisconnect')") > panel.indexOf('details'), 'disconnecting stays inside the details fold')
 
-  const rows = client.slice(at('const creditActions = '), at('const logRequest = '))
+  const rows = client.slice(at('const creditActions = '), at("return h(SettingsSection, { active: active ? 'accounts'"))
   // Rows share the card's shape through one helper: title and status on the left,
   // the very same credits panel and the row's own buttons on the right.
   assert.ok(rows.includes('const rowBlock = '), 'rows are built by one shared layout helper')
@@ -78,12 +78,12 @@ test('one refresh button covers every account, beside the program picker', () =>
 })
 
 test('the rotation switch saves the moment it moves, from the connection page', () => {
-  const sectionStart = at("id: `cb-rewrite-${props.region ?? 'cn'}`")
+  const sectionStart = at('id: `cb-rewrite-${region}`')
   const switchAt = at("t('accountRotation')", sectionStart)
   const section = client.slice(switchAt - 500, switchAt + 700)
   assert.ok(section.includes("t('accountRotation')"), 'the feature switches own the rotation switch')
   assert.ok(section.includes('Switch'), 'and it is a switch, not a form field')
-  assert.ok(section.includes("accountAction('rotation'"), 'flipping it saves without a separate button')
+  assert.ok(section.includes('onRotationChange') && client.includes("accountAction('rotation'"), 'flipping it saves without a separate button')
 })
 
 test('the credits wording follows the renamed section', () => {
@@ -93,7 +93,7 @@ test('the credits wording follows the renamed section', () => {
 })
 
 test('adding an account is one click and never asks for a name', () => {
-  const start = at("id: `cb-account-add-${props.region ?? 'cn'}`")
+  const start = at('id: `cb-account-add-${region}`')
   const card = client.slice(start, at("t('accountGuide')", start))
   assert.equal(card.includes("t('accountLabel')"), false, 'the label input is gone from the add card')
   assert.equal(card.includes("t('accountLegacy')"), false, 'the dead default-login button is gone')
@@ -109,7 +109,7 @@ test('adding an account is one click and never asks for a name', () => {
 })
 
 test('the other-accounts card only exists when it has rows', () => {
-  const list = at("otherRows.length ? h('div', { id: `cb-account-list-${props.region ?? 'cn'}`")
+  const list = at('otherRows.length ? h(\'div\', { id: `cb-account-list-${region}`')
   assert.ok(list > 0, 'the list card must be conditional')
   assert.equal(client.includes("t('accountOtherEmpty')"), false, 'an empty list no longer renders a placeholder')
   const rows = client.slice(at('const otherRows = []'), list)
@@ -119,13 +119,13 @@ test('the other-accounts card only exists when it has rows', () => {
 test('a row is named by the official record, not by the stored placeholder', () => {
   assert.ok(client.includes('account.identity?.nickname || account.label'), 'rows prefer the CLI nickname')
   assert.ok(client.includes('currentAccount.identity?.nickname || currentAccount.label'), 'the current card prefers it too')
-  const cancel = client.slice(at('const cancelAdd = async () => {'), at('// One figure of the credit panel'))
+  const cancel = client.slice(at('const cancelAdd = async () => {'), at('const quotaAction = async'))
   assert.ok(cancel.includes('credentialsPresent'), 'cancelling keeps an account that already signed in')
   assert.ok(cancel.includes("action: 'remove'"), 'cancelling discards an unsigned placeholder')
 })
 
 test('a signed-in row keeps only its identity and its packages', () => {
-  const rows = client.slice(at('const creditActions = '), at('const logRequest = '))
+  const rows = client.slice(at('const creditActions = '), at("return h(SettingsSection, { active: active ? 'accounts'"))
   assert.ok(rows.includes('identityLine(account.identity'), 'a signed-in row shows who is signed in')
   assert.equal(rows.includes('usageLine(account)'), false, 'rows no longer repeat the process usage line')
   assert.ok(rows.includes("creditPanel(key"), 'its package breakdown arrives with the shared credits panel')
@@ -137,7 +137,7 @@ test('a signed-in row keeps only its identity and its packages', () => {
 })
 
 test('an added account is laid out exactly like the default sign-in row', () => {
-  const rows = client.slice(at('const creditActions = '), at('const logRequest = '))
+  const rows = client.slice(at('const creditActions = '), at("return h(SettingsSection, { active: active ? 'accounts'"))
   // Both rows are produced by rowBlock, so they cannot drift apart again: the only
   // per-row style is the hairline between them.
   assert.ok(rows.includes("rowBlock('legacy'"), 'the everyday login row uses the shared block')
@@ -149,9 +149,9 @@ test('an added account is laid out exactly like the default sign-in row', () => 
 })
 
 test('the status strip names an account the way its card does', () => {
-  const strip = client.slice(at('const activeAccount = '), at('const activeAccountLabel = ') + 200)
-  assert.ok(strip.includes('activeAccount.identity?.nickname'), 'the strip prefers the name the CLI recorded')
-  assert.ok(strip.includes('|| activeAccount.label'), 'and falls back to the placeholder only when nothing is signed in')
+  const strip = client.slice(at('const currentAccount = '), at('const currentLabel = ') + 200)
+  assert.ok(strip.includes('currentAccount.identity?.nickname'), 'the card summary prefers the name the CLI recorded')
+  assert.ok(strip.includes('|| currentAccount.label'), 'and falls back to the placeholder only when nothing is signed in')
 })
 
 test('a region counts as available as soon as its own status route answers', async () => {

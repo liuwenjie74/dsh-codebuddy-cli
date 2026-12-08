@@ -257,9 +257,12 @@ test('B-18 & B-19: 前端无 isZh ? 硬编码文案、词表零候选死键且�
   assert.match(syncVer, /ACCOUNT_CLI_VERIFIED_VERSIONS/u)
   assert.match(syncVer, /error\?\.code !== 'ENOENT'/u)
 
+  const buildShared = await readFile(path.join(ROOT, 'scripts/client-build-shared.mjs'), 'utf8')
+  assert.match(buildShared, /renameWithRetry/u)
+  assert.match(buildShared, /@locales-start:/u)
   const buildLoc = await readFile(path.join(ROOT, 'scripts/build-client-locales.mjs'), 'utf8')
-  assert.match(buildLoc, /renameWithRetry/u)
-  assert.match(buildLoc, /@locales-start:/u)
+  assert.match(buildLoc, /writeFileAtomic/u)
+  assert.match(buildLoc, /client-build-shared\.mjs/u)
 
   const checkLinks = await readFile(path.join(ROOT, 'scripts/check-links.mjs'), 'utf8')
   assert.match(checkLinks, /deriveRepoMarker/u)

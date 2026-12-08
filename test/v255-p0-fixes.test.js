@@ -241,10 +241,10 @@ test('A-06: resolveCli 拒绝 UNC 与非官方程序，ensureCli 优先 npm 且�
 
 test('A-07: 前端账号概览锚点带区域后缀、/status 轮询带序号防回退与定时器统一托管', async () => {
   const client = await readFile(path.join(ROOT, 'lib', 'client.js'), 'utf8')
-  assert.ok(client.includes('const targetId = `${target}-${regionSuffix}`'), '账号概览点击跳转必须拼接区域后缀以匹配 DOM ID')
+  assert.ok(client.includes('const targetId = `${target}-${region}`'), '账号概览点击跳转必须拼接区域后缀以匹配 DOM ID')
   assert.ok(client.includes('const statusSeqRef = React.useRef(0)'), '/status 轮询必须维护递增序号防止旧响应覆盖新状态')
   assert.ok(client.includes('statusSeqRef.current === seq'), '/status 回调必须校验序号一致性')
-  assert.ok(client.includes('const scheduleTimer = (fn, ms) =>'), '延迟定时器必须经由 scheduleTimer 统一托管并在卸载清理')
+  assert.ok(client.includes('const scheduleTimer = React.useCallback((fn, ms) =>'), '延迟定时器必须经由 scheduleTimer 统一托管并在卸载清理')
   assert.ok(client.includes('const removed = await postAccounts({ action: \'remove\', id })'), 'cancelAdd 仅在后端删除成功后清理 UI 缓存')
 })
 

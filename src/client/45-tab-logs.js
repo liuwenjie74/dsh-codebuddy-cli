@@ -1,0 +1,189 @@
+    // 日志与取证页签：独立管理诊断时间轴、原始 JSON 视图与按需展开的反馈打包器
+    const LogsTab = React.memo(function LogsTab({
+      active, region, t, statusUrl, diagnosticsUrl, logsMeta, proxyUrl, network,
+      logLevel, prefDisabled, configValue, dirty, snapshotReady, activeRegion,
+      mountedRef, fetchBounded, scheduleTimer, applyStatus, savePref,
+      guidance, showOk, showError, clearNotice, onCopyLogOk, onCopyLogFail
+    }) {
+      const [logBusy, setLogBusy] = React.useState(false)
+      const [logReport, setLogReport] = React.useState(null)
+      const [confirmClear, setConfirmClear] = React.useState(false)
+      const [logViewRaw, setLogViewRaw] = React.useState(false)
+      const [logCollapsed, setLogCollapsed] = React.useState(false)
+      const [feedbackOpen, setFeedbackOpen] = React.useState(false)
+      const [logFilterState, setLogFilterState] = React.useState('all')
+      const [logFilterQuery, setLogFilterQuery] = React.useState('')
+      const [logHideCancelled, setLogHideCancelled] = React.useState(false)
+      const logSeq = React.useRef(0)
+
+      React.useEffect(() => {
+        if (!snapshotReady || activeRegion === false) return
+        if (!active || logCollapsed || logReport !== null) return
+        let cancelled = false
+        const seq = ++logSeq.current
+        const controller = new AbortController()
+        setLogBusy(true)
+        fetch(diagnosticsUrl, { signal: controller.signal, cache: 'no-store' })
+          .then((response) => response.ok ? response.json() : Promise.reject(new Error('logs unavailable')))
+          .then((result) => { if (!cancelled && mountedRef.current && logSeq.current === seq) setLogReport(result) })
+          .catch(() => {})
+          .finally(() => { if (!cancelled && mountedRef.current && logSeq.current === seq) setLogBusy(false) })
+        return () => { cancelled = true; controller.abort() }
+      }, [snapshotReady, activeRegion, active, logCollapsed, logReport, diagnosticsUrl])
+
+      const memoLogs = React.useMemo(() => {
+        const entries = Array.isArray(logReport?.entries) ? logReport.entries : []
+        const q = logFilterQuery.trim().toLowerCase()
+        const cancelledEntryCount = entries.filter((entry) => entry.errorCode === 'ABORTED' || entry.controlClass === 'cancelled').length
+        const shownEntries = entries.filter((entry) => {
+          if (logHideCancelled && logFilterState !== 'cancelled' && (entry.errorCode === 'ABORTED' || entry.controlClass === 'cancelled')) return false
+          if (logFilterState === 'error' && !(entry.state === 'error' && !entry.controlClass)) return false
+          if (logFilterState === 'cancelled' && entry.controlClass !== 'cancelled') return false
+          if (logFilterState === 'offload' && entry.controlClass !== 'image-offload') return false
+          if (q) {
+            const hay = `${entry.id || ''} ${entry.model || ''} ${entry.errorCode || ''} ${entry.state || ''} ${entry.at ? formatTime(entry.at) : ''}`.toLowerCase()
+            if (!hay.includes(q)) return false
+          }
+          return true
+        }).slice().reverse()
+        return { entries, cancelledEntryCount, shownEntries }
+      }, [logReport?.entries, logFilterQuery, logHideCancelled, logFilterState])
+
+      const logReportJson = React.useMemo(
+        () => (logViewRaw && logReport ? JSON.stringify(logReport, null, 2) : ''),
+        [logViewRaw, logReport]
+      )
+
+      const logRequest = async (name) => {
+        const response = await fetchBounded(diagnosticsUrl, name ? {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'X-DSH-CodeBuddy-Action': '1' },
+          body: JSON.stringify({ action: name }), cache: 'no-store'
+        } : { cache: 'no-store' }, 25000)
+        const result = await response.json()
+        if (!response.ok) throw new Error('logs unavailable')
+        return result
+      }
+
+      const logAction = async (name) => {
+        const seq = ++logSeq.current
+        setLogBusy(true); clearNotice()
+        try {
+          if (name === 'view') {
+            const next = await logRequest()
+            if (mountedRef.current && logSeq.current === seq) setLogReport(next)
+          } else if (name === 'preview') {
+            const next = await logRequest('exportDetailedLogs')
+            if (mountedRef.current && logSeq.current === seq) setLogReport(next)
+          } else if (name === 'exportLogs' || name === 'exportDetailedLogs') {
+            const report = await logRequest(name)
+            if (!mountedRef.current) return
+            const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json;charset=utf-8' }))
+            const anchor = document.createElement('a')
+            anchor.href = url
+            anchor.download = `dsh-codebuddy-${region}-${name === 'exportLogs' ? 'basic' : 'detailed'}-${Date.now()}.json`
+            document.body.appendChild(anchor); anchor.click(); anchor.remove()
+            scheduleTimer(() => URL.revokeObjectURL(url), 5000)
+            showOk(t('logsExported'))
+          } else {
+            const result = await logRequest(name)
+            if (!isStatus(result)) throw new Error('invalid status')
+            if (!mountedRef.current) return
+            applyStatus(result)
+            if (name === 'clearLogs') { setLogReport(null); setConfirmClear(false) }
+          }
+        } catch {
+          if (mountedRef.current && logSeq.current === seq) showError(t('logsFailed'))
+        } finally {
+          if (mountedRef.current && logSeq.current === seq) setLogBusy(false)
+        }
+      }
+
+      const captureArmed = logsMeta?.captureArmed === true
+      const entries = memoLogs.entries
+      const cancelledEntryCount = memoLogs.cancelledEntryCount
+      const shownEntries = memoLogs.shownEntries
+
+      return h('div', { style: { display: active ? 'grid' : 'none', gap: 16, minWidth: 0 }, 'aria-label': t('logsTitle') },
+        h('section', { style: sectionStyle() },
+          h(SectionHeading, {
+            kind: 'diagnostics',
+            hint: h(Hint, { label: t('hintShow') }, t('logsNote')),
+            actions: h('div', { style: { display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' } },
+              h(Chip, { tone: 'plain' }, t('logsBadgeLocalOnly')),
+              h(Chip, { tone: 'plain' }, t('logsBadgeNoBodies')))
+          }, t('logsTitle')),
+          h('div', { className: 'cb-metric-strip' },
+            ...[['metricEntries', logsMeta?.entries ?? 0], ['metricFailures', logsMeta?.failures ?? 0], ['metricSamples', logsMeta?.samples ?? 0], ['metricSamplesRedacted', logsMeta?.requestSamples ?? 0]].map(([key, val]) =>
+              h('div', { key, className: 'cb-metric-item' },
+                h('span', { style: { fontSize: 11.5, color: T_MUTED, display: 'block' } }, t(key)),
+                h('strong', { style: { fontSize: 20, fontWeight: 600, letterSpacing: '-.02em', color: T_TEXT, fontVariantNumeric: 'tabular-nums', display: 'block', marginTop: 2 } }, String(val))))),
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' } },
+            h('span', { style: { fontSize: 13, fontWeight: 600, color: T_TEXT } }, t('logLevel')),
+            h(Segmented, {
+              ariaLabel: t('logLevel'),
+              disabled: prefDisabled,
+              value: logLevel,
+              onChange: (level) => savePref('logLevel', level),
+              options: ['error', 'info', 'debug'].map((level) => ({ value: level, label: t('logLevel' + level[0].toUpperCase() + level.slice(1)) }))
+            }),
+            h(Hint, { label: t('hintShow') }, t('logLevelNote')),
+            h('span', { style: { fontSize: 12, color: T_MUTED, display: 'inline-flex', alignItems: 'center', gap: 6 } },
+              translate(t, 'networkFacts', { proxy: proxyUrl || network?.proxy || t('unknown'), ca: network?.caFile || t('unknown'), node: network?.nodeMajor ?? '?' }),
+              h(Hint, { label: t('hintShow') }, t('networkHint')))),
+          h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' } },
+            logReport ? h('button', { type: 'button', disabled: logBusy, style: primaryButtonStyle, onClick: () => logAction('view') }, t('logsRefreshBtn')) : null,
+            h('button', { type: 'button', disabled: logBusy, style: logReport ? buttonStyle : primaryButtonStyle, onClick: () => { logSeq.current += 1; if (logReport) { setLogCollapsed(true); setLogReport(null); setLogBusy(false) } else { setLogCollapsed(false); logAction('view') } } }, logReport ? t('hideLogs') : t('viewLogs')),
+            h('button', { type: 'button', disabled: logBusy, style: buttonStyle, onClick: () => logAction('exportLogs') }, t('exportLogs')),
+            h('button', { type: 'button', disabled: logBusy, style: buttonStyle, onClick: () => logAction('exportDetailedLogs') }, t('exportDetailed')),
+            h('button', { type: 'button', disabled: logBusy, style: { ...buttonStyle, borderColor: captureArmed ? T_WARN : undefined }, onClick: () => logAction(captureArmed ? 'cancelCapture' : 'armCapture') }, t(captureArmed ? 'cancelCapture' : 'armCapture')),
+            confirmClear
+              ? h(React.Fragment, null,
+                  h('button', { type: 'button', disabled: logBusy, style: dangerButtonStyle, onClick: () => logAction('clearLogs') }, t('confirmClear')),
+                  h('button', { type: 'button', disabled: logBusy, style: buttonStyle, onClick: () => setConfirmClear(false) }, t('cancelClear')))
+              : h('button', { type: 'button', disabled: logBusy, style: buttonStyle, onClick: () => setConfirmClear(true) }, t('clearLogs')))),
+        h('section', { style: sectionStyle() },
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' } },
+            h('span', { style: { fontWeight: 600, fontSize: 13.5, letterSpacing: '-.01em', color: T_TEXT } }, t('logConsoleTitle')),
+            h(Chip, { tone: 'plain' }, translate(t, 'logsRecentCount', { count: entries.length }))),
+          logReport ? h('div', { style: { display: 'grid', gap: 10 } },
+            h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+              h(Segmented, {
+                ariaLabel: t('logsFilterAria'),
+                value: logFilterState,
+                onChange: setLogFilterState,
+                options: [['all', t('logsFilterAll')], ['error', t('logsFilterError')], ['cancelled', t('logsFilterCancelled')], ['offload', t('logsFilterOffload')]].map(([value, label]) => ({ value, label }))
+              }),
+              h('button', { type: 'button', 'aria-pressed': logHideCancelled, onClick: () => setLogHideCancelled((v) => !v), style: { ...buttonStyle, padding: '4px 10px', fontSize: 12, borderColor: logHideCancelled ? T_BRAND : T_LINE_STRONG, background: logHideCancelled ? T_SUBTLE : undefined, color: logHideCancelled ? T_BRAND : T_TEXT } }, translate(t, logHideCancelled ? 'logsCancelledHidden' : 'logsHideCancelled', { count: cancelledEntryCount })),
+              h('input', { type: 'search', value: logFilterQuery, onChange: (e) => setLogFilterQuery(e.target.value), placeholder: t('logsFilterPlaceholder'), style: { ...inputStyle(), flex: '1 1 180px', maxWidth: 280, padding: '5px 10px', fontSize: 12 } }),
+              h('span', { style: { flex: 1, minWidth: 4 } }),
+              h('button', { type: 'button', style: { ...buttonStyle, padding: '4px 10px', fontSize: 12 }, onClick: () => setLogViewRaw((v) => !v) }, t(logViewRaw ? 'logsTimelineView' : 'logsRawJsonView')),
+              h('button', { type: 'button', style: { ...buttonStyle, padding: '4px 10px', fontSize: 12 }, onClick: async () => { try { await navigator.clipboard.writeText(logReportJson || JSON.stringify(logReport, null, 2)); showOk(t('copied')) } catch { showError(t('actionFailed')) } } }, t('logsCopyJson'))),
+            logViewRaw
+              ? h('pre', { style: { ...inputStyle(), maxHeight: 380, overflow: 'auto', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 12 } }, logReportJson)
+              : (shownEntries.length
+                ? h('div', { style: { display: 'grid', gap: 6, maxHeight: 420, overflowY: 'auto', paddingRight: 2 } },
+                    ...shownEntries.slice(0, 80).map((entry, idx) => h(LogTimelineEntry, {
+                      key: entry.id || idx, entry, t, formatTime, guidance, inputStyle, buttonStyle,
+                      onCopyNotice: onCopyLogOk,
+                      onCopyFail: onCopyLogFail
+                    })))
+                : h(EmptyState, {
+                    icon: 'logs',
+                    title: entries.length === 0 ? t('logConsoleEmpty') : t('noMatches'),
+                    actionLabel: entries.length > 0 && (logFilterState !== 'all' || logFilterQuery || logHideCancelled) ? t('clearSelection') : '',
+                    onAction: () => { setLogFilterState('all'); setLogFilterQuery(''); setLogHideCancelled(false) }
+                  })))
+            : (logBusy
+              ? h('div', { 'aria-label': t('logLoadingLabel'), style: { display: 'grid', gap: 8 } },
+                  h(Skeleton, { height: 38 }),
+                  h(Skeleton, { height: 38 }),
+                  h(Skeleton, { height: 38 }))
+              : h(EmptyState, { icon: 'logs', title: t('logConsoleEmpty') }))),
+        h('section', { style: sectionStyle() },
+          h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' } },
+            h('span', { style: { fontWeight: 600, fontSize: 13.5, letterSpacing: '-.01em', color: T_TEXT } }, t('feedbackTitle')),
+            h('button', { type: 'button', style: buttonStyle, onClick: () => setFeedbackOpen((v) => !v) }, t(feedbackOpen ? 'hideFeedbackTool' : 'openFeedbackTool'))),
+          feedbackOpen
+            ? h(IssueFeedback, { t, region, statusUrl, diagnosticsUrl, config: configValue, dirty, active: active && activeRegion !== false })
+            : null))
+    })

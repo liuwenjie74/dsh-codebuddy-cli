@@ -11,23 +11,24 @@
 ## 发版
 
 ```bash
-node scripts/release.mjs <X.Y.Z> --dry-run   # 先演练：不写文件、不打包、不提交、不推送
-node scripts/release.mjs <X.Y.Z>             # 正式发布
+node scripts/release.mjs <X.Y.Z> --dry-run         # 先演练：不写文件、不打包、不提交、不推送
+node scripts/release.mjs <X.Y.Z>                   # 正式发布：本地提交并推 tag，GitHub Release 由 CI 自动创建上传
+node scripts/release.mjs <X.Y.Z> --local-release   # 应急直传：跳过 CI 单链，从本机直接调 API 建 Release 并上传资产
 ```
 
-脚本在执行前先预检 `CHANGELOG.md` 目标小节是否存在，随后按顺序执行，任一步失败立即停止并打印**复现命令**：
+脚本在执行前先预检 `CHANGELOG.md` 目标小节是否存在以及工作区/分支状态，随后按顺序执行，任一步失败立即停止并打印**复现命令**：
 
+0. 只读前置门禁：`node --check` 语法检查、`build-client --check`、`build-client-locales --check`、`check-locales`、`check-links`、`npm pack --dry-run`（未通过前不写任何文件）
 1. `bump package.json`
-2. `scripts/sync-version.mjs`（同步派生版本号）+ `--check`（校验版本号一致）
-3. `node --check` 全部 `lib/`、`scripts/`、`test/` 下的 JS
+2. `scripts/sync-version.mjs`（同步派生版本号与 `package-lock.json`）+ `--check`（校验版本号一致）
+3. `node --check` 全部 `lib/`、`scripts/`、`test/` 下的 JS（含已更新的 `version.js` 与 `client.js`）
 4. 三批回归（`test/cn`、`test/intl`、`test/`）
-5. `npm run check:locales && npm run check:links`（词表内联、双语键、`fix_*` 指引与仓库链接校验）
+5. `build-client --check`、`build-client-locales --check`、`check-locales`、`check-links` 复核
 6. `npm pack` → `releases/<name>-<version>.tgz`
-7. 计算 SHA-256 → 写入 `releases/SHA256SUMS.txt`
-8. 单次提交 + 推送 `main`
-9. 打/移 tag 并推送
-10. 建 GitHub Release（正文取 CHANGELOG 对应小节）+ 上传资产（覆盖时先校验 DELETE 204）
-11. 自校验
+7. 计算 SHA-256 → 更新 `releases/SHA256SUMS.txt`
+8. 白名单暂存、单次提交 + 推送 `main`
+9. 注解打 tag 并用显式 lease 推送 `refs/tags/<tag>`
+10. 默认交由 `.github/workflows/release.yml` 根据已推送的 tag 自动创建 Release 并上传 `.tgz`（仅传入 `--local-release` 时由本机调 GitHub API 上传并核验 `size` + `digest`）
 
 ## 三条硬约束（每条都对应一次真实事故）
 

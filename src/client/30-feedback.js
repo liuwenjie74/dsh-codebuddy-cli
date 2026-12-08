@@ -1,4 +1,5 @@
     const PANEL_ID = 'codebuddy-cli'
+    // @locales-blocks:feedback
     // Self-contained browser helpers: no filesystem scan, model request or external upload.
     function createFeedbackKit() {
       const encoder = new TextEncoder()
@@ -146,18 +147,19 @@
           const captured = logs(report, true).entries.find(x => x.id?.toLowerCase() === user.diagnosticId.toLowerCase())
           if (captured?.sample) target.sample = captured.sample
         }
-        const gaps = ['普通诊断仅保留有限近期调用，不是完整会话或全部历史。Basic diagnostics retain only bounded recent calls, not the full conversation or history.']
-        if (status?.pluginVersion && status.pluginVersion !== PLUGIN_VERSION) gaps.push('配置页和运行端版本不同。Settings UI and runtime versions differ.')
-        if (!status) gaps.push('运行状态不可读取，配置或版本信息可能缺失。Runtime status was unavailable; configuration and version facts may be incomplete.')
-        if (!target) gaps.push('未找到完全匹配的诊断事件，其他调用只供参考。No matching diagnostic event. Nearby calls are context only; do not infer a matching request from their order.')
-        for (const key of ['steps', 'errorText', 'occurredAt', 'dshVersion', 'model']) if (!user[key]) gaps.push('最好填写的材料未提供 / Recommended evidence not provided: ' + key)
-        if (!user.sessionId) gaps.push('未提供 DSH 会话 ID。DSH session ID not provided.')
-        if (!report) gaps.push('诊断服务不可用，没有采集到本次日志事实。Diagnostic service was unavailable; no diagnostic facts were collected.')
-        if (diagnostics.storageError) gaps.push('诊断日志存储异常 / Diagnostic storage error: ' + diagnostics.storageError)
-        if (!detailed || !diagnostics.entries.some(x => x.sample)) gaps.push('未附原始 CLI 回复；必要时可在诊断日志中主动开启一次失败采集后安全复现，含图请求不采集原始回复。Raw CLI reply not included. Enable existing one-failure capture before a safe reproduction only if needed; image replies are excluded.')
-        if (!attachments.length) gaps.push('未附对话导出或额外工具/CLI 日志，现有材料未必能证明根因。No DSH conversation export or additional tool/CLI log was supplied. Screenshots and the user description may not prove a root cause.')
-        if (status?.activeCalls > 0) gaps.push('取证时仍有请求在运行，其最终结果可能尚未记录。There were active requests during collection; their final results may not yet be recorded.')
-        if (target?.pluginVersion && status?.pluginVersion && target.pluginVersion !== status.pluginVersion) gaps.push('所选故障记录与当前运行版本不同，不应假定使用同一版本代码。Selected event and current runtime versions differ; do not assume they used the same code.')
+        const gapPair = (key, extra = '') => extra ? `${feedbackZh[key]} / ${feedbackEn[key]} ${extra}` : `${feedbackZh[key]} ${feedbackEn[key]}`
+        const gaps = [gapPair('feedbackGapBounded')]
+        if (status?.pluginVersion && status.pluginVersion !== PLUGIN_VERSION) gaps.push(gapPair('feedbackGapVersionMismatch'))
+        if (!status) gaps.push(gapPair('feedbackGapStatusUnavailable'))
+        if (!target) gaps.push(gapPair('feedbackGapNoMatch'))
+        for (const key of ['steps', 'errorText', 'occurredAt', 'dshVersion', 'model']) if (!user[key]) gaps.push(gapPair('feedbackGapRecommended', key))
+        if (!user.sessionId) gaps.push(gapPair('feedbackGapNoSession'))
+        if (!report) gaps.push(gapPair('feedbackGapNoReport'))
+        if (diagnostics.storageError) gaps.push(gapPair('feedbackGapStorage', diagnostics.storageError))
+        if (!detailed || !diagnostics.entries.some(x => x.sample)) gaps.push(gapPair('feedbackGapNoSample'))
+        if (!attachments.length) gaps.push(gapPair('feedbackGapNoSupplements'))
+        if (status?.activeCalls > 0) gaps.push(gapPair('feedbackGapActiveCalls'))
+        if (target?.pluginVersion && status?.pluginVersion && target.pluginVersion !== status.pluginVersion) gaps.push(gapPair('feedbackGapEventVersion'))
         const id = crypto.randomUUID(), at = new Date().toISOString()
         const document = { schemaVersion: 1, reportId: id, exportedAt: at, region,
           userProvided: user, automatic: { uiVersion: PLUGIN_VERSION, logSource: { kind: logSource === 'local-file' ? 'local-file' : 'automatic', localRegionConfirmed: logSource === 'local-file' && localRegionConfirmed, regionEvidence: ['file-metadata', 'user-confirmed'].includes(logRegionEvidence) ? logRegionEvidence : 'none' }, diagnosticCoverage: { retainedCalls: diagnostics.entries.length, earliestAt: diagnostics.entries.length ? Math.min(...diagnostics.entries.map(x => x.at).filter(Number.isFinite)) : null, latestAt: diagnostics.entries.length ? Math.max(...diagnostics.entries.map(x => x.at).filter(Number.isFinite)) : null }, browser: strings(browser, ['userAgent', 'language', 'timezone', 'utcOffset']), status: safeStatus(status, config), diagnosticMatch: target ? 'exact-id' : 'not-found', selectedEvent: target || null },
@@ -166,8 +168,9 @@
         if (attachments.length > 3 || attachments.reduce((sum, x) => sum + encoder.encode(x.text).length, 0) > 4 * 1024 * 1024) throw Error('attachments')
         attachments.forEach((item, i) => files.push({ name: `supplements/context-${i + 1}.txt`, data: redact(item.text) }))
         pictures.forEach((item, i) => files.push({ name: `screenshots/context-${i + 1}.png`, data: item.bytes }))
-        const headings = { title: '问题 / Issue', occurredAt: '发生时间（用户本地时间）/ Local time', dshVersion: 'DSH 版本 / Version', model: '用户确认的会话模型 / Model', sessionId: '会话 ID / Session', diagnosticId: '诊断 ID / Diagnostic', missingReason: '缺失原因 / Missing evidence', steps: '复现步骤 / Steps', expected: '预期 / Expected', actual: '实际 / Actual', errorText: '完整报错 / Error', tool: '相关工具和执行状态 / Tools', context: '上下文补充 / Context', frequency: '复现频率 / Frequency', network: '网络及代理情况 / Network', workaround: '已尝试的方法 / Attempts' }
-        files.push({ name: 'README.md', data: redact(`# CodeBuddy 问题反馈 / Issue report\n\n报告 ${id} · ${at} · ${region}\n\n\nNothing is automatically uploaded.\n\n` + textKeys.map(key => `## ${headings[key]}\n\n${user[key] || '未提供 / Not provided'}\n`).join('\n') + '\n## 证据边界 / Evidence limits\n\n' + gaps.map(x => '- ' + x).join('\n') + '\n\nThe diagnostic event is matched only by the exact ID. Other calls are not proof of the same failure. Cancellation and image offload are control events, not necessarily product failures. No login credentials, account labels, login commands, proxy configuration or original image paths are read. Text redaction is limited; inspect every file and screenshot before sharing. Screenshot pixels and manually supplied conversation exports may contain private content. This report does not guarantee a root cause or a complete historical record.\n') })
+        const notProvided = `${feedbackZh.feedbackNotProvided} / ${feedbackEn.feedbackNotProvided}`
+        const sectionHeading = (key) => `${feedbackZh['feedbackHeading' + key]} / ${feedbackEn['feedbackHeading' + key]}`
+        files.push({ name: 'README.md', data: redact(`# ${feedbackZh.feedbackReportTitle} / ${feedbackEn.feedbackReportTitle}\n\n${feedbackZh.feedbackReportMeta} ${id} · ${at} · ${region}\n\n\nNothing is automatically uploaded.\n\n` + textKeys.map(key => `## ${sectionHeading(key)}\n\n${user[key] || notProvided}\n`).join('\n') + `\n## ${feedbackZh.feedbackReportLimitsTitle} / ${feedbackEn.feedbackReportLimitsTitle}\n\n` + gaps.map(x => '- ' + x).join('\n') + `\n\n${feedbackZh.feedbackReportDisclaimer} ${feedbackEn.feedbackReportDisclaimer}\n`) })
         const manifest = { schemaVersion: 1, reportId: id, exportedAt: at, region, files: [] }
         for (const file of files) {
           const bytes = typeof file.data === 'string' ? encoder.encode(file.data) : file.data
@@ -180,7 +183,6 @@
       return { validate, prepare, archive, redact, logs, safeStatus, inspectImage, importLogs }
     }
 
-    // @locales-blocks:feedback
     // 按需懒初始化反馈打包工具：首屏正常态不分配 CRC32 查找表与打包闭包，仅在用户展开反馈或降级态时实例化
     let cachedFeedbackKit = null
     const getFeedbackKit = () => (cachedFeedbackKit ??= createFeedbackKit())
@@ -319,7 +321,8 @@
             if (!/\.(txt|md|json|log)$/iu.test(file.name) || /^(?:auth|credentials?|tokens?|cookies?|secrets?)(?:[._-]|$)/iu.test(file.name) || file.size > 4 * 1024 * 1024) throw Error('type')
             const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
             if (text.includes('\0')) throw Error('binary')
-            added.push({ text })
+            // 为每个补充文本附件生成稳定唯一 id，防止增删条目时 key 索引漂移
+            added.push({ id: (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') ? crypto.randomUUID() : `att-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, text })
           }
           if ([...attachments, ...added].reduce((s, x) => s + new TextEncoder().encode(x.text).length, 0) > 4 * 1024 * 1024) throw Error('total')
           if (!mounted.current) return
@@ -420,7 +423,7 @@
         h('details', { style: sectionStyle() }, h('summary', { style: { cursor: 'pointer', fontWeight: 650 } }, mark('optional'), t('feedbackTieroptional')),
           h('div', { style: { display: 'grid', gap: 14, marginTop: 12 } }, ...['missingReason', 'network', 'workaround'].map(key => field(key, true)),
         h('label', null, mark('optional'), t('feedbackAttachments'), h('input', { type: 'file', multiple: true, accept: '.txt,.md,.json,.log', disabled: busy, onChange: chooseAttachments, 'aria-label': t('feedbackAttachments'), style: { display: 'block', maxWidth: '100%', marginTop: 8 } })), h(Hint, { label: t('hintShow') }, t('feedbackAttachmentNote')),
-        ...attachments.map((item, i) => h('div', { key: i }, h('details', null, h('summary', null, `context-${i + 1}.txt`), h('pre', { style: { ...inputStyle(), whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 240, overflow: 'auto' } }, redactedAttachments[i] ?? '')), h('button', { type: 'button', disabled: busy, style: buttonStyle, onClick: () => { invalidate(); setAttachments(old => old.filter((_, j) => j !== i)) } }, t('feedbackRemove')))),
+        ...attachments.map((item, i) => h('div', { key: item.id || `att-${i}` }, h('details', null, h('summary', null, `context-${i + 1}.txt`), h('pre', { style: { ...inputStyle(), whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 240, overflow: 'auto' } }, redactedAttachments[i] ?? '')), h('button', { type: 'button', disabled: busy, style: buttonStyle, onClick: () => { invalidate(); setAttachments(old => old.filter((_, j) => j !== i)) } }, t('feedbackRemove')))),
         mark('optional'), h(Hint, { label: t('hintShow') }, t('feedbackDetailNote')), h('label', { style: rowStyle }, h('input', { type: 'checkbox', checked: detailed, disabled: busy, onChange: e => { invalidate(); setDetailed(e.target.checked) } }), t('feedbackDetail')))),
         h('h4', { style: { margin: '12px 0 0' } }, t('feedbackReviewStep')),
         h('button', { type: 'button', disabled: busy, style: buttonStyle, onClick: prepare }, t(busy ? 'feedbackBusy' : 'feedbackPrepare')),

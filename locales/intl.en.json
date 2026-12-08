@@ -1,6 +1,6 @@
 {
   "title": "CodeBuddy CLI (International)",
-  "intro": "Connect international models through the official CodeBuddy CLI native JSON Schema output. Models and credit multipliers refresh automatically; DSH manages conversations and tool execution.",
+  "intro": "Connect international models through the official CodeBuddy CLI native JSON Schema output. Models and credit multipliers refresh on demand; DSH manages conversations and tool execution.",
   "loginHelp": "Paste into PowerShell (Terminal on macOS/Linux), run /login, choose International Site and complete sign-in, then refresh models. Repeat official sign-in for a 401 error.",
   "accountAdded": "Isolated environment created. Prepare its sign-in command and run it in a new PowerShell window. Choose International Site, verify the account, exit the CLI after sign-in, then refresh models.",
   "accountGuideSteps": "1. Add an environment. 2. Prepare and run its command in a new PowerShell window. 3. Choose International Site, verify the identity, then exit after sign-in. 4. Select the entry and refresh models. 5. Select that account's model in the conversation (model names carry no account label). Authorize accounts separately; never copy credentials or send tokens with feedback.",
@@ -92,8 +92,8 @@
   "subtypeError": "error",
   "subtypeOther": "other",
   "subtypeMissing": "not provided",
-  "usageNote": "Input includes uncached, cache-read and cache-write tokens, counted once. This is not the latest question length or billed credits. The adapter starts one CLI process per request, while structured processing inside the CLI may involve multiple rounds; official usage details are authoritative. Resets on restart.",
-  "usageTotals": "{calls} cumulative requests · {input} total input (including cache) · {output} total output tokens",
+  "usageNote": "Input includes uncached, cache-read and cache-write tokens, counted once. This is not the latest question length or billed credits. The adapter starts one CLI process per request, while structured processing inside the CLI may involve multiple rounds; official usage details are authoritative. Usage counters are persisted locally and retained for 90 days across restarts.",
+  "usageTotals": "{calls} cumulative requests · {input} total input (including cache) · {read} cache hits · {output} total output tokens",
   "budgetEnvelope": "Text envelope",
   "budgetDetail": "Local size check: {stage} · {actual} / {limit} bytes; the request was refused before starting the CLI model invocation and was not submitted to the model.",
   "toolNote": "Models and image capabilities come from the current international CLI catalog; account permissions are enforced by the official service. Image requests use the CLI native image input. CLI business tools remain disabled and DSH executes tools.",

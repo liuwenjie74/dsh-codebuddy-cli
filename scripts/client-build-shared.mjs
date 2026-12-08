@@ -1,0 +1,100 @@
+// 前端单文件产物与词表同步共享模块。
+//
+// 由 scripts/build-client.mjs 与 scripts/build-client-locales.mjs 共同复用，
+// 消除双脚本中重复的区块映射、边界标记、解析序列化和原子写入逻辑。
+
+import { readFile, writeFile, unlink } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { renameWithRetry } from '../lib/shared/atomic-fs.js'
+
+export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+export const rel = (p) => path.join(root, p)
+
+// 模块拼接顺序（与工厂闭包内作用域依赖关系严格一致）
+export const CLIENT_PARTS = [
+  'src/client/00-header.js',
+  'src/client/10-helpers.js',
+  'src/client/20-primitives.js',
+  'src/client/30-feedback.js',
+  'src/client/41-tab-connection.js',
+  'src/client/42-tab-models.js',
+  'src/client/43-tab-accounts.js',
+  'src/client/44-tab-usage.js',
+  'src/client/45-tab-logs.js',
+  'src/client/40-settings-shell.js',
+  'src/client/50-entry.js'
+]
+
+// 词表插槽组 -> [客户端内联常量名, JSON 真值路径]
+export const LOCALE_GROUPS = {
+  main: [
+    ['localeZh', 'locales/cn.zh.json'],
+    ['localeEn', 'locales/cn.en.json'],
+    ['intlLocaleZh', 'locales/intl.zh.json'],
+    ['intlLocaleEn', 'locales/intl.en.json']
+  ],
+  feedback: [
+    ['feedbackZh', 'locales/feedback.zh.json'],
+    ['feedbackEn', 'locales/feedback.en.json']
+  ],
+  guidance: [
+    ['guidanceZh', 'locales/guidance.zh.json'],
+    ['guidanceEn', 'locales/guidance.en.json']
+  ]
+}
+
+// 扁平化全部内联词表区块列表，供 build-client-locales.mjs 遍历校验与回写
+export const LOCALE_BLOCKS = Object.values(LOCALE_GROUPS).flat()
+
+export const banner = (file) => '      // 由 ' + file + ' 生成，请勿手改；改词表请改该 JSON 后运行 node scripts/build-client-locales.mjs'
+export const startMarker = (name) => `    // @locales-start:${name}`
+export const endMarker = (name) => `    // @locales-end:${name}`
+
+/**
+ * 从客户端词表常量片段安全提取 JSON 对象，跳过注释行并执行 JSON.parse。
+ */
+export function valueOfLocaleText(text) {
+  const jsonText = text
+    .slice(text.indexOf('{'))
+    .split('\n')
+    .filter((line) => !/^\s*\/\//u.test(line))
+    .join('\n')
+  return JSON.parse(jsonText)
+}
+
+/**
+ * 将单个词表 JSON 渲染为带显式起止边界注释的客户端常量代码块。
+ */
+export function renderLocaleBlock(name, value, file) {
+  const body = JSON.stringify(value, null, 2).split('\n').slice(1, -1).map((line) => '    ' + line)
+  return [startMarker(name), '    const ' + name + ' = {', banner(file), ...body, '    }', endMarker(name)]
+}
+
+/**
+ * 读取指定词表组下的全部 JSON 并渲染为可直接插入 src/client/* 的文本。
+ */
+export async function renderLocaleGroup(groupName) {
+  const entries = LOCALE_GROUPS[groupName]
+  if (!entries) throw new Error(`未知词表插槽组：${groupName}`)
+  const blocks = []
+  for (const [name, file] of entries) {
+    const value = JSON.parse(await readFile(rel(file), 'utf8'))
+    blocks.push(renderLocaleBlock(name, value, file).join('\n'))
+  }
+  return blocks.join('\n')
+}
+
+/**
+ * 同目录临时文件独占写入后原子替换，避免中断损坏单文件产物。
+ */
+export async function writeFileAtomic(filePath, content) {
+  const tempPath = `${filePath}.${randomUUID().slice(0, 8)}.tmp`
+  try {
+    await writeFile(tempPath, content, { encoding: 'utf8', flag: 'wx' })
+    await renameWithRetry(tempPath, filePath)
+  } finally {
+    await unlink(tempPath).catch(() => {})
+  }
+}

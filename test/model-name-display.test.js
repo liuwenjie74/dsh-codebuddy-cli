@@ -23,7 +23,7 @@ for (const region of ['cn', 'intl']) {
 test('the accounts panel states one status per row and always reaches a terminal balance', async () => {
   const source = await readFile(path.join(root, 'lib', 'client.js'), 'utf8')
   // A row whose record exists must not also claim there is no credential.
-  assert.equal(source.includes("accountState?.defaultAccountId ? (defId?.present ? null : t('accountNoCredential')) : t('accountDefaultEmpty')"), true)
+  assert.equal(source.includes("accountState.defaultAccountId ? (defId?.present ? null : t('accountNoCredential')) : t('accountDefaultEmpty')"), true)
   // An unreadable CLI record must no longer gate the read: the default login is one
   // machine-wide file that either region can own, so its readability says nothing about
   // whether credits can be read. Every row is asked and the server answers with a typed
@@ -47,5 +47,5 @@ test('region readiness can be re-probed after the provider is switched on or off
   assert.equal(source.includes("window.addEventListener('focus', lookAgain)"), true)
   assert.equal(source.includes("document.addEventListener('visibilitychange', onVisible)"), true)
   // Retries are bounded: a disabled region is not polled for ever.
-  assert.equal(source.includes('REGION_RETRIES'), true)
+  assert.equal(source.includes('REGION_RETRY_DELAYS'), true)
 })

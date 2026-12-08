@@ -96,6 +96,27 @@ const isPluginVersion = (token) => !UNRELATED_VERSIONS.has(token.replace(/^v/u, 
 // 依赖/引擎区间（^4.0.5、>=22.19.0 之类）不是插件版本，判据是紧邻的运算符。
 const precededByComparator = (prefix) => /[~^><=]$/u.test(prefix.trimEnd())
 
+// 判定文档中的三段式版本号是否属于插件自身上下文，避免误改示例命令、第三方软件或围栏代码块内容
+function isPluginDocContext(text, index, token) {
+  const beforeAll = text.slice(0, index)
+  // 跳过 Markdown 围栏代码块内部的文本
+  const fenceMatches = beforeAll.match(/^\s*(?:```|~~~)/gmu)
+  if (fenceMatches && fenceMatches.length % 2 === 1) return false
+  if (precededByComparator(beforeAll)) return false
+  const lineStart = text.lastIndexOf('\n', index) + 1
+  const lineEndRaw = text.indexOf('\n', index)
+  const lineEnd = lineEndRaw >= 0 ? lineEndRaw : text.length
+  const line = text.slice(lineStart, lineEnd)
+  const localPrefix = text.slice(Math.max(lineStart, index - 48), index)
+  if (/dsh-codebuddy-cli-$/u.test(localPrefix) || /\/releases\/(?:download|tag)\/v?$/u.test(localPrefix)) return true
+  if (/(?:dsh-codebuddy-cli|@)v?$/u.test(localPrefix)) return true
+  if (/\b(?:dsh-codebuddy-cli|supports DSH|show runtime|\[Download\b)\b/u.test(line)) return true
+  if (/(?:安装与迁移|运行版本均为|\[下载|Install and migrate)/u.test(line)) return true
+  // 标题或首行显式带包版本号占位时同样同步
+  if (/^#\s+.*$/u.test(line) && token) return true
+  return false
+}
+
 for (const file of docTargets) {
   let text
   try {
@@ -103,13 +124,13 @@ for (const file of docTargets) {
   } catch {
     continue
   }
-  // 只替换插件版本；CLI 版本、ACP 版本与依赖区间原样保留。
+  // 只替换插件版本语境下的版本号；CLI 版本、ACP 版本与依赖区间原样保留。
   let replaced = ''
   let cursor = 0
   for (const found of text.matchAll(anyVersion())) {
     const token = found[0]
     if (!isPluginVersion(token)) continue
-    if (precededByComparator(text.slice(0, found.index))) continue
+    if (!isPluginDocContext(text, found.index, token)) continue
     const next = token.startsWith('v') ? `v${version}` : version
     if (next === token) continue
     replaced += text.slice(cursor, found.index) + next

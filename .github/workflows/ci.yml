@@ -30,7 +30,7 @@ jobs:
         shell: bash
         run: |
           set -e
-          for f in $(git ls-files 'lib/**/*.js' 'scripts/*.mjs' 'test/**/*.js' 'test/**/*.mjs'); do
+          for f in $(git ls-files 'lib/*.js' 'lib/**/*.js' 'scripts/*.mjs' 'test/*.js' 'test/**/*.js' 'test/**/*.mjs' | sort -u); do
             node --check "$f"
           done
           echo 'syntax ok'
@@ -40,3 +40,6 @@ jobs:
 
       - name: Version, locales, and link consistency
         run: npm run check:all
+
+      - name: Pack dry-run check
+        run: npm pack --dry-run

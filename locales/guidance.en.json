@@ -99,5 +99,12 @@
   "fix_CLI_PATH_INVALID": "Invalid CLI path. Point to a local official CodeBuddy CLI executable (e.g. codebuddy.exe / codebuddy.cmd); network UNC paths and unrelated binaries are rejected.",
   "fix_CLI_ARGUMENT_INVALID": "Invalid CLI model or reasoning effort parameter. Refresh the model catalog and choose a valid option.",
   "fix_CHECKIN_UNAUTHORIZED": "Check-in authorisation was rejected (401/403). Sign in again via the official CLI or re-authorise device quota access.",
-  "fix_REQUEST_INVALID": "Request payload contains non-serializable values (such as circular references). Clean the input or start a new session."
+  "fix_REQUEST_INVALID": "Request payload contains non-serializable values (such as circular references). Clean the input or start a new session.",
+  "fix_TOOL_CALL_INVALID": "The model returned an invalid tool call (unknown tool name, non-object arguments, or malformed envelope). Retry or adjust the prompt.",
+  "fix_ACCOUNT_STORE_INVALID": "Isolated account store is missing or corrupted; fallback to the default account was blocked. Preserve local account files and inspect or rebuild the account registry.",
+  "fix_ACCOUNT_UNKNOWN": "An unexpected error occurred while loading isolated account status. Refresh account state or check local diagnostic logs.",
+  "fix_KEEPALIVE_FAILED": "Token keepalive refresh failed. Sign in again via the official CLI or re-authorise device access.",
+  "fix_CLI_REFRESH_FAILED": "Failed to refresh CLI authentication credentials. Re-authenticate via the official CLI sign-in command.",
+  "fix_QUOTA_STORE_INVALID": "Saved credit quota snapshot is corrupted. Refresh quota or re-authorise device access.",
+  "fix_QUOTA_STORE_INVALID_KEY": "Invalid quota store key containing disallowed path characters. Do not use relative path segments."
 }

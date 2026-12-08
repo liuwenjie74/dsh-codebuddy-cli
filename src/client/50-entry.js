@@ -7,15 +7,24 @@
     // fallback entry and is always kept, so the panel never ends up empty.
     // A bounded retry watches for a region being switched on after this page mounted,
     // without polling a disabled region for ever.
-    const REGION_RETRIES = 10
+    // 仅在必要时执行有界指数退避探活，并对 focus/visibility 重探施加 30s 冷却节流，
+    // 避免单区域用户反复切屏触发冗余请求风暴。
+    const REGION_RETRY_DELAYS = [1500, 3000, 5000, 8000]
+    const REGION_FOCUS_COOLDOWN_MS = 30000
     function useRegionReadiness(regions) {
       const [ready, setReady] = React.useState({})
       const [pass, setPass] = React.useState(0)
       const retries = React.useRef(0)
-      const lookAgain = React.useCallback(() => { retries.current = 0; setPass(value => value + 1) }, [])
-      // Enabling or disabling a provider used to change nothing on screen until the
-      // whole page was remounted, because the probe ran once with [regions] as its
-      // dependency and that array is created once at startup.
+      const readyRef = React.useRef(ready)
+      readyRef.current = ready
+      const lastExhaustedAtRef = React.useRef(0)
+      const lookAgain = React.useCallback(() => {
+        const allReady = regions.every((region) => readyRef.current[region.id])
+        if (allReady) return
+        if (lastExhaustedAtRef.current > 0 && Date.now() - lastExhaustedAtRef.current < REGION_FOCUS_COOLDOWN_MS) return
+        retries.current = 0
+        setPass((value) => value + 1)
+      }, [regions])
       React.useEffect(() => {
         // The host page provides window and document; a headless renderer may provide
         // neither, so a listener is attached only when it actually exists.
@@ -52,9 +61,12 @@
             const map = Object.fromEntries(entries)
             setReady(map)
             const missing = regions.some(region => !map[region.id])
-            if (missing && retries.current < REGION_RETRIES) {
+            if (missing && retries.current < REGION_RETRY_DELAYS.length) {
+              const delay = REGION_RETRY_DELAYS[retries.current]
               retries.current += 1
-              timer = setTimeout(() => setPass(value => value + 1), 3000)
+              timer = setTimeout(() => setPass(value => value + 1), delay)
+            } else {
+              lastExhaustedAtRef.current = missing ? Date.now() : 0
             }
           })
         return () => { cancelled = true; if (timer) clearTimeout(timer); if (controller) controller.abort() }

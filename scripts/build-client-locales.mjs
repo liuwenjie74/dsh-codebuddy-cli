@@ -10,56 +10,21 @@
 //   node scripts/build-client-locales.mjs                由 JSON 重建 client.js 的词表区块
 //   node scripts/build-client-locales.mjs --check        只校验区块与 JSON 是否一致（CI 与发布脚本用）
 
-import { readFile, writeFile, mkdir, unlink } from 'node:fs/promises'
-import { randomUUID } from 'node:crypto'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { renameWithRetry } from '../lib/shared/atomic-fs.js'
+import { readFile, mkdir } from 'node:fs/promises'
+import {
+  LOCALE_BLOCKS,
+  rel,
+  startMarker,
+  endMarker,
+  valueOfLocaleText,
+  renderLocaleBlock,
+  writeFileAtomic
+} from './client-build-shared.mjs'
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const rel = (p) => path.join(root, p)
 const CLIENT = 'lib/client.js'
-
-// 区块常量名 -> 唯一的 JSON 真值文件
-const BLOCKS = [
-  ['localeZh', 'locales/cn.zh.json'],
-  ['localeEn', 'locales/cn.en.json'],
-  ['intlLocaleZh', 'locales/intl.zh.json'],
-  ['intlLocaleEn', 'locales/intl.en.json'],
-  ['feedbackZh', 'locales/feedback.zh.json'],
-  ['feedbackEn', 'locales/feedback.en.json'],
-  ['guidanceZh', 'locales/guidance.zh.json'],
-  ['guidanceEn', 'locales/guidance.en.json'],
-]
-
-const banner = (file) => '      // 由 ' + file + ' 生成，请勿手改；改词表请改该 JSON 后运行 node scripts/build-client-locales.mjs'
-const startMarker = (name) => `    // @locales-start:${name}`
-const endMarker = (name) => `    // @locales-end:${name}`
-
-// 同目录临时文件原子落盘，避免写入中途失败破坏 350 KiB 单文件产物
-async function writeFileAtomic(filePath, content) {
-  const tempPath = `${filePath}.${randomUUID().slice(0, 8)}.tmp`
-  try {
-    await writeFile(tempPath, content, { encoding: 'utf8', flag: 'wx' })
-    await renameWithRetry(tempPath, filePath)
-  } finally {
-    await unlink(tempPath).catch(() => {})
-  }
-}
-
 const args = process.argv.slice(2)
 const mode = args.includes('--from-client') ? 'from' : args.includes('--check') ? 'check' : 'write'
 const errors = []
-
-// 从对象字面量起点截到行尾，剥离生成横幅注释行后用 JSON.parse 安全解析（零动态代码执行）。
-function valueOf(text) {
-  const jsonText = text
-    .slice(text.indexOf('{'))
-    .split('\n')
-    .filter((line) => !/^\s*\/\//u.test(line))
-    .join('\n')
-  return JSON.parse(jsonText)
-}
 
 function locate(lines, name) {
   // 优先匹配显式起止边界标记，彻底消除对 4 空格缩进的脆弱假设
@@ -68,7 +33,7 @@ function locate(lines, name) {
     const markedEnd = lines.findIndex((line, idx) => idx > markedStart && line.trim() === endMarker(name).trim())
     if (markedEnd > markedStart) {
       try {
-        const value = valueOf(lines.slice(markedStart + 1, markedEnd).join('\n'))
+        const value = valueOfLocaleText(lines.slice(markedStart + 1, markedEnd).join('\n'))
         if (value && typeof value === 'object' && !Array.isArray(value)) return { start: markedStart, end: markedEnd, value }
       } catch {
         return null
@@ -83,7 +48,7 @@ function locate(lines, name) {
   for (let end = start + 1; end < lines.length; end += 1) {
     if (lines[end].trimEnd() !== '    }') continue
     try {
-      const value = valueOf(lines.slice(start, end + 1).join('\n'))
+      const value = valueOfLocaleText(lines.slice(start, end + 1).join('\n'))
       if (value && typeof value === 'object' && !Array.isArray(value)) return { start, end, value }
     } catch {
       // 该候选行不是对象结尾（例如字符串里出现的花括号），继续向后找
@@ -92,18 +57,13 @@ function locate(lines, name) {
   return null
 }
 
-function render(name, value, file) {
-  const body = JSON.stringify(value, null, 2).split('\n').slice(1, -1).map((line) => '    ' + line)
-  return [startMarker(name), '    const ' + name + ' = {', banner(file), ...body, '    }', endMarker(name)]
-}
-
 const clientText = await readFile(rel(CLIENT), 'utf8')
 const eol = clientText.includes('\r\n') ? '\r\n' : '\n'
 const lines = clientText.replace(/\r\n/gu, '\n').split('\n')
 
 if (mode === 'from') {
   await mkdir(rel('locales'), { recursive: true })
-  for (const [name, file] of BLOCKS) {
+  for (const [name, file] of LOCALE_BLOCKS) {
     const found = locate(lines, name)
     if (!found) {
       errors.push(CLIENT + ': 找不到 ' + name + ' 区块')
@@ -114,7 +74,7 @@ if (mode === 'from') {
   }
 } else {
   const edits = []
-  for (const [name, file] of BLOCKS) {
+  for (const [name, file] of LOCALE_BLOCKS) {
     const found = locate(lines, name)
     if (!found) {
       errors.push(CLIENT + ': 找不到 ' + name + ' 区块')
@@ -127,10 +87,10 @@ if (mode === 'from') {
       errors.push(file + ': 读取或解析失败（' + error.message + '）')
       continue
     }
-    const rendered = render(name, value, file)
+    const rendered = renderLocaleBlock(name, value, file)
     let roundTrip
     try {
-      roundTrip = valueOf(rendered.join('\n'))
+      roundTrip = valueOfLocaleText(rendered.join('\n'))
     } catch (error) {
       errors.push(name + ': 生成结果无法被解析（' + error.message + '）')
       continue

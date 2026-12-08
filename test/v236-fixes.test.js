@@ -125,7 +125,10 @@ test('H4 & M2 & M3 & F1: 双区路由异常兜底、localOnly 额度隔离、int
 
   const clientSrc = await readFile('lib/client.js', 'utf8')
   const guideStart = clientSrc.indexOf("t('accountGuide'),")
-  const guideEnd = clientSrc.indexOf("id: 'cb-rewrite'", guideStart)
-  const guideBlock = clientSrc.slice(guideStart, guideEnd)
+  assert.ok(guideStart >= 0, '应能定位账号指南折叠区起点')
+  const guideLinkIdx = clientSrc.indexOf("t('accountGuideLink')", guideStart)
+  assert.ok(guideLinkIdx > guideStart, '账号指南折叠区应包含指南链接')
+  const guideEnd = clientSrc.indexOf('))', guideLinkIdx)
+  const guideBlock = clientSrc.slice(guideStart, guideEnd + 2)
   assert.equal(guideBlock.includes("t('accountRemoved')"), false, '账号指南折叠区不应误渲染 accountRemoved')
 })

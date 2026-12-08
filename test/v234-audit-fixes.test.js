@@ -249,8 +249,8 @@ test('方案A收口：前端无未受控裸 fetch、setup 轮询支持卸载中�
   }
 
   // 验证 setup 轮询已接入 mountedRef.current 与 sleepBounded
-  const setupStart = clientCode.indexOf('const setup = async () => {')
-  const setupEnd = clientCode.indexOf('const checkCli = async () => {', setupStart)
+  const setupStart = clientCode.indexOf('const setup = React.useCallback(async () => {')
+  const setupEnd = clientCode.indexOf('const checkCli = React.useCallback(async () => {', setupStart)
   const setupBody = clientCode.slice(setupStart, setupEnd)
   assert.match(setupBody, /mountedRef\.current/u)
   assert.match(setupBody, /sleepBounded\(/u)

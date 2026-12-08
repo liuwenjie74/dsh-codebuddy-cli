@@ -97,7 +97,7 @@ test('the hint body stays mounted so nothing is lost without hover', () => {
 
 test('the enabled/total counter is derived, never hard-coded', () => {
   assert.ok(client.includes('const enabledCount = models.filter((item) => !hiddenModels.has(item.id)).length'))
-  assert.ok(client.includes('`${enabledCount} / ${models.length}`'))
+  assert.ok(client.includes('`${modelCounts.enabled} / ${modelCounts.total}`'))
   assert.equal(lines.some((line) => line.includes('statModels') && /['"]\d+\s*\/\s*\d+['"]/u.test(line)), false)
 })
 

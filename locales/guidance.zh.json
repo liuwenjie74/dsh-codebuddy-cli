@@ -99,5 +99,12 @@
   "fix_CLI_PATH_INVALID": "CLI 路径不合法。请填写本机官方 CodeBuddy CLI 可执行文件（如 codebuddy.exe / codebuddy.cmd），不支持网络共享（UNC）路径或其他程序。",
   "fix_CLI_ARGUMENT_INVALID": "传给 CLI 的模型或推理档位参数包含非法字符。请刷新模型列表后重新选择有效项。",
   "fix_CHECKIN_UNAUTHORIZED": "签到授权已失效或凭据被拒绝（401/403）。请重新登录官方 CLI 或重新完成设备授权后再试。",
-  "fix_REQUEST_INVALID": "请求包含无法序列化的对象结构（如循环引用）。请移除异常数据或新建会话重试。"
+  "fix_REQUEST_INVALID": "请求包含无法序列化的对象结构（如循环引用）。请移除异常数据或新建会话重试。",
+  "fix_TOOL_CALL_INVALID": "模型返回的工具调用格式无效（如未知工具名、参数非 JSON 对象或结构不符合协议）。请重试请求或调整提示词。",
+  "fix_ACCOUNT_STORE_INVALID": "独立账号存储索引缺失或格式损坏，已拒绝回落默认账号。请保留本机账号目录并用备份修复或重新添加环境。",
+  "fix_ACCOUNT_UNKNOWN": "读取独立账号状态时发生未知异常。请刷新账号状态或查看本机诊断日志。",
+  "fix_KEEPALIVE_FAILED": "账号令牌定时续期失败。请重新登录官方 CLI 或重新完成设备授权。",
+  "fix_CLI_REFRESH_FAILED": "尝试刷新 CLI 认证凭据失败。请在终端运行官方 CLI 登录命令完成重新认证。",
+  "fix_QUOTA_STORE_INVALID": "积分额度缓存文件格式损坏。请点击刷新积分额度或重新完成设备授权。",
+  "fix_QUOTA_STORE_INVALID_KEY": "额度存储键值包含非法路径字符。请勿手动修改缓存索引名称。"
 }

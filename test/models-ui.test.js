@@ -19,7 +19,8 @@ const at = (needle, from = 0) => {
 }
 
 test('the heading carries the counters, the timestamp and the refresh', () => {
-  const heading = at("h(SectionHeading, { kind: 'models'")
+  const sectionAt = at("group: 'models'")
+  const heading = at('h(SectionHeading,', sectionAt)
   const block = client.slice(heading, client.indexOf("t('models')", heading))
   assert.ok(block.includes("modelsEnabledChip"), 'the heading shows the enabled counter')
   assert.ok(block.includes("modelsUpdatedAt"), 'the heading shows when the snapshot was taken')

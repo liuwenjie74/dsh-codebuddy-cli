@@ -1,5 +1,23 @@
 # 更新记录 / Changelog
 
+## 2.7.0 - 2026-12-08
+
+### 前端设置页模块化拆分、交互性能与文案工程化加固（代码审计第二轮 · P2/P3）
+- **设置页模块化拆分与页签渲染隔离（`src/client/{40-settings-shell,41-tab-connection,42-tab-models,43-tab-accounts,44-tab-usage,45-tab-logs}.js`）**：
+  - 移除原 2,013 行单文件 `40-settings-page.js`，按壳层与业务页签拆分为 6 个模块文件，全部 5 个页签组件采用 `React.memo` 隔离并下沉各自独占状态与异步请求，消除搜索过滤、用量切换与日志浏览触发的跨页签全树重渲染；
+  - 解除 `/status` 轮询 `useEffect` 对 `action` 的依赖，改为 `actionRef` + 动态递归 `setTimeout`，操作起止不再销毁重建轮询或中止在途请求；
+  - `src/client/50-entry.js` 优化 `useRegionReadiness`，用渐进 4 次重试与 30s 焦点/可见性冷却抑制单区域用户切屏探测风暴；
+  - `ConnectionTab` 展示 `status.setup.installDiagnostics` 结构化诊断详情并优先消费服务端 `status.installationGuide`；`lib/shared/region-index.js` 在 `/accounts` `add` 响应体返回 `addedAccountId`，前端按 ID 精准对齐 `prepareLogin`；`30-feedback.js` 附件条目改用唯一 `id` 作为 React `key`。
+- **词表完善、错误指引齐备与项目文档对齐（`locales/*`、`docs/*`、`scripts/check-locales.mjs`）**：
+  - 新增 `fix_TOOL_CALL_INVALID`、`fix_ACCOUNT_STORE_INVALID`、`fix_ACCOUNT_UNKNOWN`、`fix_KEEPALIVE_FAILED`、`fix_CLI_REFRESH_FAILED`、`fix_QUOTA_STORE_INVALID`、`fix_QUOTA_STORE_INVALID_KEY` 及 `setupDiagnostics` 双语词条，同步扩展 `check-locales.mjs` 错误码正则识别多参 `fail()` 与回退表达式；
+  - 修正双区 `usageNote`（90 天本地持久化）、`intro` / `subtitle`（按需刷新）并补全国际版 `usageTotals` 的 `{read}` 缓存命中占位符；将 `30-feedback.js` 中双语报告模板/标题迁入 `locales/feedback.{zh,en}.json`；
+  - 同步更新 `docs/cn/工具适配范围.md` & `TOOL_COMPATIBILITY.en.md`（双区与 24 MiB 图片流）、`docs/intl/多账号使用指南.md` & `ACCOUNT_GUIDE.en.md`（国内/国际双区差异）与 `docs/RELEASE.md`。
+- **CI 门禁、构建与发布脚本加固（`.github/workflows/ci.yml`、`scripts/{client-build-shared,build-client,build-client-locales,sync-version,release}.mjs`）**：
+  - 抽取公共共享模块 `scripts/client-build-shared.mjs` 消除双构建脚本重复定义；CI 补充根层 `lib/*.js` 与 `test/*.js` 语法检查以及 `npm pack --dry-run` 门禁；
+  - `sync-version.mjs` 增加插件文档上下文与围栏代码块识别避免误改第三方版本；`release.mjs` 统一关闭 `core.quotePath` 防止中文路径转义、前置只读门禁与白名单增补 `src/client/`。
+- **UI/脚本测试覆盖与发布验证（`test/v270-ui-engineering.test.js` 等）**：
+  - 新增 React UI 渲染交互与工程脚本隔离沙箱测试，修复 `test/v236-fixes.test.js` 脆弱切片并同步对齐既有测试断言；`npm run check:all`（104 条错误指引与 385 词表全齐）与 `npm run test:strict`（`474 / 474`）全量通过。
+
 ## 2.6.2 - 2026-12-08
 
 ### 双区主控收敛、热重载隔离与 CLI/协议健壮性（代码审计第二轮 · P1/P2）
