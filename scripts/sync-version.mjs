@@ -111,7 +111,7 @@ function isPluginDocContext(text, index, token) {
   if (/dsh-codebuddy-cli-$/u.test(localPrefix) || /\/releases\/(?:download|tag)\/v?$/u.test(localPrefix)) return true
   if (/(?:dsh-codebuddy-cli|@)v?$/u.test(localPrefix)) return true
   if (/\b(?:dsh-codebuddy-cli|supports DSH|show runtime|\[Download\b)\b/u.test(line)) return true
-  if (/(?:安装与迁移|运行版本均为|\[下载|Install and migrate)/u.test(line)) return true
+  if (/(?:安装与迁移|运行版本均为|\[下载|支持 DSH|Install and migrate)/u.test(line)) return true
   // 标题或首行显式带包版本号占位时同样同步
   if (/^#\s+.*$/u.test(line) && token) return true
   return false
