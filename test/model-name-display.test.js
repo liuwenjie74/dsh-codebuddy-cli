@@ -34,9 +34,11 @@ test('the accounts panel states one status per row and always reaches a terminal
   // rejection is counted, so one early 401 does not park the row in "failed".
   const sharedCtrl = await readFile(path.join(root, 'lib', 'shared', 'region-controllers.js'), 'utf8')
   assert.equal(sharedCtrl.includes('quotaRejected(quota) && stored.refreshToken'), true, 'a rejected stored ticket is exchanged once')
+  const sharedRegion = await readFile(path.join(root, 'lib', 'shared', 'region-index.js'), 'utf8')
+  assert.equal(sharedRegion.includes('createQuotaController('), true, 'region-index uses shared quota controller')
   for (const region of ['cn', 'intl']) {
     const adapter = await readFile(path.join(root, 'lib', region, 'index.js'), 'utf8')
-    assert.equal(adapter.includes('createQuotaController('), true, `${region}: uses shared quota controller`)
+    assert.equal(adapter.includes('createRegionPlugin('), true, `${region}: delegates to shared region plugin`)
   }
 })
 

@@ -227,13 +227,15 @@ test('A-06: resolveCli 拒绝 UNC 与非官方程序，ensureCli 优先 npm 且�
     (err) => err.code === 'CLI_INSTALL_FAILED'
   )
 
-  // 6. CN / INTL 源码均具备安全 CLI 参数校验与工具名过滤
+  // 6. shared region-index 与 CN / INTL 源码均具备安全 CLI 参数校验与工具名过滤
+  const regionSrc = await readFile(path.join(ROOT, 'lib', 'shared', 'region-index.js'), 'utf8')
+  assert.ok(regionSrc.includes('SAFE_CLI_MODEL_RE'), 'shared region-index 必须校验 selectedModel 防止 Flag 注入')
+  assert.ok(regionSrc.includes('SAFE_CLI_EFFORT_RE'), 'shared region-index 必须校验 effort 防止 Flag 注入')
+  assert.ok(regionSrc.includes('SAFE_TOOL_NAME_RE'), 'shared region-index 必须校验 tool.name 标识符')
+  assert.ok(regionSrc.includes("'CLI_ARGUMENT_INVALID'"), 'shared region-index 必须对非法参数抛出 CLI_ARGUMENT_INVALID')
   for (const region of ['cn', 'intl']) {
     const src = await readFile(path.join(ROOT, 'lib', region, 'index.js'), 'utf8')
-    assert.ok(src.includes('SAFE_CLI_MODEL_RE'), `${region} 必须校验 selectedModel 防止 Flag 注入`)
-    assert.ok(src.includes('SAFE_CLI_EFFORT_RE'), `${region} 必须校验 effort 防止 Flag 注入`)
-    assert.ok(src.includes('SAFE_TOOL_NAME_RE'), `${region} 必须校验 tool.name 标识符`)
-    assert.ok(src.includes("'CLI_ARGUMENT_INVALID'"), `${region} 必须对非法参数抛出 CLI_ARGUMENT_INVALID`)
+    assert.ok(src.includes('createRegionPlugin('), `${region} 必须复用 shared createRegionPlugin`)
   }
 })
 

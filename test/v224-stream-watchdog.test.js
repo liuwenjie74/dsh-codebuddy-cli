@@ -3,19 +3,21 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 
 test('both regions wire textStreamMode and firstByteTimeoutMs across index, cli-process, cli-image-process, and client UI', async () => {
+  const regionSrc = await readFile('lib/shared/region-index.js', 'utf8')
+  const proc = await readFile('lib/shared/cli-process.js', 'utf8')
+  const imgShared = await readFile('lib/shared/cli-image-process.js', 'utf8')
+  assert.match(regionSrc, /firstByteTimeoutMs:/u)
+  assert.match(regionSrc, /textStreamMode:/u)
+  assert.match(regionSrc, /'PREFLIGHT_FIRST_BYTE_TIMEOUT'/u)
+  assert.match(regionSrc, /firstByteTimeoutMs:\s*current\.firstByteTimeoutMs/u)
+  assert.match(proc, /firstByteTimeoutMs\s*=\s*0/u)
+  assert.match(proc, /firstByteTimer/u)
+  assert.match(imgShared, /firstByteTimer = setTimeout/u)
   for (const reg of ['cn', 'intl']) {
     const idx = await readFile(`lib/${reg}/index.js`, 'utf8')
-    const proc = await readFile('lib/shared/cli-process.js', 'utf8')
     const imgProc = await readFile(`lib/${reg}/cli-image-process.js`, 'utf8')
-    const imgShared = await readFile('lib/shared/cli-image-process.js', 'utf8')
-    assert.match(idx, /firstByteTimeoutMs:/u)
-    assert.match(idx, /textStreamMode:/u)
-    assert.match(idx, /'PREFLIGHT_FIRST_BYTE_TIMEOUT'/u)
-    assert.match(idx, /firstByteTimeoutMs:\s*config\.firstByteTimeoutMs/u)
-    assert.match(proc, /firstByteTimeoutMs\s*=\s*0/u)
-    assert.match(proc, /firstByteTimer/u)
+    assert.match(idx, /createRegionPlugin\(/u)
     assert.match(imgProc, /firstByteTimeoutMs\s*=\s*0/u)
-    assert.match(imgShared, /firstByteTimer = setTimeout/u)
     assert.match(imgProc, /frame\.type !== 'system'\) ctrl\.clearFirstByte\(\)/u)
   }
   const client = await readFile('lib/client.js', 'utf8')

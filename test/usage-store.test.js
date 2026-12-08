@@ -113,10 +113,12 @@ test('intl image stream accepts duplicate system/init before result and both reg
   assert.ok(!intlImg.includes("invalidFrame('duplicate-init')"), 'intl image stream must not reject duplicate system/init before result')
   assert.ok(intlImg.includes("invalidFrame('post-result-sequence')"), 'intl image stream must still reject init after result')
 
+  const sharedRegion = readFileSync(new URL('../lib/shared/region-index.js', import.meta.url), 'utf8')
+  assert.ok(sharedRegion.includes('routes.usagePath'), 'shared region-index must wire routes.usagePath')
+  assert.ok(sharedRegion.includes('recordUsageStore({'), 'shared region-index must record calls to usageStore')
   for (const region of ['cn', 'intl']) {
     const idx = readFileSync(new URL(`../lib/${region}/index.js`, import.meta.url), 'utf8')
-    assert.ok(idx.includes(`const USAGE_PATH = '/plugins/dsh-codebuddy-cli-${region}/usage'`), `${region} must define USAGE_PATH`)
-    assert.ok(idx.includes('currentUsageStore?.record(runtimeStatus.lastCall)'), `${region} must record calls to usageStore`)
+    assert.ok(idx.includes(`usagePath: '/plugins/dsh-codebuddy-cli-${region}/usage'`), `${region} must define usagePath`)
   }
 
   const client = readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8')

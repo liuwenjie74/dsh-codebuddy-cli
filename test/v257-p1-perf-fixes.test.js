@@ -231,14 +231,16 @@ test('B-16e: diagnostics.js 支持防抖合并写盘并在 flush/export 时强�
   assert.equal(disk.entries.length, 10)
 })
 
-test('B-17: 双区 imageBase64=false 按实际未卸载图片数返回 offloadImages，且国际版消除重复校验与英文残留', async () => {
-  const cnIdx = await readFile(path.join(ROOT, 'lib/cn/index.js'), 'utf8')
-  const intlIdx = await readFile(path.join(ROOT, 'lib/intl/index.js'), 'utf8')
-  assert.match(cnIdx, /offloadImages:\s*retainedImageCount/u)
-  assert.match(intlIdx, /offloadImages:\s*retainedImageCount/u)
-  assert.equal(intlIdx.includes('The config directory must be an existing folder.'), false)
-  assert.match(intlIdx, /recordCall\(\{[^\n]*state: 'success'[^\n]*processDiagnostics: processResult\.processDiagnostics/u)
-  assert.equal((intlIdx.match(/assertInlineImageDataUriBudget\(/gu) || []).length, 0, '国际版 streamWith 不应再重复调用 assertInlineImageDataUriBudget')
+test('B-17: 双区 imageBase64=false 按实际未卸载图片数返回 offloadImages，且消除重复校验与英文残留', async () => {
+  const regionSrc = await readFile(path.join(ROOT, 'lib/shared/region-index.js'), 'utf8')
+  assert.match(regionSrc, /offloadImages:\s*retainedImageCount/u)
+  assert.equal(regionSrc.includes('The config directory must be an existing folder.'), false)
+  assert.match(regionSrc, /recordCall\(\{[\s\S]*?state:\s*'success'[\s\S]*?processDiagnostics:\s*processResult\.processDiagnostics/u)
+  assert.equal((regionSrc.match(/assertInlineImageDataUriBudget\(/gu) || []).length, 1, 'region-index 只应在汇总诊断时执行单次 assertInlineImageDataUriBudget 校验')
+  for (const region of ['cn', 'intl']) {
+    const idx = await readFile(path.join(ROOT, `lib/${region}/index.js`), 'utf8')
+    assert.match(idx, /createRegionPlugin\(/u)
+  }
 })
 
 test('B-18 & B-19: 前端无 isZh ? 硬编码文案、词表零候选死键且工程脚本全部加固', async () => {

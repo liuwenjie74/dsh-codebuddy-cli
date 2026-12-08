@@ -98,9 +98,11 @@ test('runIntlDailyBonus short-circuits when today is already lit', async () => {
 
 test('both CN and INTL /actions route whitelists accept checkin and keepalive', async () => {
   const { readFile } = await import('node:fs/promises')
+  const sharedSrc = await readFile(new URL('../lib/shared/region-index.js', import.meta.url), 'utf8')
+  assert.ok(sharedSrc.includes("'preflight', 'checkin', 'keepalive', ...QUOTA_ACTIONS"), 'shared /actions whitelist must include checkin and keepalive')
   for (const region of ['cn', 'intl']) {
     const src = await readFile(new URL(`../lib/${region}/index.js`, import.meta.url), 'utf8')
-    assert.ok(src.includes("'preflight', 'checkin', 'keepalive', ...QUOTA_ACTIONS"), `${region} /actions whitelist must include checkin and keepalive`)
+    assert.ok(src.includes('createRegionPlugin('), `${region} must mount shared region plugin`)
   }
 })
 

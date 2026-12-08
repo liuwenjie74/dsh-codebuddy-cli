@@ -159,10 +159,13 @@ test('a region counts as available as soon as its own status route answers', asy
   // carried, so an enabled region could never appear in the switcher.
   assert.match(client, /payload\.status === 'ready' \|\| typeof payload\.provider === 'string'/u,
     'the region probe accepts a payload that only names its provider')
+  const sharedRegion = await readFile(new URL('../lib/shared/region-index.js', import.meta.url), 'utf8')
+  const start = sharedRegion.indexOf('async function publicStatus(')
+  assert.ok(start > 0, 'region-index exposes a status payload')
+  assert.ok(sharedRegion.slice(start, start + 900).includes('provider,'), 'shared status names its provider')
   for (const region of ['cn', 'intl']) {
     const source = await readFile(new URL(`../lib/${region}/index.js`, import.meta.url), 'utf8')
-    const start = source.indexOf('async function publicStatus(')
-    assert.ok(start > 0, `${region} exposes a status payload`)
-    assert.ok(source.slice(start, start + 900).includes('provider:'), `${region} status names its provider`)
+    assert.ok(source.includes('createRegionPlugin('), `${region} delegates to shared createRegionPlugin`)
+    assert.ok(source.includes(`provider: 'codebuddy-cli-${region}'`), `${region} configures its provider`)
   }
 })

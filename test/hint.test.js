@@ -101,11 +101,14 @@ test('the enabled/total counter is derived, never hard-coded', () => {
   assert.equal(lines.some((line) => line.includes('statModels') && /['"]\d+\s*\/\s*\d+['"]/u.test(line)), false)
 })
 
-test('both regions fall back from an unusable model instead of failing the request', () => {
+test('both regions fall back from an unusable model instead of failing the request', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const sharedRegion = await readFile(new URL('../lib/shared/region-index.js', import.meta.url), 'utf8')
+  assert.ok(sharedRegion.includes('runtimeStatus.modelFallback ='), 'region-index must record the fallback')
+  assert.ok(sharedRegion.includes('enabledModel(current.model)'), 'region-index must prefer the configured default model')
+  assert.ok(sharedRegion.includes('!hiddenModels.has(id)'), 'region-index must respect the disabled-model set')
   for (const [name, source] of [['cn', cn], ['intl', intl]]) {
-    assert.ok(source.includes('runtimeStatus.modelFallback ='), `${name} must record the fallback`)
-    assert.ok(source.includes('enabledModel(config.model)'), `${name} must prefer the configured default model`)
-    assert.ok(source.includes('!hiddenModels.has(id)'), `${name} must respect the disabled-model set`)
+    assert.ok(source.includes('createRegionPlugin('), `${name} must use shared createRegionPlugin`)
   }
 })
 

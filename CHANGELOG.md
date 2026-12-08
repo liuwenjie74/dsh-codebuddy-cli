@@ -1,5 +1,24 @@
 # 更新记录 / Changelog
 
+## 2.6.2 - 2026-12-08
+
+### 双区主控收敛、热重载隔离与 CLI/协议健壮性（代码审计第二轮 · P1/P2）
+- **双区主控收敛与热重载生命周期隔离（`lib/shared/region-index.js`、`lib/shared/{region-controllers,diagnostics}.js`、`lib/{cn,intl}/{index,request}.js`）**：
+  - 抽取双区共享主控工厂 `createRegionPlugin`，将 `runtimeStatus`、`accountUsage`、`accountLastUsed`、`activeCliChecks`、`quota` 与 `concurrencyGate` 收敛进 `apply(ctx, config)` 实例私有闭包，结合 `mergeSignals(controller.signal, options.signal)` 与 `slot.isCurrent()` 代际隔离，卸载或热重载时立即中止在途子进程且不再跨代际误扣 `activeCalls`；清理冗余死文件 `lib/{cn,intl}/text-envelope.js`；
+  - 统一双区能力：将 `assertReady` 移出并发槽位排队区、对称导出并接入纯文本 `20 MiB` (`assertCliInputBudget`) 与图片流 `24 MiB` (`makeImageStreamInput`) 门禁以及 `sanitizeRequestDiagnostics` 透传、统一失败调用记账、`perModel` 设 `256` 项上限、`setup` 保留 `installDiagnostics`、`?checkCli=1` 按 `[cliPath, configDir, accountId]` 维度独立 5s 节流，并将多账号故障转移 `failover` 上限扩展至最多 `16` 个账号。
+- **CLI 运行时、进程封装与跨平台凭据加固（`lib/shared/{cli-runtime,cli-process,cli-image-process,cli-credentials,account-helpers,account-maintenance,accounts}.js`、`lib/intl/cli-image-process.js`）**：
+  - `ensureCli` 剥离 `accountHome`/`accountId` 按全局安装并放开 `win32/arm64` 走 `npm`，安装完成后同步清空 `clearCliCache()` 与 `clearCliInvocationCache()`；在 `access()` 前拦阻 `UNC_PATH_RE` 与控制字符（防止向恶意共享发 SMB 探测，保留普通缺失路径返回 `CLI_NOT_FOUND`）；`inspectCli` 缓存命中前复检 `access`/`stat`；
+  - 启用代理时保留合理局部 `NO_PROXY` 并仅剥离全局通配绕过（`*`/`.`/`0.0.0.0/0`）；`login.ps1` 增加清空 `NODE_TLS_REJECT_UNAUTHORIZED`；
+  - `cli-process.js` 补齐 `stderr` 16 MiB 熔断与 `sliceTailSafeUtf16`；`cli-image-process.js` 预取消走 `hooks.onAbort` 补全诊断并在 `startDrain()` 同步清零 `firstByteTimer`；国际版延迟到 `onFinish` 无错分支设定 `'natural-close'`，避免坏尾帧场景覆盖 `'adapter-error'`；
+  - `cli-credentials.js` 增加 auth 目录与父级符号链接防护，并将同区精确 `domain` 匹配排在无 `domain` 记录之前；`account-maintenance.js` 并行预检设备授权且调度保活跳过末项后的无效 `1050ms` 空等。
+- **请求预算、图片去重、模型目录/解析与上游 HTTP（`lib/shared/{images,request,prompt-rewrite,request-audit,model-catalog,model-response,quota-client,upstream-http,net}.js`、`locales/guidance.{zh,en}.json`）**：
+  - `images.js` 按唯一 `attachmentId` 去重累计 `imageBytes` 与 `imageBase64Bytes`，防止同一附件多次引用虚增体积预算并减少重复 `Buffer` 包装拷贝；
+  - `request.js` 扩展 `inlineImageDataUriStats` 扫描 `options.system` 与 `reasoning`/`toolCalls`，对不可序列化负载抛 `REQUEST_INVALID` 并补齐 `fix_REQUEST_INVALID` 双语指引，`toolsBytes` 与 `promptBytes` 严格对齐恒等；`prompt-rewrite.js` 与 `request-audit.js` 系统范围覆盖 `developer` 角色；
+  - `model-catalog.js` 兼容无末尾换行 `stdout` 尾帧并使用 `sliceTailSafeUtf16`，支持前后缀倍率解析并排除分辨率误判，缓存键接入 `accountId` 且支持跨 tick 的 `{ force: true }` 排队刷新；`model-response.js` 引入规范键序指纹 (`canonicalValue`)、对 5 层外包末轮字符串执行终态解包、放宽 `unrelated` 深度至 `24` 并收紧 `function(?:_?call|s)?` 正则；
+  - `quota-client.js` 支持计费接口自动翻页（最多 `10` 页）汇总全部礼包；`upstream-http.js` 提供 `timedFetch` 在请求结束后释放长寿命 `signal` 监听器及定时器并保留 `readError` 读流报错；`net.js` 延迟按需拼接代理响应正文减少内存占用。
+- **回归测试与全仓门禁（`test/v262-runtime-convergence.test.js`）**：
+  - 新增 8 项定向测试覆盖热重载隔离、多账号 `failover`、`ensureCli`/UNC 防护、重复图片去重、目录尾帧与规范指纹、翻页与监听清理；同步调整源码检查断言至 `region-index.js`，全仓严格测试 `468 / 468` 及 `npm run check:all` 全部通过。
+
 ## 2.6.1 - 2026-12-07
 
 ### 高危安全、文件锁死锁与稳定性修复（代码审计第二轮 · P0/P1）

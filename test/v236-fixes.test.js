@@ -112,15 +112,16 @@ test('M1 & M4: HTTP 代理非 CONNECT 响应快速失败、SSRF 拦截 CGNAT、q
 test('H4 & M2 & M3 & F1: 双区路由异常兜底、localOnly 额度隔离、intl 预检诊断与指南文案修复', async () => {
   const sharedCtrl = await readFile('lib/shared/region-controllers.js', 'utf8')
   assert.match(sharedCtrl, /inspectCliCredential\(\{ home: config\?\.accountHome \|\| '', region, localOnly: !config\?\.accountId \}\)/u)
+  const regionSrc = await readFile('lib/shared/region-index.js', 'utf8')
+  assert.match(regionSrc, /createQuotaController\(/u)
+  assert.match(regionSrc, /if \(!res\.headersSent\) jsonResponse\(res, 500/u)
+  assert.match(regionSrc, /lstat\(candidate\.configDir\)/u)
+  assert.match(regionSrc, /const logNeeded = errorCode === 'ABORTED' \? 'info' : 'error'/u)
+  assert.match(regionSrc, /new CodeBuddyCliError\(errorCode, errorMessage, \{ requestId: callId/u)
   for (const file of ['lib/cn/index.js', 'lib/intl/index.js']) {
     const src = await readFile(file, 'utf8')
-    assert.match(src, /createQuotaController\(/u)
-    assert.match(src, /if \(!res\.headersSent\) jsonResponse\(res, 500/u)
-    assert.match(src, /lstat\(candidate\.configDir\)/u)
+    assert.match(src, /createRegionPlugin\(/u)
   }
-  const intlSrc = await readFile('lib/intl/index.js', 'utf8')
-  assert.match(intlSrc, /const logNeeded = errorCode === 'ABORTED' \? 'info' : 'error'/u)
-  assert.match(intlSrc, /throw new CodeBuddyCliError\(errorCode, safeMessage\(error\), \{ requestId: callId/u)
 
   const clientSrc = await readFile('lib/client.js', 'utf8')
   const guideStart = clientSrc.indexOf("t('accountGuide'),")

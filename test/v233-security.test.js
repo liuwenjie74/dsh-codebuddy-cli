@@ -104,9 +104,11 @@ test('openSocks5Tunnel rejects oversized handshake garbage without exhausting me
 })
 
 test('2.3.3 index.js redacts proxyUrl in /status and client.js validates officialHome https protocol', async () => {
+  const regionSrc = await readFile('lib/shared/region-index.js', 'utf8')
+  assert.match(regionSrc, /proxyUrl:\s*redactProxyUrl\(cfg\.proxyUrl\)/u)
   for (const reg of ['cn', 'intl']) {
     const idx = await readFile(`lib/${reg}/index.js`, 'utf8')
-    assert.match(idx, /proxyUrl:\s*redactProxyUrl\(config\.proxyUrl\)/u)
+    assert.match(idx, /createRegionPlugin\(/u)
   }
   const client = await readFile('lib/client.js', 'utf8')
   assert.match(client, /\^https:\\\/\\\//u)

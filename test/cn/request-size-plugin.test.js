@@ -25,8 +25,15 @@ test('adapter records both local size gates before invoking the model and preser
   if (process.platform === 'win32') await writeFile(executable, '@echo off\r\n')
   let adapter; const cleanups = [], routes = new Map(), reads = []
   const bytes = Buffer.from('SYNTHETIC_SIZE_IMAGE_BYTES')
+  const bigImageBytes = Buffer.alloc(1.5 * 1024 * 1024, 65)
   const ctx = {
-    attachments: { async readImageRequest(ref) { reads.push(ref.attachmentId); return { data: bytes, bytes: bytes.length, mediaType: 'image/png', width: 10, height: 10 } } },
+    attachments: {
+      async readImageRequest(ref) {
+        reads.push(ref.attachmentId)
+        const payload = ref.attachmentId === 'synthetic-117' ? bigImageBytes : bytes
+        return { data: payload, bytes: payload.length, mediaType: 'image/png', width: 10, height: 10 }
+      }
+    },
     llm: { registerAdapter(provider, value) { adapter = value; return () => {} } },
     effect(f) { const dispose = f(); if (typeof dispose === 'function') cleanups.push(dispose) }, on() {}, emit() {}, inject(deps, f) { f(ctx) },
     webServer: { register(route) { routes.set(route.path, route.handler); return () => {} } }
@@ -44,9 +51,10 @@ test('adapter records both local size gates before invoking the model and preser
   const options = text => ({ model: 'future-alpha', messages: [{ role: 'user', content: [{ type: 'text', text }, ...images] }], tools: [{ name: 'fixture_read', parameters: { type: 'object', properties: { target: { type: 'string' } } } }] })
   const modelCalls = async () => (await readFile(path.join(bin, 'requests.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse).filter(item => item.args)
   await assert.rejects(collect(options('PRIVATE_SIZE_HISTORY_' + 'x'.repeat(12 * 1024 * 1024))), error => error.code === 'REQUEST_TOO_LARGE' && /文字请求封装/u.test(error.message))
-  await assert.rejects(collect(options('\\'.repeat(5.5 * 1024 * 1024))), error => error.code === 'REQUEST_TOO_LARGE' && /CLI 编码输入/u.test(error.message))
+  await assert.rejects(collect(options('\\'.repeat(5.6 * 1024 * 1024))), error => error.code === 'REQUEST_TOO_LARGE' && /CLI 编码输入/u.test(error.message))
   assert.equal((await modelCalls()).length, 0, 'neither local refusal starts a CLI model process')
-  const done = await collect(options('SYNTH_SMALL_HISTORY'))
+  const smallImages = Array.from({ length: 118 }, (_, i) => ({ type: 'image', attachment: { attachmentId: `synthetic-${i < 113 ? i : i + 10}`, mediaType: 'image/png', bytes: bytes.length, width: 10, height: 10 }, ...(i < 113 ? { offloaded: true } : {}) }))
+  const done = await collect({ ...options('SYNTH_SMALL_HISTORY'), messages: [{ role: 'user', content: [{ type: 'text', text: 'SYNTH_SMALL_HISTORY' }, ...smallImages] }] })
   assert.equal(done.at(-1).reason.kind, 'stop')
   const calls = await modelCalls()
   assert.equal(calls.length, 1)
