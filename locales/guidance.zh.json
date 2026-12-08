@@ -106,5 +106,14 @@
   "fix_KEEPALIVE_FAILED": "账号令牌定时续期失败。请重新登录官方 CLI 或重新完成设备授权。",
   "fix_CLI_REFRESH_FAILED": "尝试刷新 CLI 认证凭据失败。请在终端运行官方 CLI 登录命令完成重新认证。",
   "fix_QUOTA_STORE_INVALID": "积分额度缓存文件格式损坏。请点击刷新积分额度或重新完成设备授权。",
-  "fix_QUOTA_STORE_INVALID_KEY": "额度存储键值包含非法路径字符。请勿手动修改缓存索引名称。"
+  "fix_QUOTA_STORE_INVALID_KEY": "额度存储键值包含非法路径字符。请勿手动修改缓存索引名称。",
+  "fix_LOG_UNSAFE_PATH": "诊断日志目录或文件包含符号链接，已拒绝读写以保护本地安全。请检查并清理异常路径。",
+  "fix_LOG_INVALID_TYPE": "诊断日志目标路径被非预期的文件类型占用。请检查本机日志目录后重试。",
+  "fix_LOG_FILE_TOO_LARGE": "本机诊断日志文件超过安全上限，已暂停追加并在下次清空或归档时自动轮转。",
+  "fix_LOG_READ_FAILED": "读取本机诊断日志失败。请确认目录权限与磁盘状态正常，必要时点击清空日志重建。",
+  "fix_LOG_WRITE_FAILED": "写入本机诊断日志失败。请确认磁盘空间充足且文件未被其他程序锁定。",
+  "fix_USAGE_UNSAFE_PATH": "用量记录目录或文件包含符号链接，已拒绝读写。请检查并恢复正常的本地目录结构。",
+  "fix_USAGE_FILE_TOO_LARGE": "本机用量记录文件超过安全上限，后续写入会自动归档旧文件并重建索引。",
+  "fix_USAGE_READ_FAILED": "读取本机用量记录失败。请检查目录权限，或等待下次记录写入时自动修复。",
+  "fix_USAGE_WRITE_FAILED": "写入本机用量记录失败。请检查磁盘空间与目录写入权限后重试。"
 }

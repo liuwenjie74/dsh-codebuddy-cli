@@ -345,7 +345,14 @@ if (dryRun) {
     release = created.json
     log(`[ok] Release ${release.id} 已创建（正文 ${body.length} 字节）`)
   } else {
-    log(`[ok] 复用已有 Release ${release.id}`)
+    const updated = await api(`https://api.github.com/repos/${owner}/${repo}/releases/${release.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: tag, body }),
+    }, token)
+    if (updated.status !== 200) fail(`更新已有 Release ${release.id} 正文失败：${updated.status} ${updated.text.slice(0, 400)}`)
+    release = updated.json
+    log(`[ok] 复用已有 Release ${release.id} 并同步更新正文（${body.length} 字节）`)
   }
 
   for (const asset of release.assets ?? []) {

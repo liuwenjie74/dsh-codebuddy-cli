@@ -28,12 +28,13 @@ test('2.3.0 package rename and shared-module thin wrappers preserve regional bou
 
 test('2.3.0 wires watchdog, stream mode, probeNetwork proxy guard, and all 6 frontend UX improvements', async () => {
   const regionSrc = await readFile('lib/shared/region-index.js', 'utf8')
+  const routesSrc = await readFile('lib/shared/region-routes.js', 'utf8')
   const proc = await readFile('lib/shared/cli-process.js', 'utf8')
   const imgShared = await readFile('lib/shared/cli-image-process.js', 'utf8')
   assert.match(regionSrc, /firstByteTimeoutMs:/u)
   assert.match(regionSrc, /textStreamMode:/u)
-  assert.match(regionSrc, /'PREFLIGHT_FIRST_BYTE_TIMEOUT'/u)
-  assert.match(regionSrc, /if \(!validProxyUrl\(overrideProxy\)\)/u)
+  assert.match(routesSrc, /'PREFLIGHT_FIRST_BYTE_TIMEOUT'/u)
+  assert.match(routesSrc, /if \(!validProxyUrl\(overrideProxy\)\)/u)
   assert.match(proc, /firstByteTimeoutMs\s*=\s*0/u)
   assert.match(imgShared, /firstByteTimer = setTimeout/u)
   for (const reg of ['cn', 'intl']) {

@@ -106,5 +106,14 @@
   "fix_KEEPALIVE_FAILED": "Token keepalive refresh failed. Sign in again via the official CLI or re-authorise device access.",
   "fix_CLI_REFRESH_FAILED": "Failed to refresh CLI authentication credentials. Re-authenticate via the official CLI sign-in command.",
   "fix_QUOTA_STORE_INVALID": "Saved credit quota snapshot is corrupted. Refresh quota or re-authorise device access.",
-  "fix_QUOTA_STORE_INVALID_KEY": "Invalid quota store key containing disallowed path characters. Do not use relative path segments."
+  "fix_QUOTA_STORE_INVALID_KEY": "Invalid quota store key containing disallowed path characters. Do not use relative path segments.",
+  "fix_LOG_UNSAFE_PATH": "The diagnostic log directory or file contains a symlink; read/write was refused for safety. Check and clean up the path.",
+  "fix_LOG_INVALID_TYPE": "The diagnostic log path is occupied by an unexpected file type. Inspect the local log directory and retry.",
+  "fix_LOG_FILE_TOO_LARGE": "The local diagnostic log file exceeded the safe size cap; appending is paused and will rotate automatically on next write or clear.",
+  "fix_LOG_READ_FAILED": "Failed to read local diagnostic logs. Check directory permissions and disk status, or clear logs to rebuild.",
+  "fix_LOG_WRITE_FAILED": "Failed to write local diagnostic logs. Ensure sufficient disk space and that the file is not locked by another process.",
+  "fix_USAGE_UNSAFE_PATH": "The usage log directory or file contains a symlink; read/write was refused. Restore the local directory structure.",
+  "fix_USAGE_FILE_TOO_LARGE": "The local usage log file exceeded the safe size cap and will archive automatically on next write.",
+  "fix_USAGE_READ_FAILED": "Failed to read local usage history. Check directory permissions or wait for automatic recovery on next write.",
+  "fix_USAGE_WRITE_FAILED": "Failed to write local usage history. Check disk space and directory write permissions, then retry."
 }

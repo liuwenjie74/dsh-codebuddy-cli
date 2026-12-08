@@ -28,11 +28,12 @@ test('probeRegionConnectivity records sanitized viaProxy endpoint when proxyUrl 
 
 test('both regions support proxyUrl, rename action, Plan A bare model ids, and client wires AbortController & hide-cancelled toggle', async () => {
   const regionSrc = await readFile('lib/shared/region-index.js', 'utf8')
+  const routesSrc = await readFile('lib/shared/region-routes.js', 'utf8')
   const rt = await readFile('lib/shared/cli-runtime.js', 'utf8')
   const acc = await readFile('lib/shared/accounts.js', 'utf8')
   assert.match(regionSrc, /proxyUrl:/u)
-  assert.match(regionSrc, /'PREFLIGHT_PROXY_URL'/u)
-  assert.match(regionSrc, /'rename'/u)
+  assert.match(routesSrc, /'PREFLIGHT_PROXY_URL'/u)
+  assert.match(routesSrc, /'rename'/u)
   assert.equal(regionSrc.includes('accountModelId(config.accountId'), false)
   assert.match(rt, /config\.proxyUrl/u)
   assert.match(acc, /config\.proxyUrl/u)

@@ -1,5 +1,24 @@
 # 更新记录 / Changelog
 
+## 2.8.0 - 2026-12-08
+
+### 双区协议与诊断收敛、主控模块拆解、网络/背压优化与工程门禁升级（代码审计第三轮 · 架构与工程收官版）
+- **CN / INTL 双区诊断、流式协议与请求改写收敛（`lib/shared/{diagnostics,request,prompt-rewrite}.js`、`lib/{cn,intl}/{diagnostics,diagnostic-facts,cli-image-process,cli-response,request}.js`）**：
+  - `lib/shared/diagnostics.js` 统一导出 `UUID_V4_RE`、`sanitizeRewriteFacts`、`sanitizeResponseSummary`（过滤 `containerSummaries` 中的 `null`/非对象元素消除读盘崩溃）；CN 补齐 `streamInputBytes`、`cancelled`、`offloadImagesRequested`、`historyOffloadedImages` 及 `resultTypeValid` 判定一致化；INTL 统一 `PROCESS_NUMBER_LIMITS.timeoutMs` 上限至 `2_147_483_647` 并补齐 `IMAGE_OFFLOAD_REQUIRED` 下的 `offloadImages`；
+  - 双区 `cli-image-process.js` 补齐 `'502'` 错误帧状态码归类为 `CLI_NETWORK_ERROR`；CN 补齐 `post-result-sequence`（收到最终结果后出现逆序 `system/init` 帧即拒绝，同时保持既有元数据/扩展帧兼容）及 `error?.code === 'ENOENT'` 空安全与统一文案；INTL 补齐 `channel: 'image-jsonl'` 与 `exitSignal` 字段；
+  - CN `cli-response.js` 补齐 `clean` 字符串空安全与跨流 `'mixed'` 归因；INTL `cli-response.js` 放开 `timeoutMs`、补齐 `channel`/`exitSignal`/`terminationInitiator` 枚举并在非 `native` 失败路径同样保留 `responseDiagnostics`；
+  - `lib/shared/request.js` 与 `lib/intl/request.js` 拆分 `cliStageLabel`（纯文本「CLI 编码输入」）与 `imageStageLabel`（图片流「CLI 图片输入」），修复国际版纯文本超限误报图片文案；关闭改写但开启样本采集时同步 `rewrite.residual` 与 `identities.uncovered`；
+  - `lib/shared/prompt-rewrite.js` 改进 `looksLikePath(text, start, end)`，精准判断紧邻前/后路径分隔符（不跨空白），正常改写 `"CodeBuddy / DeepSeek Harness"` 并列短语并保护 `"DeepSeek Harness/resources/app.asar"` 等相对路径。
+- **`region-index.js` 千行主控拆解与网络/进程背压优化（`lib/shared/{region-index,region-metrics,region-routes,cli-image-process,cli-process,net}.js`、`lib/{cn,intl}/index.js`）**：
+  - 将原 1,350 行 `lib/shared/region-index.js` 拆分为 `lib/shared/region-metrics.js`（运行态指标与用量统计状态机）、`lib/shared/region-routes.js`（五大受保护本地管理路由）与瘦身后的 `lib/shared/region-index.js`（主控装配与流式调用管线）；显式将 `settings/document-updated` 监听托管进 `ctx.effect` 释放；清理 `accounts.route` 死参数与冗余 `localJsonInvalidError`；
+  - `lib/shared/cli-image-process.js` 分段数组写入 `stdin` 接入 Node.js `Writable` 背压（`drain`）控制；`lib/shared/cli-process.js` 移除只写未读 `overflow` 死变量并对绝对路径 `taskkill.exe` 改用原生 `node:child_process` `spawn`；
+  - `lib/shared/net.js` 跨源重定向同步剥离自定义 `Host` 头，`createProxyFetch` 多跳重定向按初始 `timeoutMs` 总预算递减超时，防止 6 跳放大总耗时。
+- **工程脚本、CI 与测试发现门禁升级（`scripts/{check-locales,check-links,sync-version,release,run-tests}.mjs`、`.github/workflows/release.yml`、`locales/guidance.{zh,en}.json`、`package.json`、`test/v280-convergence-engineering.test.js`）**：
+  - `scripts/check-locales.mjs` 改为直接扫描 `src/client/*.js`（排除内联词表模块）消除死键盲区，新增中英 `{placeholder}` 占位符集合一致硬校验、反馈面板 `feedbackZh.*`/`feedbackHeading*` 必选键校验，并在 `domainPrefix` 补全 `LOG|USAGE`（同步在 `locales/guidance.{zh,en}.json` 补齐 9 条 `LOG_*`/`USAGE_*` 双语处置指引）；
+  - `scripts/check-links.mjs` 对 Markdown 中匹配本仓前缀的 GitHub `blob/tree` 绝对链接同步校验本地文件存在性；`scripts/sync-version.mjs` 将围栏判定升级为严格状态机（区分 ```` ``` ```` 与 `~~~` 且要求同字符闭合）；
+  - `scripts/release.mjs` 与 `.github/workflows/release.yml` 在复用已有 GitHub Release 时同步更新 Release Notes 正文；新增零依赖递归测试运行器 `scripts/run-tests.mjs` 并接入 `package.json` 全部测试脚本；
+  - 新增 `test/v280-convergence-engineering.test.js` 覆盖上述全部收敛与工程升级项。
+
 ## 2.7.2 - 2026-12-08
 
 ### 前端交互修复、双语词表纠偏、可访问性（a11y）与文档同步（代码审计第三轮 · 前端与体验修复版）

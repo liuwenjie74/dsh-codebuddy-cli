@@ -113,9 +113,10 @@ test('H4 & M2 & M3 & F1: 双区路由异常兜底、localOnly 额度隔离、int
   const sharedCtrl = await readFile('lib/shared/region-controllers.js', 'utf8')
   assert.match(sharedCtrl, /inspectCliCredential\(\{ home: config\?\.accountHome \|\| '', region, localOnly: !config\?\.accountId \}\)/u)
   const regionSrc = await readFile('lib/shared/region-index.js', 'utf8')
+  const routesSrc = await readFile('lib/shared/region-routes.js', 'utf8')
   assert.match(regionSrc, /createQuotaController\(/u)
-  assert.match(regionSrc, /if \(!res\.headersSent\) jsonResponse\(res, 500/u)
-  assert.match(regionSrc, /lstat\(candidate\.configDir\)/u)
+  assert.match(routesSrc, /if \(!res\.headersSent\) jsonResponse\(res, 500/u)
+  assert.match(routesSrc, /lstat\(candidate\.configDir\)/u)
   assert.match(regionSrc, /const logNeeded = errorCode === 'ABORTED' \? 'info' : 'error'/u)
   assert.match(regionSrc, /new CodeBuddyCliError\(errorCode, errorMessage, \{ requestId: callId/u)
   for (const file of ['lib/cn/index.js', 'lib/intl/index.js']) {

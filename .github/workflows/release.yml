@@ -61,6 +61,10 @@ jobs:
             echo "::error::未找到目标版本构建包 $TGZ"
             exit 1
           fi
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "$TAG" --notes-file /tmp/notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "$TAG" --notes-file /tmp/notes.md
+          else
+            gh release create "$TAG" --title "$TAG" --notes-file /tmp/notes.md
+          fi
           gh release upload "$TAG" "$TGZ" --clobber
           gh release view "$TAG" --json assets -q '.assets[] | "\(.name) \(.size) \(.digest)"'

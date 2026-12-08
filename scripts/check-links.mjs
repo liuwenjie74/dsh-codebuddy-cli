@@ -83,6 +83,21 @@ async function deriveRepoMarker() {
 }
 
 const markdown = [rel('README.md'), rel('README.en.md'), rel('CHANGELOG.md'), ...(await walk(rel('docs')))]
+const marker = await deriveRepoMarker()
+
+async function checkRepoUrlTail(sourceLabel, tail) {
+  const parsed = /^(?:blob|tree)\/[^/]+\/(.+)$/u.exec(tail)
+  if (!parsed) return false
+  let clean
+  try {
+    clean = decodeURIComponent(parsed[1].split('#')[0].split('?')[0])
+  } catch {
+    errors.push(sourceLabel + ': 仓库内链接无法解码 -> ' + tail)
+    return true
+  }
+  if (clean && !(await exists(rel(clean)))) errors.push(sourceLabel + ': 仓库内链接目标不存在 -> ' + tail)
+  return true
+}
 
 for (const file of markdown) {
   let text
@@ -96,6 +111,11 @@ for (const file of markdown) {
   for (const match of scannable.matchAll(/\]\(([^)\s]+)(?:\s+"[^"]*")?\)/gu)) {
     const target = match[1]
     if (/^(?:https?:|mailto:|tel:|#)/u.test(target)) {
+      // 匹配本仓库绝对 GitHub blob/tree URL 时同样校验本地文件存在性，不再作为普通外链跳过
+      if (target.startsWith(marker)) {
+        const checked = await checkRepoUrlTail(path.relative(root, file), target.slice(marker.length))
+        if (checked) continue
+      }
       if (/^https?:/u.test(target)) external.add(target)
       continue
     }
@@ -115,24 +135,13 @@ for (const file of markdown) {
 
 // 代码内指向本仓库的文档链接（toolCoverageUrl / accountGuideUrl 等）
 const client = await readFile(rel('lib/client.js'), 'utf8')
-const marker = await deriveRepoMarker()
 const stopChars = new Set(["'", '"', '`', ')', ' ', '\n', '\t', '>', ']'])
 let index = client.indexOf(marker)
 while (index >= 0) {
   let end = index + marker.length
   while (end < client.length && !stopChars.has(client[end])) end += 1
   const tail = client.slice(index + marker.length, end)
-  const parsed = /^(?:blob|tree)\/[^/]+\/(.+)$/u.exec(tail)
-  if (parsed) {
-    let clean
-    try {
-      clean = decodeURIComponent(parsed[1].split('#')[0].split('?')[0])
-    } catch {
-      errors.push('lib/client.js: 仓库内链接无法解码 -> ' + tail)
-      clean = null
-    }
-    if (clean && !(await exists(rel(clean)))) errors.push('lib/client.js: 仓库内链接目标不存在 -> ' + tail)
-  }
+  await checkRepoUrlTail('lib/client.js', tail)
   index = client.indexOf(marker, end)
 }
 

@@ -12,9 +12,9 @@
     "url": "https://github.com/liuwenjie74/dsh-codebuddy-cli/issues"
   },
   "scripts": {
-    "test": "node --test --test-timeout=60000 test/cn/*.test.js test/intl/*.test.js test/*.test.js",
-    "test:all": "node --test --test-timeout=60000 test/cn/*.test.js test/intl/*.test.js test/*.test.js",
-    "test:strict": "node --test --test-timeout=60000 test/cn/*.test.js test/intl/*.test.js test/*.test.js",
+    "test": "node scripts/run-tests.mjs",
+    "test:all": "node scripts/run-tests.mjs",
+    "test:strict": "node scripts/run-tests.mjs",
     "build:client": "node scripts/build-client.mjs",
     "check:client": "node scripts/build-client.mjs --check",
     "check": "node scripts/sync-version.mjs --check",

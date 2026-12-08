@@ -66,8 +66,9 @@ test('M6 & L3 & F2–F4: 生命周期清理、缓存上限、首帧原因码与�
   const sharedCtrl = await readFile('lib/shared/region-controllers.js', 'utf8')
   assert.match(sharedCtrl, /quotaState\.byKey\.clear\(\)/u)
   const regionSrc = await readFile('lib/shared/region-index.js', 'utf8')
+  const routesSrc = await readFile('lib/shared/region-routes.js', 'utf8')
   assert.match(regionSrc, /quota\.detach\(/u)
-  assert.match(regionSrc, /maintenance\?\.forget\(body\.id\)/u)
+  assert.match(routesSrc, /maintenance\?\.forget\(body\.id\)/u)
   for (const file of ['lib/cn/index.js', 'lib/intl/index.js']) {
     const src = await readFile(file, 'utf8')
     assert.match(src, /createRegionPlugin\(/u)

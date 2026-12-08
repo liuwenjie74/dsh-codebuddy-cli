@@ -26,34 +26,61 @@ const PAIRS = [
 const DERIVED = ['sidebarEntry', 'pageEntryHint', 'channelUnavailable', 'regionPicker', 'cn', 'intl', 'regionNote']
 
 const errors = []
-const readKeys = async (file) => new Set(Object.keys(JSON.parse(await readFile(rel(file), 'utf8'))))
+const readJson = async (file) => JSON.parse(await readFile(rel(file), 'utf8'))
+const extractPlaceholders = (text) => new Set(
+  typeof text === 'string' ? [...text.matchAll(/\{([A-Za-z0-9_]+)\}/gu)].map((m) => m[1]) : []
+)
 
-const cnZhKeys = await readKeys('locales/cn.zh.json')
-const cnEnKeys = await readKeys('locales/cn.en.json')
-const intlZhKeys = await readKeys('locales/intl.zh.json')
-const intlEnKeys = await readKeys('locales/intl.en.json')
-const fbZhKeys = await readKeys('locales/feedback.zh.json')
-const fbEnKeys = await readKeys('locales/feedback.en.json')
+const cnZhObj = await readJson('locales/cn.zh.json')
+const cnEnObj = await readJson('locales/cn.en.json')
+const intlZhObj = await readJson('locales/intl.zh.json')
+const intlEnObj = await readJson('locales/intl.en.json')
+const fbZhObj = await readJson('locales/feedback.zh.json')
+const fbEnObj = await readJson('locales/feedback.en.json')
 
-const checkPair = (label, zhFile, enFile, zhKeys, enKeys) => {
+const cnZhKeys = new Set(Object.keys(cnZhObj))
+const cnEnKeys = new Set(Object.keys(cnEnObj))
+const intlZhKeys = new Set(Object.keys(intlZhObj))
+const intlEnKeys = new Set(Object.keys(intlEnObj))
+const fbZhKeys = new Set(Object.keys(fbZhObj))
+const fbEnKeys = new Set(Object.keys(fbEnObj))
+
+const checkPair = (label, zhFile, enFile, zhObj, enObj) => {
+  const zhKeys = new Set(Object.keys(zhObj))
+  const enKeys = new Set(Object.keys(enObj))
   const onlyZh = [...zhKeys].filter((key) => !enKeys.has(key))
   const onlyEn = [...enKeys].filter((key) => !zhKeys.has(key))
   if (onlyZh.length > 0) errors.push(label + '：' + zhFile + ' 有 ' + enFile + ' 缺少的键 -> ' + onlyZh.join(', '))
   if (onlyEn.length > 0) errors.push(label + '：' + enFile + ' 有 ' + zhFile + ' 缺少的键 -> ' + onlyEn.join(', '))
+  // 校验中英同键的 {placeholder} 占位符集合一致，避免翻译漏写或拼错插值变量
+  for (const key of zhKeys) {
+    if (!enKeys.has(key)) continue
+    const zhPh = extractPlaceholders(zhObj[key])
+    const enPh = extractPlaceholders(enObj[key])
+    const missingInEn = [...zhPh].filter((p) => !enPh.has(p))
+    const missingInZh = [...enPh].filter((p) => !zhPh.has(p))
+    if (missingInEn.length > 0 || missingInZh.length > 0) {
+      errors.push(
+        `${label}：键 ${key} 的中英占位符不一致（中文 {${[...zhPh].sort().join(', ')}} vs 英文 {${[...enPh].sort().join(', ')}}）`
+      )
+    }
+  }
 }
-checkPair('国内版', 'locales/cn.zh.json', 'locales/cn.en.json', cnZhKeys, cnEnKeys)
-checkPair('国际版', 'locales/intl.zh.json', 'locales/intl.en.json', intlZhKeys, intlEnKeys)
-checkPair('反馈面板', 'locales/feedback.zh.json', 'locales/feedback.en.json', fbZhKeys, fbEnKeys)
+checkPair('国内版', 'locales/cn.zh.json', 'locales/cn.en.json', cnZhObj, cnEnObj)
+checkPair('国际版', 'locales/intl.zh.json', 'locales/intl.en.json', intlZhObj, intlEnObj)
+checkPair('反馈面板', 'locales/feedback.zh.json', 'locales/feedback.en.json', fbZhObj, fbEnObj)
 
 const cnZh = new Set([...DERIVED, ...cnZhKeys, ...fbZhKeys])
 const cnEn = new Set([...DERIVED, ...cnEnKeys, ...fbEnKeys])
 const intlZh = new Set([...cnZh, ...intlZhKeys])
 const intlEn = new Set([...cnEn, ...intlEnKeys])
 
-const client = await readFile(rel('lib/client.js'), 'utf8')
-// 仅扫描业务代码区域，排除顶部由 build-client-locales 生成的内联词表区块
-const codeStart = client.indexOf('// ---- 2. browser-side helpers')
-const clientCode = codeStart >= 0 ? client.slice(codeStart) : client
+// 直接读取并拼接 src/client/*.js（排除 10-locales.js 内联词表模块），彻底消除内联词表屏蔽死键检测的盲区
+const srcClientEntries = (await readdir(rel('src/client'), { withFileTypes: true }))
+  .filter((e) => e.isFile() && e.name.endsWith('.js') && e.name !== '10-locales.js')
+  .map((e) => e.name)
+  .sort()
+const clientCode = (await Promise.all(srcClientEntries.map((name) => readFile(rel(path.join('src/client', name)), 'utf8')))).join('\n')
 const used = new Set()
 // 1. 直接 t('key')
 for (const match of clientCode.matchAll(/\bt\(\s*(['"])([A-Za-z0-9_]+)\1\s*\)/gu)) used.add(match[2])
@@ -67,6 +94,21 @@ for (const match of clientCode.matchAll(/\bt\(\s*[^()\n]+?\?\s*(['"])([A-Za-z0-9
 for (const match of clientCode.matchAll(/\btranslate\(\s*t\s*,\s*[^()\n]+?\?\s*(['"])([A-Za-z0-9_]+)\1\s*:\s*(['"])([A-Za-z0-9_]+)\3/gu)) {
   used.add(match[2])
   used.add(match[4])
+}
+// 4. 反馈打包逻辑中直接通过 feedbackZh.<key> / feedbackEn.<key> / gapPair('<key>') 访问的键
+const directFeedbackKeys = new Set()
+for (const match of clientCode.matchAll(/\bfeedback(?:Zh|En)\.([A-Za-z0-9_]+)/gu)) directFeedbackKeys.add(match[1])
+for (const match of clientCode.matchAll(/\bgapPair\(\s*(['"])([A-Za-z0-9_]+)\1/gu)) directFeedbackKeys.add(match[2])
+// 5. 反馈报告所有 textKeys 对应的 feedbackHeading<key> 必选键
+const requiredHeadingFields = [
+  'title', 'occurredAt', 'dshVersion', 'model', 'sessionId', 'diagnosticId', 'missingReason',
+  'steps', 'expected', 'actual', 'errorText', 'tool', 'context', 'frequency', 'network', 'workaround'
+]
+for (const field of requiredHeadingFields) directFeedbackKeys.add(`feedbackHeading${field}`)
+for (const key of directFeedbackKeys) {
+  used.add(key)
+  if (!fbZhKeys.has(key)) errors.push(`反馈必选键 ${key} 在 locales/feedback.zh.json 中缺失`)
+  if (!fbEnKeys.has(key)) errors.push(`反馈必选键 ${key} 在 locales/feedback.en.json 中缺失`)
 }
 
 for (const key of used) {
@@ -100,13 +142,14 @@ if (unused.length > 0) {
 // ⑫ 错误码处置指引：cn/intl 共用一张 fix_<CODE> 表。lib 里每一个以错误码形式
 // 抛出或返回的 CODE，都必须在中英两份指引里各有一条 fix_CODE，否则用户看到
 // 裸码却无处可查。指引键由 t('fix_' + code) 动态引用，不走上面的字面量检查。
-const guidanceZhKeys = await readKeys('locales/guidance.zh.json')
-const guidanceEnKeys = await readKeys('locales/guidance.en.json')
-for (const key of guidanceZhKeys) if (!guidanceEnKeys.has(key)) errors.push('guidance：locales/guidance.en.json 缺少键 ' + key)
-for (const key of guidanceEnKeys) if (!guidanceZhKeys.has(key)) errors.push('guidance：locales/guidance.zh.json 缺少键 ' + key)
+const guidanceZhObj = await readJson('locales/guidance.zh.json')
+const guidanceEnObj = await readJson('locales/guidance.en.json')
+const guidanceZhKeys = new Set(Object.keys(guidanceZhObj))
+const guidanceEnKeys = new Set(Object.keys(guidanceEnObj))
+checkPair('错误指引', 'locales/guidance.zh.json', 'locales/guidance.en.json', guidanceZhObj, guidanceEnObj)
 // 支持识别多参数 fail()/CodeBuddyCliError()、对象 code/error/errorCode 字段及领域码字面量与回退表达式，
 // 避免因多参写法或 `|| 'CODE'` 回退漏检真实缺失的 fix_* 引导键。
-const domainPrefix = '(?:CLI|ACCOUNT|TOOL|KEEPALIVE|QUOTA|CHECKIN|MODEL|IMAGE|REQUEST|STRUCTURED|PREFLIGHT|PROBE|MAINTENANCE)'
+const domainPrefix = '(?:CLI|ACCOUNT|TOOL|KEEPALIVE|QUOTA|CHECKIN|MODEL|IMAGE|REQUEST|STRUCTURED|PREFLIGHT|PROBE|MAINTENANCE|LOG|USAGE)'
 const ignoredSystemCodes = new Set(['ENOENT', 'EACCES', 'EEXIST', 'EPERM', 'EISDIR', 'ENOTDIR', 'EBUSY', 'EMFILE', 'ECONNREFUSED', 'ETIMEDOUT', 'ECONNRESET'])
 const codeRe = new RegExp(
   `(?:CodeBuddyCliError\\([^\\n;]{0,120}?|fail\\([^\\n;]{0,120}?|failure\\([^\\n;]{0,120}?|\\berror:\\s*|\\bcode:\\s*|\\berrorCode:\\s*)['"]([A-Z][A-Z0-9_]+)['"]` +

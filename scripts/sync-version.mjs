@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url'
 import { ACCOUNT_CLI_VERIFIED_VERSIONS } from '../lib/shared/cli-version.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const isCliMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))
 const checkOnly = process.argv.includes('--check')
 const errors = []
 
@@ -26,11 +27,65 @@ const write = (p, t) => writeFile(rel(p), t, 'utf8')
 
 const pkg = JSON.parse(await read('package.json'))
 const version = pkg.version
-if (!/^\d+\.\d+\.\d+$/u.test(version)) {
+if (isCliMain && !/^\d+\.\d+\.\d+$/u.test(version)) {
   console.error(`package.json 的 version 非法：${version}`)
   process.exit(1)
 }
 
+// 依赖/引擎区间（^4.0.5、>=22.19.0 之类）不是插件版本，判据是紧邻的运算符。
+const precededByComparator = (prefix) => /[~^><=]$/u.test(prefix.trimEnd())
+
+// 严格 Markdown 围栏状态机：区分 ``` 与 ~~~，仅允许同字符且长度不少于开启长度的闭合行关闭围栏
+export function isInsideMarkdownFence(text, index) {
+  const before = text.slice(0, index).replace(/\r\n/gu, '\n')
+  const lines = before.split('\n')
+  // 最后一行是 index 所在行的前缀，若该行本身是围栏开头行也视作围栏语境
+  let openChar = ''
+  let openLen = 0
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i]
+    if (!openChar) {
+      const open = /^\s{0,3}(`{3,}|~{3,})/u.exec(line)
+      if (open) {
+        const marker = open[1]
+        // 反引号围栏的 info string 不能包含反引号
+        const rest = line.slice(open[0].length)
+        if (marker[0] === '`' && rest.includes('`')) continue
+        openChar = marker[0]
+        openLen = marker.length
+      }
+    } else if (i < lines.length - 1) {
+      const close = /^\s{0,3}(`{3,}|~{3,})\s*$/u.exec(line)
+      if (close && close[1][0] === openChar && close[1].length >= openLen) {
+        openChar = ''
+        openLen = 0
+      }
+    }
+  }
+  return openChar !== ''
+}
+
+// 判定文档中的三段式版本号是否属于插件自身上下文，避免误改示例命令、第三方软件或围栏代码块内容
+export function isPluginDocContext(text, index, token) {
+  const beforeAll = text.slice(0, index)
+  // 使用严格围栏状态机跳过 Markdown 围栏代码块内部的文本（兼容 ``` 与 ~~~ 嵌套混用）
+  if (isInsideMarkdownFence(text, index)) return false
+  if (precededByComparator(beforeAll)) return false
+  const lineStart = text.lastIndexOf('\n', index) + 1
+  const lineEndRaw = text.indexOf('\n', index)
+  const lineEnd = lineEndRaw >= 0 ? lineEndRaw : text.length
+  const line = text.slice(lineStart, lineEnd)
+  const localPrefix = text.slice(Math.max(lineStart, index - 48), index)
+  if (/dsh-codebuddy-cli-$/u.test(localPrefix) || /\/releases\/(?:download|tag)\/v?$/u.test(localPrefix)) return true
+  if (/(?:dsh-codebuddy-cli|@)v?$/u.test(localPrefix)) return true
+  if (/\b(?:dsh-codebuddy-cli|supports DSH|show runtime|\[Download\b)\b/u.test(line)) return true
+  if (/(?:安装与迁移|运行版本均为|\[下载|支持 DSH|Install and migrate)/u.test(line)) return true
+  // 标题或首行显式带包版本号占位时同样同步
+  if (/^#\s+.*$/u.test(line) && token) return true
+  return false
+}
+
+async function main() {
 // ---- 1. 版本常量：服务端（shared）与客户端源码/产物 ----
 const constTargets = [
   ['lib/shared/version.js', /(export const PLUGIN_VERSION = ')([^']+)(')/u],
@@ -93,29 +148,6 @@ const UNRELATED_VERSIONS = new Set([
 ])
 const anyVersion = () => /(?<![A-Za-z0-9_.])v?[0-9]+[.][0-9]+[.][0-9]+(?=(?:\.tgz)?(?![A-Za-z0-9_.-]))/gu
 const isPluginVersion = (token) => !UNRELATED_VERSIONS.has(token.replace(/^v/u, ''))
-// 依赖/引擎区间（^4.0.5、>=22.19.0 之类）不是插件版本，判据是紧邻的运算符。
-const precededByComparator = (prefix) => /[~^><=]$/u.test(prefix.trimEnd())
-
-// 判定文档中的三段式版本号是否属于插件自身上下文，避免误改示例命令、第三方软件或围栏代码块内容
-function isPluginDocContext(text, index, token) {
-  const beforeAll = text.slice(0, index)
-  // 跳过 Markdown 围栏代码块内部的文本
-  const fenceMatches = beforeAll.match(/^\s*(?:```|~~~)/gmu)
-  if (fenceMatches && fenceMatches.length % 2 === 1) return false
-  if (precededByComparator(beforeAll)) return false
-  const lineStart = text.lastIndexOf('\n', index) + 1
-  const lineEndRaw = text.indexOf('\n', index)
-  const lineEnd = lineEndRaw >= 0 ? lineEndRaw : text.length
-  const line = text.slice(lineStart, lineEnd)
-  const localPrefix = text.slice(Math.max(lineStart, index - 48), index)
-  if (/dsh-codebuddy-cli-$/u.test(localPrefix) || /\/releases\/(?:download|tag)\/v?$/u.test(localPrefix)) return true
-  if (/(?:dsh-codebuddy-cli|@)v?$/u.test(localPrefix)) return true
-  if (/\b(?:dsh-codebuddy-cli|supports DSH|show runtime|\[Download\b)\b/u.test(line)) return true
-  if (/(?:安装与迁移|运行版本均为|\[下载|支持 DSH|Install and migrate)/u.test(line)) return true
-  // 标题或首行显式带包版本号占位时同样同步
-  if (/^#\s+.*$/u.test(line) && token) return true
-  return false
-}
 
 for (const file of docTargets) {
   let text
@@ -226,3 +258,6 @@ if (errors.length > 0) {
 }
 
 console.log(checkOnly ? `[ok] 版本一致：${version}` : `[ok] 已同步到 ${version}`)
+}
+
+if (isCliMain) await main()
