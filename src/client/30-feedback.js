@@ -163,6 +163,72 @@
         d.setUint32(0, 0x06054b50, true); d.setUint16(8, files.length, true); d.setUint16(10, files.length, true); d.setUint32(12, centralBytes, true); d.setUint32(16, offset, true)
         return new Blob([...chunks, ...central, end], { type: 'application/zip' })
       }
+      // 非安全上下文（如局域网 HTTP）下 crypto.randomUUID / crypto.subtle 不可用时的纯 JS 降级实现
+      function safeRandomId() {
+        if (typeof globalThis.crypto?.randomUUID === 'function') return globalThis.crypto.randomUUID()
+        if (typeof globalThis.crypto?.getRandomValues === 'function') {
+          const b = new Uint8Array(16)
+          globalThis.crypto.getRandomValues(b)
+          b[6] = (b[6] & 0x0f) | 0x40
+          b[8] = (b[8] & 0x3f) | 0x80
+          const hex = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('')
+          return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+        }
+        return `fb-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+      }
+      function sha256HexFallback(bytes) {
+        const K = [
+          0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+          0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+          0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+          0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+          0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+          0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+          0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+          0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+        ]
+        const H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]
+        const len = bytes.length
+        const bitLenHi = Math.floor((len * 8) / 0x100000000)
+        const bitLenLo = (len * 8) >>> 0
+        const paddedLen = Math.ceil((len + 9) / 64) * 64
+        const buf = new Uint8Array(paddedLen)
+        buf.set(bytes)
+        buf[len] = 0x80
+        const view = new DataView(buf.buffer)
+        view.setUint32(paddedLen - 8, bitLenHi, false)
+        view.setUint32(paddedLen - 4, bitLenLo, false)
+        const w = new Uint32Array(64)
+        const rotr = (x, n) => (x >>> n) | (x << (32 - n))
+        for (let off = 0; off < paddedLen; off += 64) {
+          for (let i = 0; i < 16; i += 1) w[i] = view.getUint32(off + i * 4, false)
+          for (let i = 16; i < 64; i += 1) {
+            const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3)
+            const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10)
+            w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0
+          }
+          let [a, b, c, d, e, f, g, hh] = H
+          for (let i = 0; i < 64; i += 1) {
+            const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)
+            const ch = (e & f) ^ ((~e) & g)
+            const t1 = (hh + S1 + ch + K[i] + w[i]) >>> 0
+            const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)
+            const maj = (a & b) ^ (a & c) ^ (b & c)
+            const t2 = (S0 + maj) >>> 0
+            hh = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0
+          }
+          H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0
+          H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + hh) >>> 0
+        }
+        return H.map((x) => x.toString(16).padStart(8, '0')).join('')
+      }
+      async function sha256Hex(bytes) {
+        if (typeof globalThis.crypto?.subtle?.digest === 'function') {
+          const hash = await globalThis.crypto.subtle.digest('SHA-256', bytes)
+          return Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, '0')).join('')
+        }
+        return sha256HexFallback(bytes)
+      }
       async function prepare({ form, pictures, report, region, status, config, browser, detailed = false, attachments = [], logSource = 'automatic', localRegionConfirmed = false, logRegionEvidence = 'none' }) {
         const invalid = validate(form, pictures)
         if (invalid) throw Error(invalid)
@@ -187,7 +253,7 @@
         if (!attachments.length) gaps.push(gapPair('feedbackGapNoSupplements'))
         if (status?.activeCalls > 0) gaps.push(gapPair('feedbackGapActiveCalls'))
         if (target?.pluginVersion && status?.pluginVersion && target.pluginVersion !== status.pluginVersion) gaps.push(gapPair('feedbackGapEventVersion'))
-        const id = crypto.randomUUID(), at = new Date().toISOString()
+        const id = safeRandomId(), at = new Date().toISOString()
         const document = { schemaVersion: 1, reportId: id, exportedAt: at, region,
           userProvided: user, automatic: { uiVersion: PLUGIN_VERSION, logSource: { kind: logSource === 'local-file' ? 'local-file' : 'automatic', localRegionConfirmed: logSource === 'local-file' && localRegionConfirmed, regionEvidence: ['file-metadata', 'user-confirmed'].includes(logRegionEvidence) ? logRegionEvidence : 'none' }, diagnosticCoverage: { retainedCalls: diagnostics.entries.length, earliestAt: diagnostics.entries.length ? Math.min(...diagnostics.entries.map(x => x.at).filter(Number.isFinite)) : null, latestAt: diagnostics.entries.length ? Math.max(...diagnostics.entries.map(x => x.at).filter(Number.isFinite)) : null }, browser: strings(browser, ['userAgent', 'language', 'timezone', 'utcOffset']), status: safeStatus(status, config), diagnosticMatch: target ? 'exact-id' : 'not-found', selectedEvent: target || null },
           evidenceGaps: gaps, privacy: { rawRepliesRequested: detailed, includesRawReplies: diagnostics.entries.some(x => x.sample), screenshotMetadataRemoved: true, automaticSecretRedaction: 'best-effort text patterns only; pixels require manual review', includesCredentialsByDesign: false, userReviewRequired: true } }
@@ -201,8 +267,8 @@
         const manifest = { schemaVersion: 1, reportId: id, exportedAt: at, region, files: [] }
         for (const file of files) {
           const bytes = typeof file.data === 'string' ? encoder.encode(file.data) : file.data
-          const hash = await crypto.subtle.digest('SHA-256', bytes)
-          manifest.files.push({ path: file.name, bytes: bytes.length, sha256: Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('') })
+          const sha256 = await sha256Hex(bytes)
+          manifest.files.push({ path: file.name, bytes: bytes.length, sha256 })
         }
         files.push({ name: 'manifest.json', data: JSON.stringify(manifest, null, 2) })
         return { name: `dsh-codebuddy-feedback-${region}-${at.slice(0, 10)}-${id}.zip`, files, manifest, gaps, document }
@@ -399,8 +465,8 @@
       // "# " prefix in front of every field title.
       const mark = tier => h('span', { 'data-feedback-priority': tier, title: t('feedbackTier' + tier), 'aria-hidden': true, style: { flex: '0 0 auto', width: 6, height: 6, borderRadius: 999, background: tier === 'required' ? T_DANGER : tier === 'recommended' ? T_WARN : T_MUTED, marginRight: 7 } })
       const field = (key, multiline = false) => h('label', { key, style: { display: 'grid', gap: 6 } },
-        h('span', null, mark(required.has(key) ? 'required' : recommended.has(key) ? 'recommended' : 'optional'), t('feedback' + key)),
-        h(multiline ? 'textarea' : 'input', { 'aria-label': t('feedback' + key), value: form[key] || '', disabled: busy, type: key === 'occurredAt' ? 'datetime-local' : 'text', rows: multiline ? 3 : undefined, required: required.has(key), maxLength: key === 'context' || key === 'errorText' ? 16000 : key === 'steps' || key === 'actual' ? 8000 : key === 'title' ? 160 : key === 'expected' ? 4000 : 2000, onChange: e => edit(key, e.target.value), style: { ...inputStyle(), resize: 'vertical', width: '100%', minWidth: 0 } }))
+        h('span', { style: { display: 'inline-flex', alignItems: 'center' } }, mark(required.has(key) ? 'required' : recommended.has(key) ? 'recommended' : 'optional'), t('feedback' + key)),
+        h(multiline ? 'textarea' : 'input', { 'aria-label': t('feedback' + key), value: form[key] || '', disabled: busy, ...(multiline ? { rows: 3 } : { type: key === 'occurredAt' ? 'datetime-local' : 'text' }), required: required.has(key), maxLength: key === 'context' || key === 'errorText' ? 16000 : key === 'steps' || key === 'actual' ? 8000 : key === 'title' ? 160 : key === 'expected' ? 4000 : 2000, onChange: e => edit(key, e.target.value), style: { ...inputStyle(), resize: 'vertical', width: '100%', minWidth: 0 } }))
       const selectedEvent = form.diagnosticId ? available?.entries?.find(x => x.id?.toLowerCase() === form.diagnosticId.toLowerCase()) : null
       const events = (available?.entries || []).slice().reverse().filter(x => x.id)
       const failures = events.filter(x => x.state === 'error' && !x.controlClass && !x.cancelled && !x.offloadImagesRequested)
@@ -449,9 +515,11 @@
           h('div', { style: { display: 'grid', gap: 14, marginTop: 12 } }, ...['steps', 'expected', 'errorText', 'occurredAt', 'dshVersion', 'model', 'sessionId', 'diagnosticId', 'tool', 'context', 'frequency'].map(key => field(key, ['steps', 'expected', 'errorText', 'tool', 'context'].includes(key))))),
         h('details', { style: sectionStyle() }, h('summary', { style: { cursor: 'pointer', fontWeight: 650 } }, mark('optional'), t('feedbackTieroptional')),
           h('div', { style: { display: 'grid', gap: 14, marginTop: 12 } }, ...['missingReason', 'network', 'workaround'].map(key => field(key, true)),
-        h('label', null, mark('optional'), t('feedbackAttachments'), h('input', { type: 'file', multiple: true, accept: '.txt,.md,.json,.log', disabled: busy, onChange: chooseAttachments, 'aria-label': t('feedbackAttachments'), style: { display: 'block', maxWidth: '100%', marginTop: 8 } })), h(Hint, { label: t('hintShow') }, t('feedbackAttachmentNote')),
+        h('div', { style: { display: 'grid', gap: 6 } },
+          h('div', { style: { ...rowStyle, gap: 6 } }, mark('optional'), h('span', null, t('feedbackAttachments')), h(Hint, { label: t('hintShow') }, t('feedbackAttachmentNote'))),
+          h('input', { type: 'file', multiple: true, accept: '.txt,.md,.json,.log', disabled: busy, onChange: chooseAttachments, 'aria-label': t('feedbackAttachments'), style: { display: 'block', maxWidth: '100%' } })),
         ...attachments.map((item, i) => h('div', { key: item.id || `att-${i}` }, h('details', null, h('summary', null, `context-${i + 1}.txt`), h('pre', { style: { ...inputStyle(), whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 240, overflow: 'auto' } }, redactedAttachments[i] ?? '')), h('button', { type: 'button', disabled: busy, style: buttonStyle, onClick: () => { invalidate(); setAttachments(old => old.filter((_, j) => j !== i)) } }, t('feedbackRemove')))),
-        mark('optional'), h(Hint, { label: t('hintShow') }, t('feedbackDetailNote')), h('label', { style: rowStyle }, h('input', { type: 'checkbox', checked: detailed, disabled: busy, onChange: e => { invalidate(); setDetailed(e.target.checked) } }), t('feedbackDetail')))),
+        h('div', { style: { ...rowStyle, gap: 6 } }, mark('optional'), h('label', { style: rowStyle }, h('input', { type: 'checkbox', checked: detailed, disabled: busy, onChange: e => { invalidate(); setDetailed(e.target.checked) } }), t('feedbackDetail')), h(Hint, { label: t('hintShow') }, t('feedbackDetailNote'))))),
         h('h4', { style: { margin: '12px 0 0' } }, t('feedbackReviewStep')),
         h('button', { type: 'button', disabled: busy, style: buttonStyle, onClick: prepare }, t(busy ? 'feedbackBusy' : 'feedbackPrepare')),
         message ? h('div', { role: 'status', 'aria-live': 'polite', style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } }, message) : null,

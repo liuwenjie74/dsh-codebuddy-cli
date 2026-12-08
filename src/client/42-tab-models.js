@@ -38,11 +38,12 @@
         }
         const shown = filtered.slice().sort((a, b) => {
           const byState = Number(hiddenModels.has(a.id)) - Number(hiddenModels.has(b.id))
-          if (byState !== 0) return byState
-          if (!sortKey) return 0
+          // 未指定排序列时默认已启用模型在前；点击任意表头列后按选定列与方向全局排序，相等再以状态稳定兜底
+          if (!sortKey) return byState
           const va = sortVal(a, sortKey); const vb = sortVal(b, sortKey)
           const base = typeof va === 'string' ? va.localeCompare(vb) : va - vb
-          return base * sortDir
+          if (base !== 0) return base * sortDir
+          return byState
         })
         const enabledCount = models.filter((item) => !hiddenModels.has(item.id)).length
         const maxCtxWindow = Math.max(1, ...models.map((m) => Number(m.contextWindow) || 0))

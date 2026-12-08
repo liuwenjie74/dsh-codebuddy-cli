@@ -1,5 +1,24 @@
 # 更新记录 / Changelog
 
+## 2.7.2 - 2026-12-08
+
+### 前端交互修复、双语词表纠偏、可访问性（a11y）与文档同步（代码审计第三轮 · 前端与体验修复版）
+- **前端核心交互与边界缺陷修复（`src/client/{20-primitives,30-feedback,40-settings-shell,41-tab-connection,42-tab-models,43-tab-accounts,44-tab-usage,45-tab-logs,50-entry}.js`、`lib/shared/region-index.js`）**：
+  - `ModelsTab` 修复点击「状态列」降序排序完全失效及非状态列无法跨启/停分组全局排序的问题（默认仍保持已启用在前，点击任意表头列后全局升降序并以启停态稳定兜底）；
+  - `AccountsTab` 将当前选中独立账号的名称标题与「改备注」/`InlineRename` 移出已登录分支，未登录或凭据异常时不再丢失名称与重命名入口；`cancelAdd` 补齐 `action`/`readOnly` 并发锁守卫；`commitRename` 仅在服务端成功时关闭编辑框避免失败丢失草稿；后端在 `status.accounts.defaultUsage` 透出默认账号独立用量并在前端优先消费，避免选中默认账号时误展全区合计；
+  - `InlineRename` 按 `Enter` 前校验 `disabled` 与非空输入；`ConnectionTab` 悬停 `title` 展示脱敏后的完整可执行路径，按 `prefBusyKey` 精准定位对应开关行的“保存中…”提示消除布局跳动；
+  - `UsageTab` 修复 `cacheReadTokens > inputTokens` 时分模型堆叠条形图溢出 `100%` 被 SVG 截断，CSV 导出先校验时间戳合法性防止抛 `RangeError`，并去重 `bucketVal`；
+  - `LogsTab` 统一 `isCancelledEntry` 取消口径对齐计数、隐藏开关与「失败/取消」分段筛选，清空日志直接置空条目避免二次 GET 闪烁骨架屏，超 80 条时展示截断提示；
+  - `IssueFeedback` 合并 grid 行内的标记/提示/标签消除错位、移除 `<textarea>` 非法 `type` 属性，并为非安全上下文（局域网 HTTP 无 `crypto.subtle`/`randomUUID`）提供标准纯 JS SHA-256 与随机 ID 降级；
+  - 为 `UsageTab`、`LogsTab` 与 `useRegionReadiness` 全部 3 处裸 `fetch` 补齐超时中止保护，`useRegionReadiness` 增加浅比较避免状态未变时整树无效重绘。
+- **高频误导文案纠偏、词表清理与可访问性（a11y）升级（`locales/{cn,feedback}.{zh,en}.json`、`src/client/{20-primitives,40-settings-shell,45-tab-logs}.js`）**：
+  - 拆分通用 `copied`（「已复制 / Copied」）与 `copiedLoginCommand`（「已复制登录命令 / Sign-in command copied」），修复复制日志/授权链接/诊断 ID 误报“已复制登录命令”；刷新额度加载态改用 `quotaLoading`（不再报“正在检测模型…”）；新增 `noMatchingLogs` 替代日志空搜索的“没有匹配的模型。”；消除批量维护结果硬编码中文全角冒号；
+  - 清理 `locales/feedback.{zh,en}.json` 中 3 个死键（`feedbackBasics`/`feedbackStory`/`feedbackEvidence`）及断层序号 `"4. "`，更新 `feedbackDetailNote` 指向日志页顶部采集按钮；修正 `cn.*.json` 的 `noticeDetail` 占位符（`{classification}`）、`ACCOUNT_MODEL_INVALID` 与过时的进程/代理文案；
+  - 可访问性补全：`SettingsLauncher` 补充 `useScopedStyles()` 样式注入；`Hint` 在键盘聚焦与悬停展开态均支持按 `Escape` 关闭；`tablist` 支持方向键/`Home`/`End` 转移焦点、roving `tabIndex` 并移除非法 `aria-pressed`；Toast 关闭按钮改用独立 `closeNotice` 标签；日志搜索框补全 `aria-label`。
+- **文档对齐与全仓验收（`README.md`、`README.en.md`、`docs/安装与迁移.md`、`test/v272-ui-i18n-a11y.test.js`）**：
+  - 修正中英文 README 用量总览为 5 格，修正 `docs/安装与迁移.md` 关于额度耗尽自动换号开关的描述；
+  - 新增 `test/v272-ui-i18n-a11y.test.js` 覆盖非安全上下文 SHA-256 降级、模型表格全局升降序、未登录独立账号重命名与草稿保留、a11y 属性、词表与文档对齐；同步更新 `test/models-ui.test.js` 与 `test/v241-ui.test.js`，全仓 `npm run check:all` 与 `npm run test:strict`（`486 / 486`）全部通过。
+
 ## 2.7.1 - 2026-12-08
 
 ### 后端安全纵深、P0 稳定性、CLI 安装路径与状态存储一致性全面加固（代码审计第三轮 · 后端修复版）

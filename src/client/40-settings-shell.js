@@ -19,7 +19,8 @@
       const [busy, setBusy] = React.useState(false)
       const [rewriteBusy, setRewriteBusy] = React.useState(false)
       const [captureBusy, setCaptureBusy] = React.useState(false)
-      const [prefBusy, setPrefBusy] = React.useState(false)
+      const [prefBusyKey, setPrefBusyKey] = React.useState('')
+      const prefBusy = Boolean(prefBusyKey)
       const [notice, setNotice] = React.useState('')
       const [noticeTone, setNoticeTone] = React.useState('info')
       const [noticeSeq, setNoticeSeq] = React.useState(0)
@@ -39,6 +40,7 @@
       const actionRef = React.useRef(action)
       actionRef.current = action
       const triggerPollRef = React.useRef(null)
+      const tabRefs = React.useRef({})
 
       const showOk = React.useCallback((msg) => { setNoticeTone('ok'); setNotice(msg); setNoticeSeq((n) => n + 1) }, [])
       const showError = React.useCallback((msg) => { setNoticeTone('error'); setNotice(msg); setNoticeSeq((n) => n + 1) }, [])
@@ -324,13 +326,13 @@
 
       const savePref = React.useCallback(async (key, next) => {
         if (busy || prefBusy || dirty || snapshot?.writable === false) return
-        setPrefBusy(true); clearNotice()
+        setPrefBusyKey(key); clearNotice()
         try {
           await commit({ [key]: next })
           if (!mountedRef.current) return
           setDraft((old) => ({ ...old, [key]: next }))
           showOk(t('saved'))
-        } catch { if (mountedRef.current) showError(t('saveFailed')) } finally { if (mountedRef.current) setPrefBusy(false) }
+        } catch { if (mountedRef.current) showError(t('saveFailed')) } finally { if (mountedRef.current) setPrefBusyKey('') }
       }, [busy, prefBusy, dirty, snapshot?.writable, commit, clearNotice, showOk, showError, t])
 
       const refreshModels = React.useCallback(async () => {
@@ -412,7 +414,7 @@
       }, [netProbeBusy, action, actionUrl, draft.proxyUrl, clearNotice, fetchBounded, t])
 
       const copyLogin = React.useCallback(async () => {
-        try { await navigator.clipboard.writeText(status?.loginCommand || ''); showOk(t('copied')) }
+        try { await navigator.clipboard.writeText(status?.loginCommand || ''); showOk(t('copiedLoginCommand')) }
         catch { showInfo(t('loginHelp')) }
       }, [status?.loginCommand, showOk, showInfo, t])
 
@@ -487,11 +489,17 @@
             role: 'tablist',
             'aria-label': t('pageSections'),
             onKeyDown: (e) => {
-              if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+              if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return
               const idx = groups.indexOf(activeSection)
               if (idx < 0) return
-              const next = groups[(idx + (e.key === 'ArrowRight' ? 1 : -1) + groups.length) % groups.length]
+              e.preventDefault()
+              const next = e.key === 'Home'
+                ? groups[0]
+                : e.key === 'End'
+                  ? groups[groups.length - 1]
+                  : groups[(idx + (e.key === 'ArrowRight' ? 1 : -1) + groups.length) % groups.length]
               setActiveSection(next)
+              try { tabRefs.current?.[next]?.focus?.() } catch {}
             },
             style: { display: 'flex', gap: 2, margin: '2px 0 0', borderBottom: `1px solid ${T_LINE}`, overflowX: 'auto' }
           },
@@ -502,7 +510,12 @@
               const tabBadge = group === 'models' ? `${modelCounts.enabled} / ${modelCounts.total}`
                 : group === 'usage' && status?.usage?.calls ? String(status.usage.calls) : null
               return h('button', {
-                key: group, type: 'button', role: 'tab', 'aria-selected': activeSection === group, 'aria-pressed': activeSection === group,
+                key: group,
+                ref: (el) => { if (tabRefs.current) tabRefs.current[group] = el },
+                type: 'button',
+                role: 'tab',
+                'aria-selected': activeSection === group,
+                tabIndex: activeSection === group ? 0 : -1,
                 onClick: () => setActiveSection(group),
                 style: { border: 0, background: 'transparent', padding: '10px 14px', font: 'inherit', fontSize: 13.5, color: activeSection === group ? T_BRAND : T_MUTED, cursor: 'pointer', borderBottom: `2px solid ${activeSection === group ? T_BRAND : 'transparent'}`, marginBottom: -1, whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 6, fontWeight: activeSection === group ? 600 : 400 }
               },
@@ -512,7 +525,7 @@
                 tabBadge ? h('span', { style: { fontSize: 11, padding: '0 6px', borderRadius: 999, background: T_SOFT, color: T_MUTED, fontVariantNumeric: 'tabular-nums' } }, tabBadge) : null)
             })),
           h(ConnectionTab, {
-            active: activeSection === 'connection', region, t, snapshotReady, readOnly, dirty, busy, rewriteBusy, captureBusy, prefBusy,
+            active: activeSection === 'connection', region, t, snapshotReady, readOnly, dirty, busy, rewriteBusy, captureBusy, prefBusy, prefBusyKey,
             checking, netProbeBusy, netProbe, action, draft, status, edit, setDraft, setDirty, clearNotice,
             save, saveRewrite, saveCapture, savePref, setup, checkCli, probeNetwork, copyLogin,
             onRotationChange, guidance
@@ -549,6 +562,6 @@
               h('button', { type: 'button', disabled: busy || !!action, style: primaryButtonStyle, onClick: save }, busy ? t('saving') : t('save')))) : null,
           notice ? h('div', { role: noticeTone === 'error' ? 'alert' : 'status', 'aria-live': noticeTone === 'error' ? 'assertive' : 'polite', style: { position: 'fixed', right: 20, bottom: dirty && !readOnly ? 76 : 20, zIndex: 40, maxWidth: 'min(460px, calc(100vw - 40px))', maxHeight: 280, overflowY: 'auto', display: 'flex', alignItems: 'flex-start', gap: 10, padding: '9px 13px', borderRadius: 8, border: `1px solid ${noticeTone === 'error' ? 'rgba(220,38,38,.45)' : noticeTone === 'ok' ? 'rgba(22,163,74,.40)' : T_LINE_STRONG}`, background: 'var(--dsw-alias-background-primary, Canvas)', color: T_TEXT, boxShadow: '0 8px 24px rgba(0,0,0,.20)', fontSize: 12.5, lineHeight: 1.5, transition: 'bottom .15s ease-out' } },
             h('span', { style: { flex: 1, overflowWrap: 'anywhere', whiteSpace: 'pre-line' } }, notice),
-            h('button', { type: 'button', 'aria-label': t('accountLoginCancel'), onClick: clearNotice, style: { border: 0, background: 'transparent', color: T_MUTED, cursor: 'pointer', fontSize: 14, padding: '0 4px', lineHeight: 1.2 } }, '×')) : null,
+            h('button', { type: 'button', 'aria-label': t('closeNotice'), onClick: clearNotice, style: { border: 0, background: 'transparent', color: T_MUTED, cursor: 'pointer', fontSize: 14, padding: '0 4px', lineHeight: 1.2 } }, '×')) : null,
           h('footer', { style: { paddingTop: 10, borderTop: `1px solid ${T_LINE}`, fontSize: 11.5, color: T_MUTED } }, h(Notice, null, t('toolNote')))))
     }

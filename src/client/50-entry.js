@@ -44,8 +44,13 @@
         const controller = typeof AbortController === 'function' ? new AbortController() : null
         const probe = async region => {
           if (region.id === 'cn') return true
+          let probeTimer = null
+          const probeCtrl = typeof AbortController === 'function' ? new AbortController() : null
+          const onParentAbort = () => { try { probeCtrl?.abort() } catch {} }
+          if (controller && probeCtrl) controller.signal.addEventListener('abort', onParentAbort, { once: true })
           try {
-            const response = await fetch(region.props.statusUrl, { signal: controller ? controller.signal : undefined, cache: 'no-store' })
+            if (probeCtrl) probeTimer = setTimeout(() => probeCtrl.abort(), 8000)
+            const response = await fetch(region.props.statusUrl, { signal: probeCtrl ? probeCtrl.signal : undefined, cache: 'no-store' })
             if (!response.ok) return false
             const payload = await response.json()
             // A region is live once its own status route answers with a payload: that
@@ -53,13 +58,21 @@
             // carries `provider`. Waiting for a `status` field the route never sends
             // kept the international tab hidden even after the provider was enabled.
             return payload && (payload.status === 'ready' || typeof payload.provider === 'string')
-          } catch { return false }
+          } catch { return false } finally {
+            if (probeTimer) clearTimeout(probeTimer)
+            if (controller && probeCtrl) controller.signal.removeEventListener('abort', onParentAbort)
+          }
         }
         Promise.all(regions.map(async region => [region.id, await probe(region)]))
           .then(entries => {
             if (cancelled) return
             const map = Object.fromEntries(entries)
-            setReady(map)
+            // 浅比较就绪状态，结果未变时保留原引用避免触发 UnifiedSettingsPage 整树重渲染
+            setReady((prev) => {
+              const keys = Object.keys(map)
+              if (keys.length === Object.keys(prev).length && keys.every((k) => prev[k] === map[k])) return prev
+              return map
+            })
             const missing = regions.some(region => !map[region.id])
             if (missing && retries.current < REGION_RETRY_DELAYS.length) {
               const delay = REGION_RETRY_DELAYS[retries.current]

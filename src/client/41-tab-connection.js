@@ -1,6 +1,6 @@
     // 连接与默认配置页签：负责 CLI 安装探测、网络连通性诊断、行为开关与高级连接参数
     const ConnectionTab = React.memo(function ConnectionTab({
-      active, region, t, snapshotReady, readOnly, dirty, busy, rewriteBusy, captureBusy, prefBusy,
+      active, region, t, snapshotReady, readOnly, dirty, busy, rewriteBusy, captureBusy, prefBusy, prefBusyKey,
       checking, netProbeBusy, netProbe, action, draft, status, edit, setDraft, setDirty, clearNotice,
       save, saveRewrite, saveCapture, savePref, setup, checkCli, probeNetwork, copyLogin,
       onRotationChange, guidance
@@ -24,6 +24,12 @@
       const cliExecutablePath = cliCheck?.path
         ? (String(cliCheck.path).length > 38 ? '…' + String(cliCheck.path).slice(-36) : String(cliCheck.path))
         : t('sizeUnknown')
+      // 悬停 title 展示脱敏后的完整可执行路径，既便于确认安装位置又不泄露本机操作系统用户名
+      const cliExecutableTitle = cliCheck?.path
+        ? String(cliCheck.path)
+            .replace(/([A-Za-z]:\\Users\\)([^\\/\s"'<>|]+)/giu, '$1<user>')
+            .replace(/(\/(?:Users|home)\/)([^/\s"'<>|]+)/gu, '$1<user>')
+        : cliExecutablePath
       // 优先消费服务端下发的官方安装指引地址，安全回退按区域匹配
       const guideUrl = (typeof status?.installationGuide === 'string' && /^https:\/\//iu.test(status.installationGuide))
         ? status.installationGuide
@@ -57,7 +63,7 @@
           h('div', { className: 'cb-metric-strip' },
             h('div', { className: 'cb-metric-item' },
               h('div', { style: { fontSize: 11.5, color: T_MUTED } }, t('cliExecutable')),
-              h('code', { title: cliExecutablePath, style: { fontSize: 12.5, display: 'block', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, cliExecutablePath)),
+              h('code', { title: cliExecutableTitle, style: { fontSize: 12.5, display: 'block', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, cliExecutablePath)),
             h('div', { className: 'cb-metric-item' },
               h('div', { style: { fontSize: 11.5, color: T_MUTED } }, t('cliVersionLabel')),
               h('code', { style: { fontSize: 12.5, display: 'block', marginTop: 2 } }, cliCheck?.version || t('sizeUnknown'))),
@@ -106,12 +112,16 @@
             h(SwitchRow, { title: t('captureRequestSamples'), subtitle: t('captureRequestSamplesToggle'), hint: h(Hint, { label: t('hintShow') }, t('captureRequestSamplesNote')), checked: draft.captureRequestSamples === true, disabled: busy || captureBusy || !!action || dirty || readOnly, onChange: saveCapture }),
             captureBusy ? h(Notice, null, t('saving')) : null,
             h(SwitchRow, { title: t('imageBase64'), subtitle: t('imageBase64Toggle'), hint: h(Hint, { label: t('hintShow') }, t('imageBase64Note')), checked: draft.imageBase64 !== false, disabled: busy || prefBusy || !!action || dirty || readOnly, onChange: (next) => savePref('imageBase64', next) }),
-            prefBusy ? h(Notice, null, t('saving')) : null,
+            prefBusyKey === 'imageBase64' ? h(Notice, null, t('saving')) : null,
             h(SwitchRow, { title: t('accountRotation'), subtitle: t('accountRotationToggle'), hint: h(Hint, { label: t('hintShow') }, t('accountRotationNote')), checked: rotationOn, disabled: !!action || dirty || readOnly || !!status?.accounts?.storageError, onChange: onRotationChange }),
             h(SwitchRow, { title: t('autoCheckin'), subtitle: t('autoCheckinToggle'), hint: h(Hint, { label: t('hintShow') }, t('autoCheckinNote')), checked: draft.autoCheckin === true, disabled: busy || prefBusy || !!action || dirty || readOnly, onChange: (next) => savePref('autoCheckin', next) }),
+            prefBusyKey === 'autoCheckin' ? h(Notice, null, t('saving')) : null,
             h(SwitchRow, { title: t('autoTokenKeepalive'), subtitle: t('autoTokenKeepaliveToggle'), hint: h(Hint, { label: t('hintShow') }, t('autoTokenKeepaliveNote')), checked: draft.autoTokenKeepalive === true, disabled: busy || prefBusy || !!action || dirty || readOnly, onChange: (next) => savePref('autoTokenKeepalive', next) }),
+            prefBusyKey === 'autoTokenKeepalive' ? h(Notice, null, t('saving')) : null,
             h(SwitchRow, { title: t('allowCliCredentialRefresh'), subtitle: t('allowCliCredentialRefreshToggle'), hint: h(Hint, { label: t('hintShow') }, t('allowCliCredentialRefreshNote')), checked: draft.allowCliCredentialRefresh === true, disabled: busy || prefBusy || !!action || dirty || readOnly, onChange: (next) => savePref('allowCliCredentialRefresh', next) }),
-            h(SwitchRow, { title: t('textStreamTitle'), subtitle: t('textStreamToggle'), checked: draft.textStreamMode === true, disabled: busy || prefBusy || !!action || dirty || readOnly, switchLabel: t('textStreamLabel'), onChange: (next) => savePref('textStreamMode', next) }))),
+            prefBusyKey === 'allowCliCredentialRefresh' ? h(Notice, null, t('saving')) : null,
+            h(SwitchRow, { title: t('textStreamTitle'), subtitle: t('textStreamToggle'), checked: draft.textStreamMode === true, disabled: busy || prefBusy || !!action || dirty || readOnly, switchLabel: t('textStreamLabel'), onChange: (next) => savePref('textStreamMode', next) }),
+            prefBusyKey === 'textStreamMode' ? h(Notice, null, t('saving')) : null)),
         h(SettingsDetails, { active: active ? 'connection' : '', group: 'connection', 'data-cli-advanced': '1', style: { ...sectionStyle(), display: 'block' }, 'aria-label': t('settings') },
           h('summary', { style: { cursor: 'pointer', fontWeight: 600, fontSize: 14, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', color: T_TEXT, listStyle: 'none' } },
             h(Icon, { kind: 'connection', size: 15 }),

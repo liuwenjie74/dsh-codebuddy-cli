@@ -138,12 +138,16 @@
       }
 
       const cancelAdd = async () => {
+        if (action || readOnly) return
         const id = pendingAdd
         const signedIn = Boolean((accountState.accounts ?? []).find((item) => item.id === id)?.credentialsPresent)
         setAddStep(''); setPendingAdd('')
         if (id && !signedIn) {
-          const removed = await postAccounts({ action: 'remove', id })
-          if (removed && mountedRef.current) clearAccountUiCache(id)
+          setAction('accounts')
+          try {
+            const removed = await postAccounts({ action: 'remove', id })
+            if (removed && mountedRef.current) clearAccountUiCache(id)
+          } finally { if (mountedRef.current) setAction('') }
         }
       }
 
@@ -286,7 +290,7 @@
         ? h('span', { style: { fontSize: 12, color: T_MUTED } }, translate(t, 'lastUsed', { time: formatTime(account.lastUsedAt) }))
         : null
       const copyLoginCommand = async (command) => {
-        try { await navigator.clipboard.writeText(command); showOk(t('copied')) } catch { showInfo(t('loginHelp')) }
+        try { await navigator.clipboard.writeText(command); showOk(t('copiedLoginCommand')) } catch { showInfo(t('loginHelp')) }
       }
 
       const accountRows = Array.isArray(accountState.accounts) ? accountState.accounts : []
@@ -377,7 +381,7 @@
               if (ok) okCount += 1
               else failCount += 1
               const msg = rec?.message || item?.message || (ok ? 'OK' : (item?.code || t('actionFailed')))
-              lines.push(`${ok ? '✓' : '✗'} ${accountDisplayName(acctKey)}：${msg}`)
+              lines.push(translate(t, 'maintBatchItem', { icon: ok ? '✓' : '✗', name: accountDisplayName(acctKey), msg }))
             }
             const head = translate(t, 'maintBatchHead', { ok: okCount, fail: failCount })
             summary = `${head}\n${lines.join('\n')}`
@@ -454,7 +458,11 @@
         const cleanSigned = signedIn && account.identity?.present && (account.identityCode ?? '') === ''
         const buttons = [h('button', { key: 'use', type: 'button', style: buttonStyle, disabled: !!action || dirty || readOnly || account.pathError, onClick: () => runAccountAction('select', account.id) }, t('accountUse'))]
         if (renamingId === account.id) {
-          const commitRename = async () => { if (!renameDraft.trim() || action || readOnly) return; await runAccountAction('rename', account.id, { label: renameDraft.trim() }); if (!mountedRef.current) return; setRenamingId(''); setRenameDraft('') }
+          const commitRename = async () => {
+            if (!renameDraft.trim() || action || readOnly) return
+            const ok = await runAccountAction('rename', account.id, { label: renameDraft.trim() })
+            if (ok && mountedRef.current) { setRenamingId(''); setRenameDraft('') }
+          }
           buttons.push(h(InlineRename, {
             key: 'rename-form',
             value: renameDraft,
@@ -526,7 +534,7 @@
               noDefaultHere || currentAccount ? null : h(Chip, { tone: 'plain' }, t('accountReadOnly')),
               h('span', { style: { flex: 1, minWidth: 8 } }),
               h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
-                h('button', { type: 'button', disabled: !!action || !!maintBusy || Object.values(quotaBusy).some(Boolean) || dirty || readOnly || !!accountState.storageError, style: primaryButtonStyle, onClick: refreshAll, title: t('quotaRefreshAllNote') }, Object.values(quotaBusy).some(Boolean) ? t('refreshing') : t('quotaRefresh')),
+                h('button', { type: 'button', disabled: !!action || !!maintBusy || Object.values(quotaBusy).some(Boolean) || dirty || readOnly || !!accountState.storageError, style: primaryButtonStyle, onClick: refreshAll, title: t('quotaRefreshAllNote') }, Object.values(quotaBusy).some(Boolean) ? t('quotaLoading') : t('quotaRefresh')),
                 h('button', { type: 'button', disabled: !!action || !!maintBusy || dirty || readOnly || !!accountState.storageError, style: buttonStyle, onClick: () => runMaintenance('checkin', { all: true }) }, maintBusy === 'checkin' ? t('checkinBusy') : t('checkinAll')),
                 h('button', { type: 'button', disabled: !!action || !!maintBusy || dirty || readOnly || !!accountState.storageError, style: buttonStyle, onClick: () => runMaintenance('keepalive', { all: true }) }, maintBusy === 'keepalive' ? t('keepaliveBusy') : t('keepaliveAll')),
                 cliRuntime === 'native' ? h('button', { type: 'button', style: buttonStyle, onClick: revealCliPath }, t('accountPickProgram')) : null)),
@@ -536,30 +544,34 @@
               : h(React.Fragment, null,
                 h('div', { style: { ...ACCT.body, gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 18, alignItems: 'start', boxShadow: `inset 2px 0 0 ${T_BRAND}` } },
                   h('div', { style: { display: 'grid', gap: 10, minWidth: 0 } },
-                    currentIdentity?.present && currentIdentityCode === ''
-                      ? h('div', { style: { display: 'grid', gap: 6, minWidth: 0 } },
-                        h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
-                          h('strong', { style: { fontSize: 16, fontWeight: 700, color: T_TEXT, lineHeight: 1.3 } }, currentIdentity.nickname || currentLabel),
-                          h(Chip, { tone: 'ok' }, t('accountStatusSignedIn')),
-                          currentAccount && renamingId === currentAccount.id
-                            ? h(InlineRename, {
-                              compact: true,
-                              value: renameDraft,
-                              onChange: setRenameDraft,
-                              onSave: async () => { if (!renameDraft.trim() || action || readOnly) return; await runAccountAction('rename', currentAccount.id, { label: renameDraft.trim() }); if (!mountedRef.current) return; setRenamingId(''); setRenameDraft('') },
-                              onCancel: () => { setRenamingId(''); setRenameDraft('') },
-                              placeholder: currentAccount.label,
-                              ariaLabel: t('accountLabel'),
-                              saveLabel: t('renameSaveBtn'),
-                              cancelLabel: t('renameCancelBtn'),
-                              disabled: !!action || readOnly
-                            })
-                            : currentAccount
-                              ? h('button', { type: 'button', style: { ...buttonStyle, padding: '2px 8px', fontSize: 11.5 }, disabled: !!action || dirty || readOnly, onClick: () => { setConfirmAccountRemoval(''); setRenamingId(currentAccount.id); setRenameDraft(currentAccount.label || '') } }, t('renameBtn'))
-                              : null),
-                        h('span', { style: { fontSize: 12, color: T_MUTED, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' } },
-                          `${currentIdentity.uid ? currentIdentity.uid.slice(0, 8) : t('sizeUnknown')} · ${t('validUntilLabel')} ${currentIdentity.expiresAt ? formatTime(currentIdentity.expiresAt) : t('sizeUnknown')}`))
-                      : identityLine(currentIdentity, currentIdentityCode),
+                    h('div', { style: { display: 'grid', gap: 6, minWidth: 0 } },
+                      h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+                        h('strong', { style: { fontSize: 16, fontWeight: 700, color: T_TEXT, lineHeight: 1.3 } }, (currentIdentity?.present && currentIdentityCode === '' && currentIdentity.nickname) ? currentIdentity.nickname : currentLabel),
+                        currentIdentity?.present && currentIdentityCode === '' ? h(Chip, { tone: 'ok' }, t('accountStatusSignedIn')) : null,
+                        currentAccount && renamingId === currentAccount.id
+                          ? h(InlineRename, {
+                            compact: true,
+                            value: renameDraft,
+                            onChange: setRenameDraft,
+                            onSave: async () => {
+                              if (!renameDraft.trim() || action || readOnly) return
+                              const ok = await runAccountAction('rename', currentAccount.id, { label: renameDraft.trim() })
+                              if (ok && mountedRef.current) { setRenamingId(''); setRenameDraft('') }
+                            },
+                            onCancel: () => { setRenamingId(''); setRenameDraft('') },
+                            placeholder: currentAccount.label,
+                            ariaLabel: t('accountLabel'),
+                            saveLabel: t('renameSaveBtn'),
+                            cancelLabel: t('renameCancelBtn'),
+                            disabled: !!action || readOnly
+                          })
+                          : currentAccount
+                            ? h('button', { type: 'button', style: { ...buttonStyle, padding: '2px 8px', fontSize: 11.5 }, disabled: !!action || dirty || readOnly, onClick: () => { setConfirmAccountRemoval(''); setRenamingId(currentAccount.id); setRenameDraft(currentAccount.label || '') } }, t('renameBtn'))
+                            : null),
+                      currentIdentity?.present && currentIdentityCode === ''
+                        ? h('span', { style: { fontSize: 12, color: T_MUTED, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' } },
+                          `${currentIdentity.uid ? currentIdentity.uid.slice(0, 8) : t('sizeUnknown')} · ${t('validUntilLabel')} ${currentIdentity.expiresAt ? formatTime(currentIdentity.expiresAt) : t('sizeUnknown')}`)
+                        : identityLine(currentIdentity, currentIdentityCode)),
                     maintBadgeLine(currentKey),
                     balances[currentKey]?.available ? creditPackages(currentKey, 'start') : null,
                     !currentSignedIn && currentAccount?.loginCommand ? h('div', { style: { display: 'grid', gap: 8, marginTop: 2 } },
@@ -569,7 +581,7 @@
                     creditPanel(currentKey, { showPackages: false }),
                     quotaNoteLine(currentKey))),
                 h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', padding: '10px 14px', borderTop: `1px solid ${T_LINE}`, fontSize: 12, color: T_MUTED } },
-                  usageLine(currentAccount || { usage: usageSummary }),
+                  usageLine(currentAccount || { usage: accountState.defaultUsage || usageSummary }),
                   currentAccount ? lastUsedLine(currentAccount) : null)),
             otherRows.length ? h('div', { id: `cb-account-list-${region}` }, otherRows) : null),
           h('div', { id: `cb-account-add-${region}`, style: ACCT.card },

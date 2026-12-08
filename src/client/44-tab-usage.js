@@ -97,6 +97,8 @@
         if (!snapshotReady || activeRegion === false || !active) return
         let cancelled = false
         const controller = new AbortController()
+        let timedOut = false
+        const timeoutId = setTimeout(() => { timedOut = true; controller.abort() }, 15000)
         setUsageLoading(true)
         setUsageError(false)
         const qs = new URLSearchParams()
@@ -109,10 +111,14 @@
         fetch(`${usageUrl}?${qs.toString()}`, { signal: controller.signal, cache: 'no-store' })
           .then((r) => r.ok ? r.json() : Promise.reject(new Error('usage unavailable')))
           .then((data) => { if (!cancelled && data && typeof data === 'object') { setUsageQuery(data); setUsageError(false) } })
-          .catch((err) => { if (!cancelled && err?.name !== 'AbortError') setUsageError(true) })
-          .finally(() => { if (!cancelled) setUsageLoading(false) })
-        return () => { cancelled = true; controller.abort() }
+          .catch((err) => { if (!cancelled && (timedOut || err?.name !== 'AbortError')) setUsageError(true) })
+          .finally(() => { clearTimeout(timeoutId); if (!cancelled) setUsageLoading(false) })
+        return () => { cancelled = true; clearTimeout(timeoutId); controller.abort() }
       }, [snapshotReady, activeRegion, active, usageUrl, usageRange, usageFrom, usageTo, usageModel, usageRefreshSeq, usage?.calls])
+
+      const bucketVal = React.useCallback((b) => (
+        usageChartMode === 'calls' ? (Number(b.calls) || 0) : usageChartMode === 'duration' ? (Number(b.avgDurationMs) || 0) : ((Number(b.inputTokens) || 0) + (Number(b.outputTokens) || 0))
+      ), [usageChartMode])
 
       const usageDerived = React.useMemo(() => {
         const u = usage ?? {}
@@ -133,10 +139,10 @@
         const outTok = Number(totals.outputTokens) || 0
         const hitRatio = inTok > 0 ? Math.min(100, Math.round((cacheTok / inTok) * 100)) : 0
         const perModel = Array.isArray(q?.perModel) ? q.perModel : (Array.isArray(u.perModel) ? u.perModel : [])
-        const maxModelTok = Math.max(1, ...perModel.map((r) => (Number(r.inputTokens) || 0) + (Number(r.outputTokens) || 0)))
+        // 当 cacheReadTokens > inputTokens 时堆叠条总宽取 max(input, cache) + output，防止 SVG 条段溢出 100% 被截断
+        const maxModelTok = Math.max(1, ...perModel.map((r) => Math.max(Number(r.inputTokens) || 0, Number(r.cacheReadTokens) || 0) + (Number(r.outputTokens) || 0)))
         const buckets = Array.isArray(q?.buckets) ? q.buckets : []
         const recent = Array.isArray(q?.recentCalls) ? q.recentCalls : (Array.isArray(u.recentCalls) ? u.recentCalls : [])
-        const bucketVal = (b) => usageChartMode === 'calls' ? (Number(b.calls) || 0) : usageChartMode === 'duration' ? (Number(b.avgDurationMs) || 0) : ((Number(b.inputTokens) || 0) + (Number(b.outputTokens) || 0))
         const maxBucketVal = Math.max(1, ...buckets.map(bucketVal))
         const failRows = Array.isArray(q?.failures)
           ? q.failures.map((f) => [f.errorCode || 'CLI_ERROR', f.count || 0])
@@ -159,7 +165,7 @@
           return list
         })()
         return { totals, inTok, cacheTok, outTok, hitRatio, perModel, maxModelTok, buckets, recent, maxBucketVal, failRows, maxFail, failTotal, modelOptions }
-      }, [usage, logsFailures, usageQuery, usageChartMode, models, usageModel])
+      }, [usage, logsFailures, usageQuery, bucketVal, models, usageModel])
 
       const diagFmt = React.useMemo(() => formatDiagHelpers(t, region), [t, region])
       const { sizeValue, budgetNote, nativeNote, responseNote, regionProcessNote } = diagFmt
@@ -169,10 +175,14 @@
       const exportCallsCsv = () => {
         try {
           const header = ['at', 'model', 'state', 'durationMs', 'inputTokens', 'outputTokens', 'toolCalls', 'errorCode']
-          const rows = (usageQuery?.recentCalls ?? usage?.recentCalls ?? []).map((call) => [
-            new Date(call.at ?? Date.now()).toISOString(), call.model ?? '', call.state ?? '',
-            call.durationMs ?? '', call.inputTokens ?? 0, call.outputTokens ?? 0, call.toolCalls ?? 0, call.errorCode ?? ''
-          ])
+          const rows = (usageQuery?.recentCalls ?? usage?.recentCalls ?? []).map((call) => {
+            const ts = Number(call?.at)
+            const iso = Number.isFinite(ts) ? new Date(ts).toISOString() : ''
+            return [
+              iso, call.model ?? '', call.state ?? '',
+              call.durationMs ?? '', call.inputTokens ?? 0, call.outputTokens ?? 0, call.toolCalls ?? 0, call.errorCode ?? ''
+            ]
+          })
           const safeCsvCell = (cell) => {
             const raw = String(cell ?? '')
             return /^[=+\-@\t\r]/u.test(raw) ? `'${raw}` : raw
@@ -203,7 +213,6 @@
       }
       const { totals, inTok, cacheTok, outTok, hitRatio, perModel, maxModelTok, buckets, recent, maxBucketVal, failRows, maxFail, failTotal, modelOptions } = usageDerived
       const ringR = 16, ringC = 2 * Math.PI * ringR
-      const bucketVal = (b) => usageChartMode === 'calls' ? (Number(b.calls) || 0) : usageChartMode === 'duration' ? (Number(b.avgDurationMs) || 0) : ((Number(b.inputTokens) || 0) + (Number(b.outputTokens) || 0))
       const rangeLabels = {
         today: t('usageRangeToday'),
         '24h': t('usageScope24h'),

@@ -29,7 +29,7 @@
           value,
           onChange: (e) => onChange(e.target.value),
           onKeyDown: (e) => {
-            if (e.key === 'Enter') { e.preventDefault(); onSave() }
+            if (e.key === 'Enter') { e.preventDefault(); if (!disabled && value.trim()) onSave() }
             else if (e.key === 'Escape') onCancel()
           },
           placeholder,
@@ -97,16 +97,17 @@
         }
       }, [open])
       React.useEffect(() => {
-        if (!pinned || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return
-        const onKey = (e) => { if (e.key === 'Escape') setPinned(false) }
-        const onDown = (e) => { if (anchor.current && !anchor.current.contains?.(e.target)) setPinned(false) }
+        if (!open || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return
+        // 无障碍可关闭浮层规范：无论是点击固定还是键盘聚焦/悬停展开，均支持按 Escape 关闭提示浮层
+        const onKey = (e) => { if (e.key === 'Escape') { setPinned(false); setHover(false) } }
+        const onDown = (e) => { if (pinned && anchor.current && !anchor.current.contains?.(e.target)) setPinned(false) }
         document.addEventListener('keydown', onKey)
-        document.addEventListener('pointerdown', onDown)
+        if (pinned) document.addEventListener('pointerdown', onDown)
         return () => {
           document.removeEventListener('keydown', onKey)
-          document.removeEventListener('pointerdown', onDown)
+          if (pinned) document.removeEventListener('pointerdown', onDown)
         }
-      }, [pinned])
+      }, [open, pinned])
       return h('span', {
         ref: anchor,
         style: { display: 'inline-flex', alignItems: 'center', position: 'relative', verticalAlign: 'middle' },
@@ -172,6 +173,7 @@
       return h('div', { hidden: active !== group, style: { display: active === group ? 'block' : 'none', minWidth: 0 } }, h('details', props))
     }
     function SettingsLauncher({ t, openPage, view }) {
+      useScopedStyles()
       if (view === 'summary') return t('intro')
       return h('div', { className: 'cb-ui', style: { ...rowStyle, margin: 16, padding: 12, border: `1px solid ${T_LINE}`, borderRadius: 8 } }, h(Hint, { label: t('hintShow') }, t('pageEntryHint')),
         h('button', { type: 'button', style: buttonStyle, onClick: openPage }, t('openPage')))

@@ -22,23 +22,26 @@
         let cancelled = false
         const seq = ++logSeq.current
         const controller = new AbortController()
+        const timeoutId = setTimeout(() => controller.abort(), 15000)
         setLogBusy(true)
         fetch(diagnosticsUrl, { signal: controller.signal, cache: 'no-store' })
           .then((response) => response.ok ? response.json() : Promise.reject(new Error('logs unavailable')))
           .then((result) => { if (!cancelled && mountedRef.current && logSeq.current === seq) setLogReport(result) })
           .catch(() => {})
-          .finally(() => { if (!cancelled && mountedRef.current && logSeq.current === seq) setLogBusy(false) })
-        return () => { cancelled = true; controller.abort() }
+          .finally(() => { clearTimeout(timeoutId); if (!cancelled && mountedRef.current && logSeq.current === seq) setLogBusy(false) })
+        return () => { cancelled = true; clearTimeout(timeoutId); controller.abort() }
       }, [snapshotReady, activeRegion, active, logCollapsed, logReport, diagnosticsUrl])
 
       const memoLogs = React.useMemo(() => {
         const entries = Array.isArray(logReport?.entries) ? logReport.entries : []
         const q = logFilterQuery.trim().toLowerCase()
-        const cancelledEntryCount = entries.filter((entry) => entry.errorCode === 'ABORTED' || entry.controlClass === 'cancelled').length
+        // 统一取消事件判定口径，确保计数、隐藏开关与「失败/取消」分段筛选完全一致
+        const isCancelledEntry = (entry) => entry?.controlClass === 'cancelled' || entry?.errorCode === 'ABORTED'
+        const cancelledEntryCount = entries.filter(isCancelledEntry).length
         const shownEntries = entries.filter((entry) => {
-          if (logHideCancelled && logFilterState !== 'cancelled' && (entry.errorCode === 'ABORTED' || entry.controlClass === 'cancelled')) return false
-          if (logFilterState === 'error' && !(entry.state === 'error' && !entry.controlClass)) return false
-          if (logFilterState === 'cancelled' && entry.controlClass !== 'cancelled') return false
+          if (logHideCancelled && logFilterState !== 'cancelled' && isCancelledEntry(entry)) return false
+          if (logFilterState === 'error' && !(entry.state === 'error' && !entry.controlClass && !isCancelledEntry(entry))) return false
+          if (logFilterState === 'cancelled' && !isCancelledEntry(entry)) return false
           if (logFilterState === 'offload' && entry.controlClass !== 'image-offload') return false
           if (q) {
             const hay = `${entry.id || ''} ${entry.model || ''} ${entry.errorCode || ''} ${entry.state || ''} ${entry.at ? formatTime(entry.at) : ''}`.toLowerCase()
@@ -89,7 +92,11 @@
             if (!isStatus(result)) throw new Error('invalid status')
             if (!mountedRef.current) return
             applyStatus(result)
-            if (name === 'clearLogs') { setLogReport(null); setConfirmClear(false) }
+            if (name === 'clearLogs') {
+              // 清空后置为空条目报告而非 null，避免 useEffect 立即多发一次 GET 并闪烁骨架屏
+              setLogReport((prev) => (prev && typeof prev === 'object' ? { ...prev, entries: [] } : { entries: [] }))
+              setConfirmClear(false)
+            }
           }
         } catch {
           if (mountedRef.current && logSeq.current === seq) showError(t('logsFailed'))
@@ -154,7 +161,7 @@
                 options: [['all', t('logsFilterAll')], ['error', t('logsFilterError')], ['cancelled', t('logsFilterCancelled')], ['offload', t('logsFilterOffload')]].map(([value, label]) => ({ value, label }))
               }),
               h('button', { type: 'button', 'aria-pressed': logHideCancelled, onClick: () => setLogHideCancelled((v) => !v), style: { ...buttonStyle, padding: '4px 10px', fontSize: 12, borderColor: logHideCancelled ? T_BRAND : T_LINE_STRONG, background: logHideCancelled ? T_SUBTLE : undefined, color: logHideCancelled ? T_BRAND : T_TEXT } }, translate(t, logHideCancelled ? 'logsCancelledHidden' : 'logsHideCancelled', { count: cancelledEntryCount })),
-              h('input', { type: 'search', value: logFilterQuery, onChange: (e) => setLogFilterQuery(e.target.value), placeholder: t('logsFilterPlaceholder'), style: { ...inputStyle(), flex: '1 1 180px', maxWidth: 280, padding: '5px 10px', fontSize: 12 } }),
+              h('input', { type: 'search', 'aria-label': t('logsFilterPlaceholder'), value: logFilterQuery, onChange: (e) => setLogFilterQuery(e.target.value), placeholder: t('logsFilterPlaceholder'), style: { ...inputStyle(), flex: '1 1 180px', maxWidth: 280, padding: '5px 10px', fontSize: 12 } }),
               h('span', { style: { flex: 1, minWidth: 4 } }),
               h('button', { type: 'button', style: { ...buttonStyle, padding: '4px 10px', fontSize: 12 }, onClick: () => setLogViewRaw((v) => !v) }, t(logViewRaw ? 'logsTimelineView' : 'logsRawJsonView')),
               h('button', { type: 'button', style: { ...buttonStyle, padding: '4px 10px', fontSize: 12 }, onClick: async () => { try { await navigator.clipboard.writeText(logReportJson || JSON.stringify(logReport, null, 2)); showOk(t('copied')) } catch { showError(t('actionFailed')) } } }, t('logsCopyJson'))),
@@ -166,10 +173,11 @@
                       key: entry.id || idx, entry, t, formatTime, guidance, inputStyle, buttonStyle,
                       onCopyNotice: onCopyLogOk,
                       onCopyFail: onCopyLogFail
-                    })))
+                    })),
+                    shownEntries.length > 80 ? h('div', { style: { fontSize: 12, color: T_MUTED, textAlign: 'center', padding: '6px 0' } }, translate(t, 'logsTruncatedNote', { shown: 80, total: shownEntries.length })) : null)
                 : h(EmptyState, {
                     icon: 'logs',
-                    title: entries.length === 0 ? t('logConsoleEmpty') : t('noMatches'),
+                    title: entries.length === 0 ? t('logConsoleEmpty') : t('noMatchingLogs'),
                     actionLabel: entries.length > 0 && (logFilterState !== 'all' || logFilterQuery || logHideCancelled) ? t('clearSelection') : '',
                     onAction: () => { setLogFilterState('all'); setLogFilterQuery(''); setLogHideCancelled(false) }
                   })))
