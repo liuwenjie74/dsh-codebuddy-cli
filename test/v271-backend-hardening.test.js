@@ -18,7 +18,7 @@ import { createAccountMaintenance } from '../lib/shared/account-maintenance.js'
 import { createUsageStore } from '../lib/shared/usage-store.js'
 import { createModelPrefsModule } from '../lib/shared/model-prefs.js'
 import { fetchBilling } from '../lib/shared/quota-client.js'
-import { runIntlDailyBonus } from '../lib/shared/checkin-client.js'
+import { runIntlDailyBonus, cstDateString } from '../lib/shared/checkin-client.js'
 import { inlineImageDataUriStats } from '../lib/cn/request.js'
 import { normalizeCatalog, createModelCatalog } from '../lib/cn/model-catalog.js'
 import { parseStructuredResponse, parseModelResponse } from '../lib/cn/model-response.js'
@@ -343,7 +343,7 @@ test('P1/P2: region-controllers 删除账号防幽灵凭据复活 & 并发门控
             init.signal?.addEventListener('abort', () => reject(new Error('aborted')), { once: true })
           })
         }
-        if (url.includes('/heatmap')) return new Response(JSON.stringify({ code: 0, data: { cells: [{ date: '2026-12-08', score: 1 }] } }), { status: 200 })
+        if (url.includes('/heatmap')) return new Response(JSON.stringify({ code: 0, data: { cells: [{ date: cstDateString(), score: 1 }] } }), { status: 200 })
         if (url.includes('/streak')) return new Response(JSON.stringify({ code: 0, data: { streak: { days: 3 } } }), { status: 200 })
         return new Response(JSON.stringify({ code: 0 }), { status: 200 })
       }

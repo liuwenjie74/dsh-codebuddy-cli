@@ -1,5 +1,24 @@
 # 更新记录 / Changelog
 
+## 2.8.1 - 2026-12-09
+
+### 后端 P1 竞态死锁修复、流式背压内存优化与发布包体减重（代码审计第四轮 · 稳定性与工程版）
+- **P1 并发死锁与切号状态锁死修复（`lib/shared/{region-controllers,region-index,region-routes}.js`）**：
+  - 修复 `maxConcurrency` 从默认 `0` 运行时热改为正数时，在途无限制请求的空 `release()` 不会唤醒 `slotWaiters` 队列从而引发全区后续调用永久死锁的高危缺陷；`createConcurrencyGate` 接入动态 `getLimit`，在释放槽位时按最新生效上限唤醒队首等待者（热改回 `0` 时全部放行）；
+  - 为 `checkCli` 引入单调递增 `cliCheckEpoch` 并在切换/移除账号时主动重置 `runtimeStatus.cliCheck`，彻底修复切号后状态页 `cliCheck`/`cliRuntime`/`loginCommand` 永久卡死在旧账号过期快照的问题；
+  - `createQuotaController` 向上游请求透传插件卸载 `signal`；并发排队取消记录补齐 `durationMs` 与 `imageRequest`。
+- **并发探测竞态、凭据净化与签到重试边界修复（`lib/shared/{cli-runtime,quota-client,quota-store,checkin-client}.js`）**：
+  - `cli-runtime.js` `inspectCli` 在末位订阅者取消时同步移除 `inspectInFlight` 并在复用前校验未中止，彻底杜绝异步结算窗口内并发调用被僵尸任务连坐报 `ABORTED`；
+  - `quota-client.js` 为 `X-Refresh-Token` 与 `Authorization` 鉴权头补齐 `cleanHeaderValue` 净化、清理死导入并将第 2+ 页翻页网络异常统一归类为 `QUOTA_NETWORK`；`quota-store.js` 拒绝包含控制字符（如 CR/LF）的异常令牌；
+  - `checkin-client.js` 国内版领奖步在非 JSON 判断前优先识别 `401/403` 返回 `CHECKIN_UNAUTHORIZED`（保障自动刷 Token 重试链路），并为三处 `catch` 补齐 `signal?.aborted -> CHECKIN_ABORTED`。
+- **流式背压直连与代码去重（`lib/shared/{request,region-index,model-response,redact,diagnostics,request-audit}.js`、`lib/intl/{diagnostic-facts,diagnostics,cli-response,cli-process}.js`）**：
+  - `makeImageStreamInput` 改为按段输出有序 JSONL 片段数组 `chunks` 并由 `region-index.js` 直传 `runImageProcess`，真正激活 `cli-image-process.js` 的 `drain` 背压泵并消除最大 24 MiB 连续大字符串拼接峰值（保留惰性 `input` getter 兼容既有调用方）；
+  - `model-response.js` 单容器回退路径复用 `parsedSpanCache.get(0)` 避免二次 `JSON.parse`；抽取 `lib/shared/redact.js` 统一凭据脱敏规则（同步覆盖 RFC 2397 MIME 参数 Data URI）与 `lib/intl/diagnostic-facts.js` 消除国际版内部白名单重复。
+- **发布包体减重与工程门禁加固（`package.json`、`locales/intl.{zh,en}.json`、`scripts/{check-locales,release}.mjs`、`.github/workflows/{ci,release}.yml`、`docs/RELEASE.md`、`test/v281-backend-engineering.test.js`）**：
+  - `package.json` `files` 移除 187 kB 的 `CHANGELOG.md` 与内部文档 `docs/RELEASE.md`，`.tgz` 压缩包体积立减 ~24%；
+  - `scripts/check-locales.mjs` 补齐对 `44-tab-usage.js` 近 90 个对象查找表翻译键的静态校验，清理死变量与 `locales/intl.*.json` 中与 CN 逐字重复的 `usageTotals`；
+  - `scripts/release.mjs` 复用 `scripts/run-tests.mjs` 递归发现并消除重复全仓语法/词表检查；`ci.yml` 补齐 `test/**/*.cjs`；`release.yml` 补齐 `Syntax check` 并在 Linux CI 打包侧生成权威 `SHA256SUMS-<version>.txt` 随 Release 上传；同步修复 `test/v271-backend-hardening.test.js` 跨日硬编码日期。
+
 ## 2.8.0 - 2026-12-08
 
 ### 双区协议与诊断收敛、主控模块拆解、网络/背压优化与工程门禁升级（代码审计第三轮 · 架构与工程收官版）

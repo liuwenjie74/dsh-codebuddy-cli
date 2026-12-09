@@ -93,7 +93,6 @@
   "subtypeOther": "其他",
   "subtypeMissing": "未提供",
   "usageNote": "累计输入包含未缓存、缓存命中和缓存写入，每项只计一次；不是单条提问的字数，也不代表积分扣费。适配器每次启动一个 CLI 进程，但 CLI 内部结构化处理可能包含多轮，实际用量以官方明细为准。用量统计本地持久化保存，默认保留最近 90 天（重启不丢失）。",
-  "usageTotals": "累计请求 {calls} 次 · 累计输入（含缓存）{input} · 缓存命中 {read} · 累计输出 {output} Token",
   "budgetEnvelope": "文字封装",
   "budgetDetail": "本机大小检查：{stage} · {actual} / {limit} 字节；请求在启动 CLI 模型调用前被拒绝，未提交给模型。",
   "toolNote": "模型目录和图片能力以当前国际 CLI 返回结果为准，账号权限由官方判断。图片请求经 CLI 原生图片输入；CLI 业务工具仍关闭，DSH 负责执行工具。",

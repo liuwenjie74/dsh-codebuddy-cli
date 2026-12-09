@@ -30,7 +30,7 @@ jobs:
         shell: bash
         run: |
           set -e
-          for f in $(git ls-files 'lib/*.js' 'lib/**/*.js' 'scripts/*.mjs' 'test/*.js' 'test/**/*.js' 'test/**/*.mjs' | sort -u); do
+          for f in $(git ls-files 'lib/*.js' 'lib/**/*.js' 'scripts/*.mjs' 'test/*.js' 'test/**/*.js' 'test/**/*.mjs' 'test/**/*.cjs' | sort -u); do
             node --check "$f"
           done
           echo 'syntax ok'

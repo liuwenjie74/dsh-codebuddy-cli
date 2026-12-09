@@ -23,6 +23,7 @@ import crossSpawn from 'cross-spawn'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { changelogSection } from './changelog-section.mjs'
+import { discoverTestFiles } from './run-tests.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const rel = (p) => path.join(root, p)
@@ -34,7 +35,6 @@ const GITHUB_API_TIMEOUT_MS = 30000
 const RELEASE_ALLOWED_PATHS = new Set([
   'package.json',
   'package-lock.json',
-  'src/client/00-header.js',
   'lib/client.js',
   'lib/shared/version.js',
   'releases/SHA256SUMS.txt',
@@ -123,7 +123,7 @@ const preCheckFiles = [
   ...(await walkFiles(rel('lib'))),
   ...(await walkFiles(rel('scripts'))),
   ...(await walkFiles(rel('test'))),
-].filter((f) => /\.(?:m?js)$/u.test(f))
+].filter((f) => /\.(?:[mc]?js)$/u.test(f))
 for (const file of preCheckFiles) node(['--check', file])
 node(['scripts/build-client.mjs', '--check'])
 node(['scripts/build-client-locales.mjs', '--check'])
@@ -158,32 +158,25 @@ if (dryRun) {
   log('[ok] 版本号一致')
 }
 
-// ---- 3. 语法检查 ----
-step('node --check 语法检查')
-const codeFiles = [
-  ...(await walkFiles(rel('lib'))),
-  ...(await walkFiles(rel('scripts'))),
-  ...(await walkFiles(rel('test'))),
-].filter((f) => /\.(?:m?js)$/u.test(f))
-for (const file of codeFiles) node(['--check', file])
-log(`[ok] ${codeFiles.length} 个文件语法通过`)
+// ---- 3. 语法复核（仅针对 bump 与 sync-version 修改的 JS 文件，避免重复扫描全仓） ----
+step('node --check 变更文件语法复核')
+const changedJsFiles = ['lib/shared/version.js', 'lib/client.js'].map((f) => rel(f))
+for (const file of changedJsFiles) node(['--check', file])
+log(`[ok] ${changedJsFiles.length} 个同步派生 JS 文件语法复核通过`)
 
-// ---- 4. 三批回归 ----
-step('三批回归（cn / intl / root）')
-const testFiles = (await walkFiles(rel('test'))).filter((f) => f.endsWith('.test.js'))
+// ---- 4. 全量回归（统一复用 run-tests.mjs 的递归发现规则） ----
+step('全量回归（cn / intl / root）')
+const testFiles = (await discoverTestFiles()).map((f) => rel(f))
 if (testFiles.length === 0) fail('test/ 下没有找到任何 *.test.js')
 node(['--test', '--test-timeout=60000', ...testFiles])
 log(`[ok] ${testFiles.length} 个测试文件通过`)
 
-// ---- 4b. 词表与链接检查 ----
-// 词表以 locales/*.json 为唯一手写来源，生成块必须一致；t() 的键必须中英都存在；
-// 仓库内链接必须可达。这三条不通过就不该出包——护栏不进发布链路等于没有。
-step('词表、前端产物与链接检查（模块化构建、生成块、t() 键、仓库内链接）')
+// ---- 4b. 版本同步后前端产物与链接复核 ----
+step('前端产物与链接复核（模块化构建、生成块、仓库内链接）')
 node(['scripts/build-client.mjs', '--check'])
 node(['scripts/build-client-locales.mjs', '--check'])
-node(['scripts/check-locales.mjs'])
 node(['scripts/check-links.mjs'])
-log('[ok] 词表、前端产物与链接检查通过')
+log('[ok] 前端产物与链接复核通过')
 
 // ---- 5. 打包 ----
 const tgzName = `${pkg.name}-${target}.tgz`

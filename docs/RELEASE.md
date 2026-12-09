@@ -47,12 +47,12 @@ git push --force-with-lease=refs/tags/<tag>:<远端 sha> origin refs/tags/<tag>
 
 **版本号只有一个权威源。**
 
-`package.json` 的 `version`。其余位置（`lib/shared/version.js`、`lib/client.js` 的内联常量、README 与两份迁移文档）由 `scripts/sync-version.mjs` 派生并校验；`--check` 模式在 `lib/`、`scripts/` 与 README/package.json 里校验三段式版本号一致性。`CHANGELOG.md` 与 `releases/` 天然排除（前者保留历史小节，后者是产物）。
+`package.json` 的 `version`。其余位置（`lib/shared/version.js`、`src/client/00-header.js`、`lib/client.js` 的内联常量、`package-lock.json`、README 与两份迁移文档）由 `scripts/sync-version.mjs` 派生并校验；`--check` 模式在 `lib/`、`src/`、`scripts/` 与 README/package.json 里校验三段式版本号一致性。`CHANGELOG.md` 与 `releases/` 天然排除（前者保留历史小节，后者是产物）。
 
 ## CI
 
-- `.github/workflows/ci.yml`：push `main` 与所有 PR 在 `ubuntu-latest` 与 `windows-latest` 双平台矩阵上跑 `npm run check:all` 与无 `--test-force-exit` 的 `npm run test:strict`。
-- `.github/workflows/release.yml`：push `v*` tag 时先校验**tag 版本 == 包内 version == CHANGELOG 小节**并运行 `npm run check:all`，三者不一致直接失败不发布；通过后 `npm pack` 并用 `GITHUB_TOKEN` 建 Release、上传资产。
+- `.github/workflows/ci.yml`：push `main` 与所有 PR 在 `ubuntu-latest` 与 `windows-latest` 双平台矩阵上跑全仓语法检查（含 `test/**/*.cjs`）、`npm run check:all` 与 `npm run test:strict`（经 `scripts/run-tests.mjs` 递归发现并运行全部测试）。
+- `.github/workflows/release.yml`：push `v*` tag 时先运行语法检查、`npm run test:strict`、`npm run check:all`，校验**tag 版本 == 包内 version == CHANGELOG 小节**；通过后 `npm pack`、计算权威 `SHA256SUMS-<version>.txt` 并用 `GITHUB_TOKEN` 建/更新 Release 且上传 `.tgz` 与校验文件资产。
 
 ## 失败怎么复盘
 

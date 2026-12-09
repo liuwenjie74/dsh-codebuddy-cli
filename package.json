@@ -38,8 +38,10 @@
     "cordis.patch.yml",
     "README.md",
     "README.en.md",
-    "CHANGELOG.md",
-    "docs"
+    "docs/安装与迁移.md",
+    "docs/MIGRATION.en.md",
+    "docs/cn",
+    "docs/intl"
   ],
   "engines": {
     "node": ">=22.19.0",

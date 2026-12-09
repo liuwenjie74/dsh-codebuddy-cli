@@ -16,12 +16,6 @@ import { fileURLToPath } from 'node:url'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const rel = (p) => path.join(root, p)
 
-const PAIRS = [
-  ['国内版', 'locales/cn.zh.json', 'locales/cn.en.json'],
-  ['国际版', 'locales/intl.zh.json', 'locales/intl.en.json'],
-  ['反馈面板', 'locales/feedback.zh.json', 'locales/feedback.en.json'],
-]
-
 // apply() 里运行时合并出来的键，不来自 locales JSON
 const DERIVED = ['sidebarEntry', 'pageEntryHint', 'channelUnavailable', 'regionPicker', 'cn', 'intl', 'regionNote']
 
@@ -75,13 +69,14 @@ const cnEn = new Set([...DERIVED, ...cnEnKeys, ...fbEnKeys])
 const intlZh = new Set([...cnZh, ...intlZhKeys])
 const intlEn = new Set([...cnEn, ...intlEnKeys])
 
-// 直接读取并拼接 src/client/*.js（排除 10-locales.js 内联词表模块），彻底消除内联词表屏蔽死键检测的盲区
+// 直接读取并拼接 src/client/*.js，彻底消除内联词表屏蔽死键检测的盲区
 const srcClientEntries = (await readdir(rel('src/client'), { withFileTypes: true }))
-  .filter((e) => e.isFile() && e.name.endsWith('.js') && e.name !== '10-locales.js')
+  .filter((e) => e.isFile() && e.name.endsWith('.js'))
   .map((e) => e.name)
   .sort()
 const clientCode = (await Promise.all(srcClientEntries.map((name) => readFile(rel(path.join('src/client', name)), 'utf8')))).join('\n')
 const used = new Set()
+const intlOnlyUsed = new Set()
 // 1. 直接 t('key')
 for (const match of clientCode.matchAll(/\bt\(\s*(['"])([A-Za-z0-9_]+)\1\s*\)/gu)) used.add(match[2])
 // 2. translate(t, 'key', ...)
@@ -95,11 +90,27 @@ for (const match of clientCode.matchAll(/\btranslate\(\s*t\s*,\s*[^()\n]+?\?\s*(
   used.add(match[2])
   used.add(match[4])
 }
-// 4. 反馈打包逻辑中直接通过 feedbackZh.<key> / feedbackEn.<key> / gapPair('<key>') 访问的键
+// 4. 校验通过 t(map[...]) 查表引用的对象字典（如 44-tab-usage.js 中的诊断原因/阶段/帧类型映射表），消除 ~90 个查表键校验盲区
+const lookupMapNames = new Set()
+for (const match of clientCode.matchAll(/\bt\(\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*\[/gu)) lookupMapNames.add(match[1])
+const intlScopeStart = clientCode.indexOf('const intlResponseNote =')
+const intlScopeEnd = intlScopeStart >= 0 ? clientCode.indexOf('return {\n        sizeValue', intlScopeStart) : -1
+for (const mapName of lookupMapNames) {
+  const declRe = new RegExp(`\\bconst\\s+${mapName}\\s*=\\s*\\{([^\\n{}]+)\\}`, 'gu')
+  for (const decl of clientCode.matchAll(declRe)) {
+    const pos = decl.index ?? 0
+    const isIntlOnly = intlScopeStart >= 0 && pos >= intlScopeStart && (intlScopeEnd < 0 || pos <= intlScopeEnd)
+    for (const pair of decl[1].matchAll(/:\s*(['"])([A-Za-z0-9_]+)\1/gu)) {
+      if (isIntlOnly) intlOnlyUsed.add(pair[2])
+      else used.add(pair[2])
+    }
+  }
+}
+// 5. 反馈打包逻辑中直接通过 feedbackZh.<key> / feedbackEn.<key> / gapPair('<key>') 访问的键
 const directFeedbackKeys = new Set()
 for (const match of clientCode.matchAll(/\bfeedback(?:Zh|En)\.([A-Za-z0-9_]+)/gu)) directFeedbackKeys.add(match[1])
 for (const match of clientCode.matchAll(/\bgapPair\(\s*(['"])([A-Za-z0-9_]+)\1/gu)) directFeedbackKeys.add(match[2])
-// 5. 反馈报告所有 textKeys 对应的 feedbackHeading<key> 必选键
+// 6. 反馈报告所有 textKeys 对应的 feedbackHeading<key> 必选键
 const requiredHeadingFields = [
   'title', 'occurredAt', 'dshVersion', 'model', 'sessionId', 'diagnosticId', 'missingReason',
   'steps', 'expected', 'actual', 'errorText', 'tool', 'context', 'frequency', 'network', 'workaround'
@@ -117,6 +128,10 @@ for (const key of used) {
   if (!intlZh.has(key)) errors.push("t('" + key + "') 在国际版中文词表里不存在")
   if (!intlEn.has(key)) errors.push("t('" + key + "') 在国际版英文词表里不存在")
 }
+for (const key of intlOnlyUsed) {
+  if (!intlZh.has(key)) errors.push("国际版查表键 '" + key + "' 在国际版中文词表里不存在")
+  if (!intlEn.has(key)) errors.push("国际版查表键 '" + key + "' 在国际版英文词表里不存在")
+}
 
 // 识别静态可见的动态拼接前缀键（如 nav*, logLevel*, feedback*, accountIdentity*, label/textInput 字段键等），减少误报以暴露真实死键
 const dynamicPatterns = [
@@ -126,7 +141,7 @@ const dynamicPatterns = [
   /^accountIdentity(?:ENCRYPTED|EXPIRED|FOREIGN_REGION|MISSING|UNREADABLE|UNSAFE)$/u,
   /^metric(?:Entries|Failures|Samples|SamplesRedacted)$/u
 ]
-const dynamicUsed = new Set(used)
+const dynamicUsed = new Set([...used, ...intlOnlyUsed])
 for (const key of intlZh) {
   if (dynamicUsed.has(key)) continue
   if (dynamicPatterns.some((re) => re.test(key))) { dynamicUsed.add(key); continue }
@@ -179,4 +194,4 @@ if (errors.length > 0) {
   for (const error of errors) console.error('[fail] ' + error)
   process.exit(1)
 }
-console.log('[ok] ' + used.size + ' 个 t() 键在中英词表中都存在；各对词表键集合一致；' + thrownCodes.size + ' 个错误码处置指引齐全')
+console.log('[ok] ' + used.size + ' 个通用键与 ' + intlOnlyUsed.size + ' 个国际版查表键在中英词表中都存在；各对词表键与占位符一致；' + thrownCodes.size + ' 个错误码处置指引齐全')

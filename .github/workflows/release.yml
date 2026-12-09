@@ -29,6 +29,15 @@ jobs:
       - name: Install
         run: npm ci
 
+      - name: Syntax check
+        shell: bash
+        run: |
+          set -e
+          for f in $(git ls-files 'lib/*.js' 'lib/**/*.js' 'scripts/*.mjs' 'test/*.js' 'test/**/*.js' 'test/**/*.mjs' 'test/**/*.cjs' | sort -u); do
+            node --check "$f"
+          done
+          echo 'syntax ok'
+
       - name: Tests (cn / intl / root)
         run: npm run test:strict
 
@@ -66,5 +75,6 @@ jobs:
           else
             gh release create "$TAG" --title "$TAG" --notes-file /tmp/notes.md
           fi
-          gh release upload "$TAG" "$TGZ" --clobber
+          (cd releases && sha256sum "dsh-codebuddy-cli-${VERSION}.tgz" > "SHA256SUMS-${VERSION}.txt")
+          gh release upload "$TAG" "$TGZ" "releases/SHA256SUMS-${VERSION}.txt" --clobber
           gh release view "$TAG" --json assets -q '.assets[] | "\(.name) \(.size) \(.digest)"'
