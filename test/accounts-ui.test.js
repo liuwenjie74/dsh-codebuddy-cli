@@ -43,11 +43,11 @@ test('every account block shows its credits the same way and keeps its own actio
   const listStart = at('id: `cb-account-list-${region}`')
   const currentCard = client.slice(currentStart, listStart)
   assert.ok(currentCard.includes('creditPanel(currentKey'), 'the current card shows its credits inline')
-  assert.equal((currentCard.match(/primaryButtonStyle/gu) ?? []).length, 1, 'the card holds only the single primary refresh button in its header')
+  assert.equal((currentCard.match(/cb-btn-primary/gu) ?? []).length, 1, 'the card holds only the single primary refresh button in its header')
 
   const panelStart = at('const creditPanel = ')
   const panel = client.slice(panelStart, at('const usageLine = ', panelStart))
-  assert.equal((panel.match(/primaryButtonStyle/gu) ?? []).length, 0, 'the credits panel holds no action of its own any more')
+  assert.equal((panel.match(/cb-btn-primary/gu) ?? []).length, 0, 'the credits panel holds no action of its own any more')
   assert.equal(panel.includes("t('quotaRefresh')"), false, 'refreshing moved to the page toolbar')
   assert.ok(panel.includes('creditPackages('), 'the package breakdown lives in the credits panel, so every block gets it')
   assert.ok(!panel.includes("t('quotaDisconnect')") || panel.indexOf("t('quotaDisconnect')") > panel.indexOf('details'), 'disconnecting stays inside the details fold')
@@ -57,7 +57,7 @@ test('every account block shows its credits the same way and keeps its own actio
   // the very same credits panel and the row's own buttons on the right.
   assert.ok(rows.includes('const rowBlock = '), 'rows are built by one shared layout helper')
   assert.ok(rows.includes('creditActions(key, buttons)'), 'rows reuse the credits panel instead of a second figure')
-  assert.equal((rows.match(/primaryButtonStyle/gu) ?? []).length, 0, 'refresh stays the only primary button, so row buttons are secondary')
+  assert.equal((rows.match(/cb-btn-primary/gu) ?? []).length, 0, 'refresh stays the only primary button, so row buttons are secondary')
   assert.equal(rows.includes("t('quotaRefresh')"), false, 'no row refreshes its own credits')
   assert.ok(rows.includes("t('accountUse')"), 'a row can be selected')
   assert.ok(rows.includes("t('accountRemove')"), 'a row can remove itself')
@@ -70,7 +70,7 @@ test('one refresh button covers every account, beside the program picker', () =>
   const start = at("t('accountPickProgram')")
   const row = client.slice(start - 900, start + 900)
   assert.ok(row.includes("t('quotaRefresh')"), 'the refresh sits on the same row as the program picker')
-  assert.ok(row.includes('primaryButtonStyle'), 'and is the one primary action of the page')
+  assert.ok(row.includes('cb-btn-primary'), 'and is the one primary action of the page')
   const helper = client.slice(at('const refreshAll = '), at('const creditActions = '))
   assert.ok(helper.includes('for (const account of accountRows)'), 'it covers every added account')
   assert.ok(helper.includes('targets.push(null)'), 'and the default sign-in row as well')
@@ -142,9 +142,9 @@ test('an added account is laid out exactly like the default sign-in row', () => 
   // per-row style is the hairline between them.
   assert.ok(rows.includes("rowBlock('legacy'"), 'the everyday login row uses the shared block')
   assert.ok(rows.includes('rowBlock(account.id'), 'an added account uses the same shared block')
-  assert.equal((rows.match(/gridTemplateColumns: 'repeat\(auto-fit, minmax\(260px, 1fr\)\)'/gu) ?? []).length, 1, 'the two-column layout is defined once')
+  assert.equal((rows.match(/className: 'cb-acct-grid'/gu) ?? []).length, 1, 'the two-column layout is defined once')
   assert.ok(rows.includes('quotaNoteLine(key)'), 'every row reports its own refresh outcome via creditActions')
-  assert.equal(rows.includes('primaryButtonStyle'), false, 'no row adds a second primary button, so refresh keeps one colour everywhere')
+  assert.equal(rows.includes('cb-btn-primary'), false, 'no row adds a second primary button, so refresh keeps one colour everywhere')
   assert.ok(zh.quotaRefreshedAt, 'the refresh outcome needs words in both languages')
 })
 

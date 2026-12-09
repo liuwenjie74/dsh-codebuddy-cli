@@ -1,0 +1,86 @@
+/* 声明确定性 CSS 级联层，彻底取代 !important 覆盖大战 */
+@layer cb-tokens, cb-base, cb-components, cb-tabs, cb-utilities;
+
+@layer cb-tokens {
+  .cb-ui {
+    /* 文本与前景阶梯 */
+    --cb-text: var(--dsw-alias-label-primary, CanvasText);
+    --cb-muted: var(--dsw-alias-label-secondary, #71717a);
+
+    /* 四级表面明暗阶梯：采用 oklab 混合避免 Chromium oklch 中性色偏粉，亮暗双主题自动通透 */
+    --cb-bg-page: transparent;
+    --cb-bg-surface: color-mix(in oklab, var(--dsw-alias-label-primary, #64748b) 3.5%, var(--dsw-alias-background-primary, Canvas));
+    --cb-bg-elevated: var(--dsw-alias-background-primary, Canvas);
+    --cb-bg-well: color-mix(in oklab, var(--dsw-alias-label-primary, #64748b) 6%, transparent);
+    --cb-bg-hover: color-mix(in oklab, var(--dsw-alias-label-primary, #64748b) 9.5%, transparent);
+
+    /* 两级细腻边框（保留 >= 3:1 非文本可辨识度） */
+    --cb-border: var(--dsw-alias-border-primary, color-mix(in oklab, var(--dsw-alias-label-primary, #64748b) 16%, transparent));
+    --cb-border-subtle: color-mix(in oklab, var(--cb-border) 58%, transparent);
+    --cb-border-strong: color-mix(in oklab, var(--dsw-alias-label-primary, #64748b) 28%, transparent);
+
+    /* 区域强调色（与宿主暗色纯白 brand 解耦，保持白字 >= 4.5:1 WCAG 对比度） */
+    --cb-brand: #2563eb;
+    --cb-accent: #3b82f6;
+    --cb-brand-soft: color-mix(in oklab, var(--cb-brand) 12%, transparent);
+    --cb-brand-border: color-mix(in oklab, var(--cb-brand) 30%, transparent);
+    --cb-accent-ring: color-mix(in oklab, var(--cb-brand) 24%, transparent);
+
+    /* 语义色与柔和浅底/浅边 */
+    --cb-ok: var(--dsw-alias-status-success, #16a34a);
+    --cb-ok-soft: color-mix(in oklab, var(--cb-ok) 12%, transparent);
+    --cb-ok-border: color-mix(in oklab, var(--cb-ok) 28%, transparent);
+
+    --cb-warn: var(--dsw-alias-status-warning, #d97706);
+    --cb-warn-soft: color-mix(in oklab, var(--cb-warn) 12%, transparent);
+    --cb-warn-border: color-mix(in oklab, var(--cb-warn) 30%, transparent);
+
+    --cb-danger: var(--dsw-alias-status-danger, #dc2626);
+    --cb-danger-soft: color-mix(in oklab, var(--cb-danger) 11%, transparent);
+    --cb-danger-border: color-mix(in oklab, var(--cb-danger) 32%, transparent);
+
+    /* 兼容既有变量的别名映射 */
+    --cb-subtle: var(--cb-bg-well);
+    --cb-hover: var(--cb-bg-hover);
+
+    /* 统一几何与微阴影阶梯 */
+    --cb-radius-sm: 6px;
+    --cb-radius-md: 10px;
+    --cb-radius-lg: 12px;
+    --cb-radius-pill: 999px;
+    --cb-control-h: 32px;
+    --cb-control-h-sm: 26px;
+    --cb-shadow-sm: 0 1px 2px rgba(0, 0, 0, .06);
+    --cb-shadow-card: 0 1px 2px rgba(0, 0, 0, .05), 0 0 0 1px color-mix(in oklab, var(--cb-border) 25%, transparent);
+    --cb-shadow-float: 0 14px 36px rgba(0, 0, 0, .18), 0 2px 8px rgba(0, 0, 0, .08);
+    --cb-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  /* 国际版沉稳靛青微色锚：覆盖外层及内层嵌套 .cb-ui，确保双区切换一眼可辨 */
+  .cb-ui [data-region="intl"],
+  .cb-ui [data-region="intl"] .cb-ui {
+    --cb-brand: #0284c7;
+    --cb-accent: #0ea5e9;
+    --cb-brand-soft: color-mix(in oklab, var(--cb-brand) 12%, transparent);
+    --cb-brand-border: color-mix(in oklab, var(--cb-brand) 30%, transparent);
+    --cb-accent-ring: color-mix(in oklab, var(--cb-brand) 24%, transparent);
+  }
+
+  /* Windows Forced Colors 高对比度模式兜底 */
+  @media (forced-colors: active) {
+    .cb-ui {
+      --cb-bg-surface: Canvas;
+      --cb-bg-elevated: Canvas;
+      --cb-bg-well: Canvas;
+      --cb-bg-hover: Canvas;
+      --cb-border: ButtonBorder;
+      --cb-border-subtle: ButtonBorder;
+      --cb-border-strong: CanvasText;
+      --cb-brand: Highlight;
+      --cb-accent: Highlight;
+      --cb-shadow-sm: none;
+      --cb-shadow-card: none;
+      --cb-shadow-float: none;
+    }
+  }
+}

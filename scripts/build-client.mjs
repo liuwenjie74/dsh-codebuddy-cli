@@ -14,13 +14,15 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   CLIENT_PARTS,
+  CLIENT_STYLE_PARTS,
   LOCALE_GROUPS,
   rel,
   renderLocaleGroup,
+  renderStyleBlock,
   writeFileAtomic
 } from './client-build-shared.mjs'
 
-export { CLIENT_PARTS }
+export { CLIENT_PARTS, CLIENT_STYLE_PARTS }
 
 const checkOnly = process.argv.includes('--check')
 
@@ -30,6 +32,11 @@ export async function assembleClientBundle() {
     let text = (await readFile(rel(partPath), 'utf8')).replace(/\r\n/gu, '\n')
     // 去掉文件末尾单个换行，避免拼接时产生多余空行
     if (text.endsWith('\n')) text = text.slice(0, -1)
+    const styleToken = '    // @styles-block'
+    if (text.includes(styleToken)) {
+      const renderedStyle = await renderStyleBlock()
+      text = text.replace(styleToken, () => renderedStyle)
+    }
     for (const groupName of Object.keys(LOCALE_GROUPS)) {
       const token = `    // @locales-blocks:${groupName}`
       if (text.includes(token)) {

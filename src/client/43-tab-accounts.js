@@ -194,25 +194,18 @@
         }
       }
 
-      const ACCT = {
-        card: { border: `1px solid ${T_LINE}`, borderRadius: 8, overflow: 'hidden', minWidth: 0 },
-        head: { display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', borderBottom: `1px solid ${T_LINE}`, flexWrap: 'wrap' },
-        title: { fontSize: 13.5, fontWeight: 600, letterSpacing: '-.01em', color: T_TEXT, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-        body: { padding: '12px 14px 14px', display: 'grid', gap: 10 },
-        meta: { fontSize: 12, color: T_MUTED }
-      }
-
-      const creditPackages = (key, align = 'end') => {
+      const creditPackages = (key) => {
         const bal = balances[key]
         if (!bal || !bal.available) return null
         const qBusy = quotaBusy[key] === true
         const accountId = key === 'legacy' ? null : key
         const packages = bal.packages ?? []
-        const side = align === 'end' ? 'right' : 'left'
-        if (!packages.length) return h('span', { style: { fontSize: 12, color: T_MUTED, textAlign: side } }, t('quotaEmpty'))
-        return h('details', { style: { width: '100%' } },
-          h('summary', { style: { cursor: 'pointer', fontSize: 12, color: T_MUTED, textAlign: side } }, translate(t, 'quotaPackages', { count: packages.length })),
-          h('div', { style: { display: 'grid', gap: 4, marginTop: 6 } },
+        if (!packages.length) return h('span', { style: { fontSize: 12, color: T_MUTED } }, t('quotaEmpty'))
+        return h('details', { style: { width: '100%', paddingTop: 6, borderTop: '1px solid var(--cb-border-subtle)' } },
+          h('summary', { style: { cursor: 'pointer', fontSize: 12, color: T_MUTED, display: 'flex', alignItems: 'center', gap: 6 } },
+            h(Chevron, { size: 11 }),
+            translate(t, 'quotaPackages', { count: packages.length })),
+          h('div', { style: { display: 'grid', gap: 8, marginTop: 8 } },
             ...packages.map((item, index) => {
               const pTotal = Number(item.total) || 0
               const pRemain = Math.max(0, Number(item.remain) || 0)
@@ -220,16 +213,16 @@
               const expMs = item.expireAt ? (typeof item.expireAt === 'number' ? item.expireAt : Date.parse(item.expireAt)) : NaN
               const daysLeft = Number.isFinite(expMs) ? Math.ceil((expMs - Date.now()) / 86400000) : null
               const expUrgent = daysLeft !== null && daysLeft <= 7
-              return h('div', { key: (item.name || 'pkg') + index, style: { display: 'grid', gap: 4, fontSize: 12, color: T_MUTED, borderTop: `1px solid ${T_LINE}`, paddingTop: 6 } },
-                h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+              return h('div', { key: (item.name || 'pkg') + index, style: { display: 'grid', gap: 4, fontSize: 12, color: T_MUTED } },
+                h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' } },
                   h('span', { style: { color: T_TEXT, fontWeight: 500 } }, item.name),
-                  h('span', { style: { fontVariantNumeric: 'tabular-nums' } }, pRemain + ' / ' + pTotal),
-                  Number.isFinite(expMs) ? h('span', { style: { color: expUrgent ? T_WARN : T_MUTED, fontWeight: expUrgent ? 600 : 400 } },
-                    translate(t, 'quotaExpire', { time: formatTime(expMs) }) + (daysLeft !== null && daysLeft >= 0 ? translate(t, 'quotaDaysLeft', { days: daysLeft }) : '')) : null),
-                pTotal > 0 ? h('div', { style: { height: 4, borderRadius: 2, background: T_SOFT, overflow: 'hidden' } },
-                  h('div', { style: { width: `${pPct}%`, height: '100%', borderRadius: 2, background: pPct < 10 ? T_DANGER : pPct < 30 ? T_WARN : T_ACCENT } })) : null)
+                  h('span', { className: 'cb-mono', style: { fontSize: 11.5 } }, `${pRemain} / ${pTotal}`)),
+                Number.isFinite(expMs) ? h('span', { style: { fontSize: 11.5, color: expUrgent ? T_WARN : T_MUTED, fontWeight: expUrgent ? 600 : 400 } },
+                  translate(t, 'quotaExpire', { time: formatTime(expMs) }) + (daysLeft !== null && daysLeft >= 0 ? translate(t, 'quotaDaysLeft', { days: daysLeft }) : '')) : null,
+                pTotal > 0 ? h('div', { style: { height: 4, borderRadius: 999, background: 'var(--cb-bg-well)', overflow: 'hidden' } },
+                  h('div', { style: { width: `${pPct}%`, height: '100%', borderRadius: 999, background: pPct < 10 ? T_DANGER : pPct < 30 ? T_WARN : 'var(--cb-accent)' } })) : null)
             }),
-            bal.source === 'device' ? h('button', { type: 'button', disabled: qBusy, style: { ...buttonStyle, justifySelf: 'start', marginTop: 4 }, onClick: () => quotaAction('quotaDisconnect', accountId) }, t('quotaDisconnect')) : null))
+            bal.source === 'device' ? h('button', { type: 'button', disabled: qBusy, className: 'cb-btn cb-btn-sm cb-btn-ghost', style: { justifySelf: 'start', marginTop: 2 }, onClick: () => quotaAction('quotaDisconnect', accountId) }, t('quotaDisconnect')) : null))
       }
 
       const creditPanel = (key, { showPackages = true } = {}) => {
@@ -237,9 +230,9 @@
         const qBusy = quotaBusy[key] === true
         const accountId = key === 'legacy' ? null : key
         const safeOfficialHome = typeof bal?.officialHome === 'string' && /^https:\/\//iu.test(bal.officialHome) ? bal.officialHome : officialHome
-        const official = h(SafeExternalLink, { href: safeOfficialHome, style: { fontSize: 12, color: T_BRAND, textDecoration: 'none', whiteSpace: 'nowrap' } }, `${t('openHome')} ↗`)
-        if (!bal) return h('div', { 'aria-label': t('quotaLoading'), style: { display: 'grid', gap: 6, width: '100%', minWidth: 160 } },
-          h(Skeleton, { height: 28 }),
+        const official = h(SafeExternalLink, { href: safeOfficialHome, style: { fontSize: 12, whiteSpace: 'nowrap' } }, `${t('openHome')} ↗`)
+        if (!bal) return h('div', { className: 'cb-credit-panel', 'aria-label': t('quotaLoading') },
+          h(Skeleton, { height: 26 }),
           h(Skeleton, { height: 8, width: '72%' }))
         if (!bal.available) {
           const url = quotaUrls[key]
@@ -249,34 +242,34 @@
           if (url) {
             try { foreignLink = !regionHostRe.test(new URL(String(url)).hostname) } catch { foreignLink = true }
           }
-          return h('div', { style: { display: 'grid', gap: 6, justifyItems: 'end', maxWidth: 360 } },
-            identityExplains ? null : h('span', { style: { fontSize: 12, color: T_MUTED, textAlign: 'right' } }, guidance(bal.code ?? 'QUOTA_NOT_AUTHORIZED') || t('quotaNotAuthorized')),
-            url ? h('div', { style: { display: 'grid', gap: 6, justifyItems: 'end' } },
-              h('code', { style: { overflowWrap: 'anywhere', fontSize: 11.5, textAlign: 'right' } }, url),
-              foreignLink ? h('span', { style: { fontSize: 11.5, color: T_WARN, textAlign: 'right' } }, t('quotaAuthForeignRegion')) : null,
+          return h('div', { className: 'cb-credit-panel', style: { justifyItems: 'start' } },
+            identityExplains ? null : h('span', { style: { fontSize: 12, color: T_MUTED, lineHeight: 1.5 } }, guidance(bal.code ?? 'QUOTA_NOT_AUTHORIZED') || t('quotaNotAuthorized')),
+            url ? h('div', { style: { display: 'grid', gap: 6, width: '100%' } },
+              h('code', { className: 'cb-input cb-mono', style: { padding: '6px 8px', overflowWrap: 'anywhere', fontSize: 11.5 } }, url),
+              foreignLink ? h('span', { style: { fontSize: 11.5, color: T_WARN } }, t('quotaAuthForeignRegion')) : null,
               h('div', { style: rowStyle },
-                h('button', { type: 'button', disabled: qBusy, style: buttonStyle, onClick: async () => { try { await navigator.clipboard.writeText(url); showOk(t('copied')) } catch { showError(t('quotaFailed')) } } }, t('copyAuthLink')),
-                h('button', { type: 'button', disabled: qBusy, style: buttonStyle, onClick: () => quotaAction('quotaPoll', accountId) }, qBusy ? t('saving') : t('quotaCompleteAuth')))) : null,
-            h('div', { style: rowStyle },
-              url ? null : h('button', { type: 'button', disabled: qBusy, style: buttonStyle, onClick: () => quotaAction('quotaStart', accountId) }, qBusy ? t('saving') : t('quotaAuthorize')),
+                h('button', { type: 'button', disabled: qBusy, className: 'cb-btn cb-btn-sm', onClick: async () => { try { await navigator.clipboard.writeText(url); showOk(t('copied')) } catch { showError(t('quotaFailed')) } } }, t('copyAuthLink')),
+                h('button', { type: 'button', disabled: qBusy, className: 'cb-btn cb-btn-sm', onClick: () => quotaAction('quotaPoll', accountId) }, qBusy ? t('saving') : t('quotaCompleteAuth')))) : null,
+            h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, width: '100%', flexWrap: 'wrap' } },
+              url ? null : h('button', { type: 'button', disabled: qBusy, className: 'cb-btn cb-btn-sm', onClick: () => quotaAction('quotaStart', accountId) }, qBusy ? t('saving') : t('quotaAuthorize')),
               official))
         }
         const qTotal = Number(bal.total) || 0
         const qRemain = Math.max(0, Number(bal.remain) || 0)
         const qPct = qTotal > 0 ? Math.min(100, Math.round((qRemain / qTotal) * 100)) : 0
-        const barBg = qPct < 10 ? T_DANGER : qPct < 30 ? T_WARN : T_ACCENT
-        return h('div', { style: { display: 'grid', gap: 9, width: '100%', minWidth: 0 } },
-          h('div', { style: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', width: '100%' } },
+        const barBg = qPct < 10 ? T_DANGER : qPct < 30 ? T_WARN : 'var(--cb-accent)'
+        return h('div', { className: 'cb-credit-panel' },
+          h('div', { style: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' } },
             h('div', { style: { display: 'flex', alignItems: 'baseline', gap: 6, minWidth: 0 } },
-              h('span', { style: { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: 23, fontWeight: 600, color: T_TEXT, fontVariantNumeric: 'tabular-nums', letterSpacing: '-.025em', lineHeight: 1.1 } }, String(bal.remain ?? 0)),
+              h('span', { className: 'cb-mono', style: { fontSize: 22, fontWeight: 650, color: T_TEXT, letterSpacing: '-.025em', lineHeight: 1.1 } }, String(bal.remain ?? 0)),
               h('span', { style: { fontSize: 11.5, color: T_MUTED } }, `${t('quotaUnit')} · ${t('quotaRemain')}`)),
-            h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, fontSize: 12, color: T_MUTED, fontVariantNumeric: 'tabular-nums', flexWrap: 'wrap' } },
-              h('span', null, `${t('quotaTotal')} `, h('strong', { style: { color: T_TEXT, fontWeight: 500 } }, String(bal.total ?? 0))),
-              h('span', { style: { opacity: .45 } }, '/'),
-              h('span', null, `${t('quotaUsed')} `, h('strong', { style: { color: T_TEXT, fontWeight: 500 } }, String(bal.used ?? 0))))),
-          qTotal > 0 ? h('div', { title: `${qPct}%`, style: { width: '100%', height: 5, borderRadius: 3, background: T_SOFT, overflow: 'hidden' } },
-            h('div', { style: { width: `${qPct}%`, height: '100%', borderRadius: 3, background: barBg, transition: 'width .2s ease-out' } })) : null,
-          h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', width: '100%' } },
+            h('div', { className: 'cb-num', style: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: T_MUTED, flexWrap: 'wrap' } },
+              h('span', null, `${t('quotaTotal')} `, h('strong', { style: { color: T_TEXT, fontWeight: 550 } }, String(bal.total ?? 0))),
+              h('span', { style: { opacity: .4 } }, '/'),
+              h('span', null, `${t('quotaUsed')} `, h('strong', { style: { color: T_TEXT, fontWeight: 550 } }, String(bal.used ?? 0))))),
+          qTotal > 0 ? h('div', { title: `${qPct}%`, style: { width: '100%', height: 6, borderRadius: 999, background: 'var(--cb-bg-well)', overflow: 'hidden' } },
+            h('div', { style: { width: `${qPct}%`, height: '100%', borderRadius: 999, background: barBg, transition: 'width .2s ease-out' } })) : null,
+          h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' } },
             h('span', { style: { fontSize: 12, color: T_MUTED } },
               `${qTotal > 0 ? translate(t, 'quotaPctLeft', { pct: qPct }) : ''}${t(bal.source === 'cli' ? 'quotaSourceCli' : 'quotaSourceDevice')}`),
             official),
@@ -412,32 +405,32 @@
       }
 
       const creditActions = (key, buttons) => h('div', { style: { display: 'grid', gap: 8, justifyItems: 'stretch', minWidth: 0 } },
-        creditPanel(key, { showPackages: false }),
+        creditPanel(key, { showPackages: true }),
         quotaNoteLine(key),
-        h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' } }, buttons))
+        h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' } }, buttons))
 
       const rowBlock = (key, title, statusText, detail, buttons, withCredits = true, rowIdentity = null, rowIdentityCode = '') => {
         const cleanSigned = rowIdentity?.present && rowIdentityCode === ''
-        return h('div', {
-          key,
-          style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', alignItems: 'start', gap: 18, padding: '14px', borderTop: `1px solid ${T_LINE}` }
-        },
-          h('div', { style: { display: 'grid', gap: 8, minWidth: 0 } },
-            cleanSigned
-              ? h('div', { style: { display: 'grid', gap: 6, minWidth: 0 } },
-                h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
-                  h('strong', { style: { fontSize: 16, fontWeight: 700, color: T_TEXT, lineHeight: 1.3 } }, rowIdentity.nickname || title),
-                  h(Chip, { tone: 'ok' }, t('accountStatusSignedIn'))),
-                h('span', { style: { fontSize: 12, color: T_MUTED, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' } },
-                  `${rowIdentity.uid ? rowIdentity.uid.slice(0, 8) : t('sizeUnknown')} · ${t('validUntilLabel')} ${rowIdentity.expiresAt ? formatTime(rowIdentity.expiresAt) : t('sizeUnknown')}`))
-              : h('strong', { style: ACCT.title }, title),
-            statusText ? h('span', { style: ACCT.meta }, statusText) : null,
-            detail,
-            maintBadgeLine(key),
-            withCredits && balances[key]?.available ? creditPackages(key, 'start') : null),
-          withCredits
-            ? creditActions(key, buttons)
-            : h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' } }, buttons))
+        const displayName = cleanSigned ? (rowIdentity.nickname || title) : title
+        return h('div', { key, className: 'cb-acct-row' },
+          h('div', { className: 'cb-acct-grid' },
+            h('div', { style: { display: 'grid', gap: 8, minWidth: 0 } },
+              h('div', { style: { display: 'flex', alignItems: 'flex-start', gap: 10, minWidth: 0 } },
+                h(AvatarBadge, { name: displayName, tone: cleanSigned ? 'ok' : 'brand', small: true }),
+                h('div', { style: { display: 'grid', gap: 4, minWidth: 0 } },
+                  h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+                    h('strong', { style: { fontSize: 14.5, fontWeight: 650, color: T_TEXT, lineHeight: 1.3 } }, displayName),
+                    cleanSigned ? h(Chip, { tone: 'ok', dot: true }, t('accountStatusSignedIn')) : null),
+                  cleanSigned
+                    ? h('span', { className: 'cb-mono', style: { fontSize: 11.5, color: T_MUTED } },
+                        `${rowIdentity.uid ? rowIdentity.uid.slice(0, 8) : t('sizeUnknown')} · ${t('validUntilLabel')} ${rowIdentity.expiresAt ? formatTime(rowIdentity.expiresAt) : t('sizeUnknown')}`)
+                    : null)),
+              statusText ? h('span', { style: { fontSize: 12, color: T_MUTED } }, statusText) : null,
+              detail,
+              maintBadgeLine(key)),
+            withCredits
+              ? creditActions(key, buttons)
+              : h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end', alignSelf: 'center' } }, buttons)))
       }
 
       const otherRows = []
@@ -448,7 +441,7 @@
           accountState.defaultAccountId ? (defId?.present ? null : t('accountNoCredential')) : t('accountDefaultEmpty'),
           h(React.Fragment, null,
             !defClean && defId?.present ? identityLine(defId, defId.code) : null),
-          [h('button', { key: 'use', type: 'button', style: buttonStyle, disabled: !!action || dirty || readOnly || !!accountState.storageError, onClick: () => runAccountAction('select', null) }, t('accountUse'))],
+          [h('button', { key: 'use', type: 'button', className: 'cb-btn cb-btn-sm', disabled: !!action || dirty || readOnly || !!accountState.storageError, onClick: () => runAccountAction('select', null) }, t('accountUse'))],
           true, defId, defId?.code ?? ''))
       }
       for (const account of accountRows) {
@@ -456,7 +449,7 @@
         if (addStep && pendingAdd === account.id) continue
         const signedIn = account.credentialsPresent === true
         const cleanSigned = signedIn && account.identity?.present && (account.identityCode ?? '') === ''
-        const buttons = [h('button', { key: 'use', type: 'button', style: buttonStyle, disabled: !!action || dirty || readOnly || account.pathError, onClick: () => runAccountAction('select', account.id) }, t('accountUse'))]
+        const buttons = [h('button', { key: 'use', type: 'button', className: 'cb-btn cb-btn-sm', disabled: !!action || dirty || readOnly || account.pathError, onClick: () => runAccountAction('select', account.id) }, t('accountUse'))]
         if (renamingId === account.id) {
           const commitRename = async () => {
             if (!renameDraft.trim() || action || readOnly) return
@@ -465,6 +458,7 @@
           }
           buttons.push(h(InlineRename, {
             key: 'rename-form',
+            compact: true,
             value: renameDraft,
             onChange: setRenameDraft,
             onSave: commitRename,
@@ -476,32 +470,37 @@
             disabled: !!action || readOnly
           }))
         } else {
-          buttons.push(h('button', { key: 'rename', type: 'button', style: buttonStyle, disabled: !!action || dirty || readOnly, onClick: () => { setConfirmAccountRemoval(''); setRenamingId(account.id); setRenameDraft(account.label || '') } }, t('renameBtn')))
+          buttons.push(h('button', { key: 'rename', type: 'button', className: 'cb-btn cb-btn-sm cb-btn-ghost', disabled: !!action || dirty || readOnly, onClick: () => { setConfirmAccountRemoval(''); setRenamingId(account.id); setRenameDraft(account.label || '') } }, t('renameBtn')))
         }
         if (confirmAccountRemoval === account.id) {
-          buttons.push(h('button', { key: 'confirm', type: 'button', style: dangerButtonStyle, disabled: !!action || readOnly, onClick: () => runAccountAction('remove', account.id) }, t('accountConfirmRemove')))
-          buttons.push(h('button', { key: 'cancel', type: 'button', style: buttonStyle, onClick: () => setConfirmAccountRemoval('') }, t('accountCancel')))
+          buttons.push(h('button', { key: 'confirm', type: 'button', className: 'cb-btn cb-btn-sm cb-btn-danger', disabled: !!action || readOnly, onClick: () => runAccountAction('remove', account.id) }, t('accountConfirmRemove')))
+          buttons.push(h('button', { key: 'cancel', type: 'button', className: 'cb-btn cb-btn-sm cb-btn-ghost', onClick: () => setConfirmAccountRemoval('') }, t('accountCancel')))
         } else {
-          buttons.push(h('button', { key: 'remove', type: 'button', style: buttonStyle, disabled: !!action || dirty || readOnly || account.activeCalls > 0, onClick: () => { setRenamingId(''); setRenameDraft(''); setConfirmAccountRemoval(account.id) } }, t('accountRemove')))
+          buttons.push(h('button', { key: 'remove', type: 'button', className: 'cb-btn cb-btn-sm cb-btn-danger-ghost', disabled: !!action || dirty || readOnly || account.activeCalls > 0, onClick: () => { setRenamingId(''); setRenameDraft(''); setConfirmAccountRemoval(account.id) } }, t('accountRemove')))
         }
         otherRows.push(rowBlock(account.id, account.identity?.nickname || account.label,
           account.exhaustedUntil ? translate(t, 'accountExhausted', { time: formatTime(account.exhaustedUntil) }) : signedIn ? null : rowStatus(account),
           h(React.Fragment, null,
             signedIn && !cleanSigned ? identityLine(account.identity, account.identityCode) : null,
             signedIn ? null : h('div', { style: { display: 'grid', gap: 8 } },
-              h('button', { type: 'button', style: { ...buttonStyle, justifySelf: 'start' }, disabled: !!action || dirty || readOnly || account.pathError, onClick: () => runAccountAction('prepareLogin', account.id) }, t('accountPrepare')),
-              account.loginCommand ? h('code', { style: { overflowWrap: 'anywhere', fontSize: 12 } }, account.loginCommand) : null,
-              account.loginCommand ? h('button', { type: 'button', style: { ...buttonStyle, justifySelf: 'start' }, onClick: () => copyLoginCommand(account.loginCommand) }, t('copyLogin')) : null)),
+              h('button', { type: 'button', className: 'cb-btn cb-btn-sm', style: { justifySelf: 'start' }, disabled: !!action || dirty || readOnly || account.pathError, onClick: () => runAccountAction('prepareLogin', account.id) }, t('accountPrepare')),
+              account.loginCommand ? h('code', { className: 'cb-input cb-mono', style: { padding: '6px 8px', overflowWrap: 'anywhere', fontSize: 11.5 } }, account.loginCommand) : null,
+              account.loginCommand ? h('button', { type: 'button', className: 'cb-btn cb-btn-sm', style: { justifySelf: 'start' }, onClick: () => copyLoginCommand(account.loginCommand) }, t('copyLogin')) : null)),
           buttons, signedIn, signedIn ? account.identity : null, account.identityCode ?? ''))
       }
 
-      return h(SettingsSection, { active: active ? 'accounts' : '', group: 'accounts', style: sectionStyle(), 'aria-label': t('accountsTitle') },
-        h(SectionHeading, { kind: 'accounts', hint: h(Hint, { label: t('hintShow') }, [t('accountValidation'), t('accountPrivacy')].join(' ')) }, t('accountsTitle')),
-        h('p', { style: { margin: '-4px 0 0', fontSize: 12.5, color: T_MUTED, lineHeight: 1.5, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' } },
-          h('span', null, t('accountNote')),
-          cliRuntime === 'native' ? h(Hint, { label: t('hintShow') }, t('accountNativeNotice')) : null),
-        accountState.storageError ? h('p', { role: 'alert' }, t('accountStoreError')) : null,
-        accountError ? h('div', { role: 'alert', style: { padding: '9px 12px', borderRadius: 6, border: '1px solid rgba(220,38,38,.32)', background: 'rgba(220,38,38,.06)', fontSize: 12.5, color: T_TEXT, display: 'grid', gap: 4 } },
+      const currentDisplayName = (currentIdentity?.present && currentIdentityCode === '' && currentIdentity.nickname) ? currentIdentity.nickname : currentLabel
+      return h(SettingsSection, { active: active ? 'accounts' : '', group: 'accounts', className: 'cb-section-plain', 'aria-label': t('accountsTitle') },
+        h('div', { style: { display: 'grid', gap: 4 } },
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+            h('span', { className: 'cb-card-hd-icon' }, h(Icon, { kind: 'accounts', size: 14 })),
+            h('h2', { style: { margin: 0, fontSize: 15, fontWeight: 650, color: T_TEXT } }, t('accountsTitle')),
+            h(Hint, { label: t('hintShow') }, [t('accountValidation'), t('accountPrivacy')].join(' '))),
+          h('p', { style: { margin: 0, fontSize: 12.5, color: T_MUTED, lineHeight: 1.5, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' } },
+            h('span', null, t('accountNote')),
+            cliRuntime === 'native' ? h(Hint, { label: t('hintShow') }, t('accountNativeNotice')) : null)),
+        accountState.storageError ? h('p', { role: 'alert', style: { margin: 0, color: T_DANGER, fontSize: 12.5 } }, t('accountStoreError')) : null,
+        accountError ? h('div', { role: 'alert', style: { padding: '10px 14px', borderRadius: 8, border: '1px solid var(--cb-danger-border)', background: 'var(--cb-danger-soft)', fontSize: 12.5, color: T_TEXT, display: 'grid', gap: 4 } },
           h('strong', null, translate(t, 'accountErrorTitle', { code: accountError })),
           guidance(accountError) ? h('span', { style: { color: T_MUTED } }, guidance(accountError)) : null) : null,
         !accountState.supported ? h(Notice, null, t('accountUnsupported')) : h(React.Fragment, null,
@@ -521,86 +520,84 @@
                 else go()
               }
             },
-            h('span', { style: { fontSize: 11.5, color: T_MUTED } }, t(labelKey)),
-            h('strong', { style: { fontSize: 13.5, fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: tone ? T_TEXT : T_MUTED, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, val)))),
-          h('div', { id: `cb-account-current-${region}`, style: ACCT.card },
-            h('div', { style: ACCT.head },
-              h(Icon, { kind: 'accounts', size: 15 }),
-              h('strong', { style: ACCT.title }, t('accountOverviewTitle')),
-              noDefaultHere ? null : currentAccount && currentAccount.exhaustedUntil
-                ? h(Chip, { tone: 'plain' }, translate(t, 'accountExhausted', { time: formatTime(currentAccount.exhaustedUntil) }))
-                : h(Chip, { tone: 'brand' }, t('accountSelected')),
-              noDefaultHere || currentAccount ? null : h(Chip, { tone: 'plain' }, t('accountDefaultAccount')),
-              noDefaultHere || currentAccount ? null : h(Chip, { tone: 'plain' }, t('accountReadOnly')),
-              h('span', { style: { flex: 1, minWidth: 8 } }),
-              h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
-                h('button', { type: 'button', disabled: !!action || !!maintBusy || Object.values(quotaBusy).some(Boolean) || dirty || readOnly || !!accountState.storageError, style: primaryButtonStyle, onClick: refreshAll, title: t('quotaRefreshAllNote') }, Object.values(quotaBusy).some(Boolean) ? t('quotaLoading') : t('quotaRefresh')),
-                h('button', { type: 'button', disabled: !!action || !!maintBusy || dirty || readOnly || !!accountState.storageError, style: buttonStyle, onClick: () => runMaintenance('checkin', { all: true }) }, maintBusy === 'checkin' ? t('checkinBusy') : t('checkinAll')),
-                h('button', { type: 'button', disabled: !!action || !!maintBusy || dirty || readOnly || !!accountState.storageError, style: buttonStyle, onClick: () => runMaintenance('keepalive', { all: true }) }, maintBusy === 'keepalive' ? t('keepaliveBusy') : t('keepaliveAll')),
-                cliRuntime === 'native' ? h('button', { type: 'button', style: buttonStyle, onClick: revealCliPath }, t('accountPickProgram')) : null)),
+            h('span', { className: 'cb-metric-label' }, t(labelKey)),
+            h('strong', { style: { fontSize: 14, fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: tone ? T_TEXT : T_MUTED, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, val)))),
+          h('div', { id: `cb-account-current-${region}`, className: 'cb-acct-card cb-acct-current' },
+            h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', paddingBottom: 12, borderBottom: '1px solid var(--cb-border-subtle)' } },
+              h('div', { style: { display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+                h('strong', { style: { fontSize: 13.5, fontWeight: 600, color: T_TEXT } }, t('accountOverviewTitle')),
+                noDefaultHere ? null : currentAccount && currentAccount.exhaustedUntil
+                  ? h(Chip, { tone: 'warn', dot: true }, translate(t, 'accountExhausted', { time: formatTime(currentAccount.exhaustedUntil) }))
+                  : h(Chip, { tone: 'brand', dot: true }, t('accountSelected')),
+                noDefaultHere || currentAccount ? null : h(Chip, { tone: 'plain' }, t('accountDefaultAccount')),
+                noDefaultHere || currentAccount ? null : h(Chip, { tone: 'plain' }, t('accountReadOnly'))),
+              h('div', { style: { display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' } },
+                h('button', { type: 'button', disabled: !!action || !!maintBusy || Object.values(quotaBusy).some(Boolean) || dirty || readOnly || !!accountState.storageError, className: 'cb-btn cb-btn-primary cb-btn-sm', onClick: refreshAll, title: t('quotaRefreshAllNote') }, Object.values(quotaBusy).some(Boolean) ? t('quotaLoading') : t('quotaRefresh')),
+                h('button', { type: 'button', disabled: !!action || !!maintBusy || dirty || readOnly || !!accountState.storageError, className: 'cb-btn cb-btn-sm', onClick: () => runMaintenance('checkin', { all: true }) }, maintBusy === 'checkin' ? t('checkinBusy') : t('checkinAll')),
+                h('button', { type: 'button', disabled: !!action || !!maintBusy || dirty || readOnly || !!accountState.storageError, className: 'cb-btn cb-btn-sm', onClick: () => runMaintenance('keepalive', { all: true }) }, maintBusy === 'keepalive' ? t('keepaliveBusy') : t('keepaliveAll')),
+                cliRuntime === 'native' ? h('button', { type: 'button', className: 'cb-btn cb-btn-sm cb-btn-ghost', onClick: revealCliPath }, t('accountPickProgram')) : null)),
             noDefaultHere
-              ? h('div', { style: { ...ACCT.body, gridTemplateColumns: '1fr' } },
-                h('span', { style: { fontSize: 12.5, color: T_MUTED, lineHeight: 1.5 } }, t('accountDefaultEmpty')))
+              ? h('span', { style: { fontSize: 12.5, color: T_MUTED, lineHeight: 1.5 } }, t('accountDefaultEmpty'))
               : h(React.Fragment, null,
-                h('div', { style: { ...ACCT.body, gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 18, alignItems: 'start', boxShadow: `inset 2px 0 0 ${T_BRAND}` } },
+                h('div', { className: 'cb-acct-grid' },
                   h('div', { style: { display: 'grid', gap: 10, minWidth: 0 } },
-                    h('div', { style: { display: 'grid', gap: 6, minWidth: 0 } },
-                      h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
-                        h('strong', { style: { fontSize: 16, fontWeight: 700, color: T_TEXT, lineHeight: 1.3 } }, (currentIdentity?.present && currentIdentityCode === '' && currentIdentity.nickname) ? currentIdentity.nickname : currentLabel),
-                        currentIdentity?.present && currentIdentityCode === '' ? h(Chip, { tone: 'ok' }, t('accountStatusSignedIn')) : null,
-                        currentAccount && renamingId === currentAccount.id
-                          ? h(InlineRename, {
-                            compact: true,
-                            value: renameDraft,
-                            onChange: setRenameDraft,
-                            onSave: async () => {
-                              if (!renameDraft.trim() || action || readOnly) return
-                              const ok = await runAccountAction('rename', currentAccount.id, { label: renameDraft.trim() })
-                              if (ok && mountedRef.current) { setRenamingId(''); setRenameDraft('') }
-                            },
-                            onCancel: () => { setRenamingId(''); setRenameDraft('') },
-                            placeholder: currentAccount.label,
-                            ariaLabel: t('accountLabel'),
-                            saveLabel: t('renameSaveBtn'),
-                            cancelLabel: t('renameCancelBtn'),
-                            disabled: !!action || readOnly
-                          })
-                          : currentAccount
-                            ? h('button', { type: 'button', style: { ...buttonStyle, padding: '2px 8px', fontSize: 11.5 }, disabled: !!action || dirty || readOnly, onClick: () => { setConfirmAccountRemoval(''); setRenamingId(currentAccount.id); setRenameDraft(currentAccount.label || '') } }, t('renameBtn'))
-                            : null),
-                      currentIdentity?.present && currentIdentityCode === ''
-                        ? h('span', { style: { fontSize: 12, color: T_MUTED, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' } },
-                          `${currentIdentity.uid ? currentIdentity.uid.slice(0, 8) : t('sizeUnknown')} · ${t('validUntilLabel')} ${currentIdentity.expiresAt ? formatTime(currentIdentity.expiresAt) : t('sizeUnknown')}`)
-                        : identityLine(currentIdentity, currentIdentityCode)),
+                    h('div', { style: { display: 'flex', alignItems: 'flex-start', gap: 12, minWidth: 0 } },
+                      h(AvatarBadge, { name: currentDisplayName, tone: currentIdentity?.present && currentIdentityCode === '' ? 'ok' : 'brand' }),
+                      h('div', { style: { display: 'grid', gap: 5, minWidth: 0, flex: 1 } },
+                        h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+                          h('strong', { style: { fontSize: 16.5, fontWeight: 700, color: T_TEXT, lineHeight: 1.25 } }, currentDisplayName),
+                          currentIdentity?.present && currentIdentityCode === '' ? h(Chip, { tone: 'ok', dot: true }, t('accountStatusSignedIn')) : null,
+                          currentAccount && renamingId === currentAccount.id
+                            ? h(InlineRename, {
+                              compact: true,
+                              value: renameDraft,
+                              onChange: setRenameDraft,
+                              onSave: async () => {
+                                if (!renameDraft.trim() || action || readOnly) return
+                                const ok = await runAccountAction('rename', currentAccount.id, { label: renameDraft.trim() })
+                                if (ok && mountedRef.current) { setRenamingId(''); setRenameDraft('') }
+                              },
+                              onCancel: () => { setRenamingId(''); setRenameDraft('') },
+                              placeholder: currentAccount.label,
+                              ariaLabel: t('accountLabel'),
+                              saveLabel: t('renameSaveBtn'),
+                              cancelLabel: t('renameCancelBtn'),
+                              disabled: !!action || readOnly
+                            })
+                            : currentAccount
+                              ? h('button', { type: 'button', className: 'cb-btn cb-btn-sm cb-btn-ghost', disabled: !!action || dirty || readOnly, onClick: () => { setConfirmAccountRemoval(''); setRenamingId(currentAccount.id); setRenameDraft(currentAccount.label || '') } }, t('renameBtn'))
+                              : null),
+                        currentIdentity?.present && currentIdentityCode === ''
+                          ? h('span', { className: 'cb-mono', style: { fontSize: 12, color: T_MUTED } },
+                              `${currentIdentity.uid ? currentIdentity.uid.slice(0, 8) : t('sizeUnknown')} · ${t('validUntilLabel')} ${currentIdentity.expiresAt ? formatTime(currentIdentity.expiresAt) : t('sizeUnknown')}`)
+                          : identityLine(currentIdentity, currentIdentityCode))),
                     maintBadgeLine(currentKey),
-                    balances[currentKey]?.available ? creditPackages(currentKey, 'start') : null,
-                    !currentSignedIn && currentAccount?.loginCommand ? h('div', { style: { display: 'grid', gap: 8, marginTop: 2 } },
-                      h('code', { style: { overflowWrap: 'anywhere', fontSize: 12 } }, currentAccount.loginCommand),
-                      h('button', { type: 'button', style: { ...buttonStyle, justifySelf: 'start' }, onClick: () => copyLoginCommand(currentAccount.loginCommand) }, t('copyLogin'))) : null),
+                    !currentSignedIn && currentAccount?.loginCommand ? h('div', { style: { display: 'grid', gap: 8 } },
+                      h('code', { className: 'cb-input cb-mono', style: { padding: '7px 10px', overflowWrap: 'anywhere', fontSize: 11.5 } }, currentAccount.loginCommand),
+                      h('button', { type: 'button', className: 'cb-btn cb-btn-sm', style: { justifySelf: 'start' }, onClick: () => copyLoginCommand(currentAccount.loginCommand) }, t('copyLogin'))) : null),
                   h('div', { style: { display: 'grid', gap: 6, justifyItems: 'stretch', minWidth: 0 } },
-                    creditPanel(currentKey, { showPackages: false }),
+                    creditPanel(currentKey, { showPackages: true }),
                     quotaNoteLine(currentKey))),
-                h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', padding: '10px 14px', borderTop: `1px solid ${T_LINE}`, fontSize: 12, color: T_MUTED } },
+                h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', paddingTop: 10, borderTop: '1px solid var(--cb-border-subtle)', fontSize: 12, color: T_MUTED } },
                   usageLine(currentAccount || { usage: accountState.defaultUsage || usageSummary }),
-                  currentAccount ? lastUsedLine(currentAccount) : null)),
-            otherRows.length ? h('div', { id: `cb-account-list-${region}` }, otherRows) : null),
-          h('div', { id: `cb-account-add-${region}`, style: ACCT.card },
-            h('div', { style: ACCT.head },
-              h('strong', { style: ACCT.title }, t('accountAddTitle')),
-              h('span', { style: { flex: 1, minWidth: 8 } }),
-              addStep ? null : h('button', { type: 'button', style: primaryButtonStyle, disabled: !!action || dirty || readOnly || !!accountState.storageError, onClick: addAccount }, t('accountAdd'))),
-            addStep ? h('div', { style: { ...ACCT.body, gap: 8 } },
+                  currentAccount ? lastUsedLine(currentAccount) : null))),
+          otherRows.length ? h('div', { id: `cb-account-list-${region}`, className: 'cb-acct-list-card' }, otherRows) : null,
+          h('div', { id: `cb-account-add-${region}`, className: 'cb-acct-card' },
+            h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' } },
+              h('strong', { style: { fontSize: 13.5, fontWeight: 600, color: T_TEXT } }, t('accountAddTitle')),
+              addStep ? null : h('button', { type: 'button', className: 'cb-btn cb-btn-primary cb-btn-sm', disabled: !!action || dirty || readOnly || !!accountState.storageError, onClick: addAccount }, t('accountAdd'))),
+            addStep ? h('div', { style: { display: 'grid', gap: 10, paddingTop: 10, borderTop: '1px solid var(--cb-border-subtle)' } },
               h('span', { style: { fontSize: 12.5, color: T_MUTED } }, t('accountLoginStart')),
-              addCommand ? h('code', { style: { overflowWrap: 'anywhere', fontSize: 12 } }, addCommand) : h('span', { style: { fontSize: 12.5, color: T_MUTED } }, t('accountLoginGenerating')),
-              h('div', { style: { ...rowStyle, padding: 0, gap: 8 } },
-                addCommand ? h('button', { type: 'button', style: buttonStyle, onClick: () => copyLoginCommand(addCommand) }, t('copyLogin')) : null,
-                h('button', { type: 'button', style: primaryButtonStyle, disabled: !!action || readOnly || !pendingAdd || !addCommand, onClick: confirmAccountLogin }, t('accountLoginDone')),
-                h('button', { type: 'button', style: buttonStyle, disabled: !!action || readOnly, onClick: cancelAdd }, t('accountLoginCancel')))) : null),
-          h('details', { style: { border: `1px solid ${T_LINE}`, borderRadius: 8, padding: '10px 14px', background: T_SUBTLE } },
-            h('summary', { style: { cursor: 'pointer', fontWeight: 600, fontSize: 13.5, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', listStyle: 'none', color: T_TEXT } },
+              addCommand ? h('code', { className: 'cb-input cb-mono', style: { padding: '8px 10px', overflowWrap: 'anywhere', fontSize: 12 } }, addCommand) : h('span', { style: { fontSize: 12.5, color: T_MUTED } }, t('accountLoginGenerating')),
+              h('div', { style: rowStyle },
+                addCommand ? h('button', { type: 'button', className: 'cb-btn cb-btn-sm', onClick: () => copyLoginCommand(addCommand) }, t('copyLogin')) : null,
+                h('button', { type: 'button', className: 'cb-btn cb-btn-primary cb-btn-sm', disabled: !!action || readOnly || !pendingAdd || !addCommand, onClick: confirmAccountLogin }, t('accountLoginDone')),
+                h('button', { type: 'button', className: 'cb-btn cb-btn-ghost cb-btn-sm', disabled: !!action || readOnly, onClick: cancelAdd }, t('accountLoginCancel')))) : null),
+          h('details', { className: 'cb-details-card' },
+            h('summary', { className: 'cb-details-summary' },
               t('accountGuide'),
               h(Hint, { label: t('hintShow') }, [t('accountGuideSteps'), t('accountGuideErrors')].join(' ')),
-              h('span', { className: 'cb-caret', style: { marginLeft: 'auto', fontSize: 11, color: T_MUTED } }, '▶')),
-            h('div', { style: { marginTop: 10, display: 'grid', gap: 8 } },
-              /^https:\/\//iu.test(t('accountGuideUrl')) ? h(SafeExternalLink, { href: t('accountGuideUrl'), style: { color: T_BRAND, textDecoration: 'none', fontSize: 12.5, justifySelf: 'start' } }, `${t('accountGuideLink')} ↗`) : null))))
+              h('span', { style: { marginLeft: 'auto' } }, h(Chevron, { size: 13 }))),
+            h('div', { className: 'cb-details-body', style: { paddingTop: 10 } },
+              /^https:\/\//iu.test(t('accountGuideUrl')) ? h(SafeExternalLink, { href: t('accountGuideUrl'), style: { fontSize: 12.5, justifySelf: 'start' } }, `${t('accountGuideLink')} ↗`) : null))))
     })

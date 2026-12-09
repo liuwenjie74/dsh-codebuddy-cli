@@ -39,7 +39,7 @@ test('the state tabs are gone and enabled rows float to the top', () => {
 
 test('the batch actions hold one place and arm themselves on selection', () => {
   const row = at("translate(t, 'modelsTabAll', { count: models.length })")
-  const block = client.slice(row, row + 1600)
+  const block = client.slice(row, at("className: 'cb-table-wrap'", row))
   for (const key of ['disableSelected', 'enableSelected', 'clearSelection']) {
     assert.ok(block.includes(`t('${key}')`), `the toolbar keeps ${key} in place`)
   }

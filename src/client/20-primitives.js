@@ -2,14 +2,14 @@
       return h('div', { 'aria-hidden': true, className: 'cb-skeleton', style: { height, width, ...style } })
     }
     function EmptyState({ icon = 'models', title, actionLabel, onAction }) {
-      return h('div', { style: { display: 'grid', justifyItems: 'center', gap: 8, padding: '24px 16px', textAlign: 'center', color: T_MUTED } },
-        h('span', { style: { display: 'inline-flex', opacity: .55 } }, h(Icon, { kind: icon, size: 18 })),
+      return h('div', { className: 'cb-empty' },
+        h('span', { style: { display: 'inline-flex', opacity: .55 } }, h(Icon, { kind: icon, size: 20 })),
         h('span', { style: { fontSize: 12.5 } }, title),
-        actionLabel && onAction ? h('button', { type: 'button', style: buttonStyle, onClick: onAction }, actionLabel) : null)
+        actionLabel && onAction ? h('button', { type: 'button', className: 'cb-btn cb-btn-sm', onClick: onAction }, actionLabel) : null)
     }
-    // 复用功能开关行组件：收敛连接配置页的 8 组重复开关结构（hint 接收 Hint 节点，与 SectionHeading 保持一致）
+    // 复用功能开关行组件：收敛连接配置页的开关行结构
     function SwitchRow({ title, subtitle, hint, checked, disabled, switchLabel, onChange }) {
-      return h('div', { style: switchRowStyle },
+      return h('div', { className: 'cb-switch-row' },
         h('div', { style: switchTextStyle },
           h('strong', { style: switchTitleStyle }, title),
           h('span', { style: switchSubStyle }, subtitle)),
@@ -19,10 +19,11 @@
     }
     // 复用账号内联重命名表单组件：收敛当前账号卡与列表行的两份重复实现
     function InlineRename({ value, onChange, onSave, onCancel, placeholder, ariaLabel, saveLabel, cancelLabel, disabled, compact = false }) {
-      const btnStyle = compact ? { ...buttonStyle, padding: '3px 8px', fontSize: 12 } : buttonStyle
+      const btnCls = compact ? 'cb-btn cb-btn-sm' : 'cb-btn'
       return h(React.Fragment, null,
         h('input', {
           type: 'text',
+          className: 'cb-input',
           autoFocus: true,
           maxLength: 40,
           'aria-label': ariaLabel,
@@ -33,14 +34,25 @@
             else if (e.key === 'Escape') onCancel()
           },
           placeholder,
-          style: { ...inputStyle(), width: 130, padding: compact ? '3px 8px' : '4px 8px', fontSize: 12 }
+          style: { width: 136, minHeight: compact ? 26 : 30, padding: '3px 8px', fontSize: 12 }
         }),
-        h('button', { type: 'button', style: btnStyle, disabled: disabled || !value.trim(), onClick: onSave }, saveLabel),
-        h('button', { type: 'button', style: btnStyle, onClick: onCancel }, cancelLabel))
+        h('button', { type: 'button', className: `${btnCls} cb-btn-primary`, disabled: disabled || !value.trim(), onClick: onSave }, saveLabel),
+        h('button', { type: 'button', className: `${btnCls} cb-btn-ghost`, onClick: onCancel }, cancelLabel))
     }
-    const Chip = React.memo(function Chip({ tone = 'plain', children }) {
-      return h('span', { style: { ...chipBase, ...(chipTones[tone] ?? {}) } }, children)
+    const Chip = React.memo(function Chip({ tone = 'plain', dot = false, children }) {
+      const safeTone = ['ok', 'warn', 'danger', 'brand', 'plain'].includes(tone) ? tone : 'plain'
+      return h('span', { className: `cb-chip cb-chip-${safeTone}` },
+        dot ? h('span', { className: 'cb-chip-dot', 'aria-hidden': true }) : null,
+        children)
     })
+    function AvatarBadge({ name = '', tone = 'brand', small = false }) {
+      const glyph = String(name || '?').trim().slice(0, 1).toUpperCase() || '?'
+      const cls = `cb-avatar${small ? ' cb-avatar-sm' : ''}${tone === 'ok' ? ' cb-avatar-ok' : tone === 'warn' ? ' cb-avatar-warn' : ''}`
+      return h('span', { className: cls, 'aria-hidden': true }, glyph)
+    }
+    function Chevron({ size = 12 }) {
+      return h('span', { className: 'cb-chevron cb-caret', 'aria-hidden': true }, h(Icon, { kind: 'chevron', size }))
+    }
     // iOS-style switch. The native checkbox stays inside so aria labels, keyboard
     // focus and render-tree assertions all keep working exactly as before.
     function Switch({ checked, disabled, onChange, label }) {
@@ -53,7 +65,7 @@
           onChange: (event) => onChange(event.target.checked),
           style: { position: 'absolute', inset: 0, width: '100%', height: '100%', margin: 0, opacity: 0, cursor: 'inherit' }
         }),
-        h('i', { style: { position: 'absolute', inset: 0, borderRadius: 999, background: checked === true ? T_BRAND : 'rgba(128,128,128,.30)', transition: 'background .14s ease-out', outline: focused ? `2px solid ${T_BRAND}` : 'none', outlineOffset: 2 } }),
+        h('i', { style: { position: 'absolute', inset: 0, borderRadius: 999, background: checked === true ? 'var(--cb-brand)' : 'rgba(128,128,128,.30)', transition: 'background .14s ease-out', outline: focused ? '2px solid var(--cb-brand)' : 'none', outlineOffset: 2 } }),
         h('i', { style: { position: 'absolute', top: 3, left: 3, width: 14, height: 14, borderRadius: '50%', background: '#fff', boxShadow: '0 1px 2px rgba(0,0,0,.18)', transform: checked === true ? 'translateX(14px)' : 'translateX(0)', transition: 'transform .14s ease-out' } }))
     }
     function Notice({ children }) {
@@ -123,19 +135,18 @@
           'aria-expanded': open ? 'true' : 'false',
           'aria-label': label,
           title: label,
-          // 克制的弱化信息图标：默认无边框、低调灰阶，仅在悬停或固定展开时显现淡灰底。
-          style: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 16, height: 16, padding: 0,
-            border: `1px solid ${open ? T_LINE_STRONG : 'transparent'}`, borderRadius: 4, background: open ? T_SOFT : 'transparent',
-            color: open ? T_TEXT : T_MUTED, fontSize: 11, fontWeight: 600, cursor: 'pointer', lineHeight: 0 }
-        }, 'i'),
+          // 柔和圆形信息图标：默认低调灰阶，悬停或固定展开时显现柔和底色与描边。
+          style: { fontSize: 11, fontWeight: 600 }
+        }, h(Icon, { kind: 'info', size: 13 })),
         h('div', { ref: popoverRef, style: { display: open ? 'block' : 'none', position: 'fixed', left: placement.left, top: placement.top,
-          zIndex: 9999, width: placement.width, maxWidth: 'calc(100vw - 24px)', boxSizing: 'border-box', padding: '9px 11px', borderRadius: 8,
+          zIndex: 9999, width: placement.width, maxWidth: 'calc(100vw - 24px)', boxSizing: 'border-box', padding: '10px 12px', borderRadius: 10,
           border: `1px solid ${T_LINE_STRONG}`, background: 'Canvas', color: 'CanvasText',
-          boxShadow: '0 6px 20px rgba(0,0,0,.18)', fontSize: 12, lineHeight: 1.5 } }, h(Notice, null, children)))
+          boxShadow: '0 12px 32px rgba(0,0,0,.20), 0 2px 6px rgba(0,0,0,.08)', fontSize: 12, lineHeight: 1.55 } }, h(Notice, null, children)))
     }
 
     const groups = ['connection', 'models', 'accounts', 'usage', 'logs']
     const iconPaths = {
+      brand: 'M8 9l3 3-3 3m5 0h3M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z',
       connection: 'M8 3v4m8-4v4M6 7h12v3a6 6 0 0 1-12 0V7m6 9v5',
       models: 'm12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5',
       accounts: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.87M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8m8 .13a4 4 0 0 1 0 7.75',
@@ -143,31 +154,31 @@
       feedback: 'M21 11a8 8 0 0 1-8 8H7l-4 3V9a7 7 0 0 1 7-7h3a8 8 0 0 1 8 9ZM8 8h8M8 12h5',
       diagnostics: 'M8 3h8l4 4v14H4V3h4m8 0v5h4M8 12h8m-8 4h5',
       logs: 'M4 6h16M4 12h10M4 18h7',
-      help: 'M12 17h.01M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20'
+      help: 'M12 17h.01M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20',
+      chevron: 'm9 6 6 6-6 6',
+      info: 'M12 16v-4m0-4h.01M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20',
+      check: 'M20 6 9 17l-5-5',
+      alert: 'M12 9v4m0 4h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z',
+      upload: 'M12 16V4m0 0-4 4m4-4 4 4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2'
     }
     // ---- 3. view components ----
     function Icon({ kind = 'connection', size = 18 }) {
-      return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true, focusable: false }, h('path', { d: iconPaths[kind] }))
+      return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true, focusable: false }, h('path', { d: iconPaths[kind] || iconPaths.connection }))
     }
     // 统一外链安全组件：强制校验 https:// 协议并附带 noopener noreferrer，拦截 javascript:/data: 等危险协议
-    function SafeExternalLink({ href, style, children }) {
+    function SafeExternalLink({ href, style, className, children }) {
       if (typeof href !== 'string' || !/^https:\/\//iu.test(href.trim())) {
-        return h('span', { style }, children)
+        return h('span', { style, className }, children)
       }
-      return h('a', { href: href.trim(), target: '_blank', rel: 'noopener noreferrer', style }, children)
+      return h('a', { href: href.trim(), target: '_blank', rel: 'noopener noreferrer', style, className: className || 'cb-link' }, children)
     }
-    // `hint` is an inline explanation glyph rendered on the same line as the
-    // heading title. Explanations must never occupy a line of their own -- a
-    // lone icon floating in a grid row is exactly what looked broken before --
-    // so every section-level note is passed in here instead of as a sibling.
     function SectionHeading({ kind, children, hint, actions }) {
-      // 区块顶栏：紧贴卡片内边距绘制 1px 底线，图标弱化处理，操作组右对齐。
-      return h('h3', { style: { margin: '-16px -16px 0', padding: '11px 16px', display: 'flex', alignItems: 'center', gap: 7, fontSize: 13.5, fontWeight: 600, letterSpacing: '-.01em', color: T_TEXT, borderBottom: `1px solid ${T_LINE}`, flexWrap: 'wrap' } },
-        h('span', { style: { display: 'inline-flex', opacity: .72 } }, h(Icon, { kind, size: 14 })), children, hint ?? null,
-        actions ? h('span', { style: { marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6 } }, actions) : null)
+      return h('h3', { className: 'cb-card-hd' },
+        h('span', { className: 'cb-card-hd-icon' }, h(Icon, { kind, size: 14 })), children, hint ?? null,
+        actions ? h('span', { className: 'cb-card-hd-actions', style: { marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 8 } }, actions) : null)
     }
-    function SettingsSection({ active, group, children, style, ...props }) {
-      return h('section', { ...props, hidden: active !== group, 'data-settings-group': group, style: { ...style, minWidth: 0, ...(active !== group ? { display: 'none' } : {}) } }, children)
+    function SettingsSection({ active, group, children, style, className, ...props }) {
+      return h('section', { ...props, className: className || 'cb-section', hidden: active !== group, 'data-settings-group': group, style: { ...style, ...(active !== group ? { display: 'none' } : {}) } }, children)
     }
     function SettingsDetails({ active, group, ...props }) {
       return h('div', { hidden: active !== group, style: { display: active === group ? 'block' : 'none', minWidth: 0 } }, h('details', props))
@@ -175,59 +186,57 @@
     function SettingsLauncher({ t, openPage, view }) {
       useScopedStyles()
       if (view === 'summary') return t('intro')
-      return h('div', { className: 'cb-ui', style: { ...rowStyle, margin: 16, padding: 12, border: `1px solid ${T_LINE}`, borderRadius: 8 } }, h(Hint, { label: t('hintShow') }, t('pageEntryHint')),
-        h('button', { type: 'button', style: buttonStyle, onClick: openPage }, t('openPage')))
+      return h('div', { className: 'cb-ui cb-card', style: { ...rowStyle, margin: 16, padding: '12px 14px', justifyContent: 'space-between' } },
+        h('div', { style: { ...rowStyle, gap: 8 } },
+          h('span', { className: 'cb-card-hd-icon' }, h(Icon, { kind: 'brand', size: 14 })),
+          h('span', { style: { fontWeight: 500 } }, t('sidebarEntry')),
+          h(Hint, { label: t('hintShow') }, t('pageEntryHint'))),
+        h('button', { type: 'button', className: 'cb-btn cb-btn-primary cb-btn-sm', onClick: openPage }, t('openPage')))
     }
 
     function Segmented({ options, value, onChange, disabled, ariaLabel }) {
-      return h('div', { role: 'group', 'aria-label': ariaLabel, style: { display: 'inline-flex', alignItems: 'center', background: T_SUBTLE, border: `1px solid ${T_LINE}`, borderRadius: 6, padding: 2, gap: 2, flexWrap: 'wrap' } },
+      return h('div', { role: 'group', 'aria-label': ariaLabel, className: 'cb-seg' },
         ...options.map((opt) => {
           const on = opt.value === value
           return h('button', {
             key: opt.value,
             type: 'button',
-            className: 'cb-seg-btn',
+            className: opt.dotColor ? 'cb-seg-btn cb-seg-has-dot' : 'cb-seg-btn',
+            style: opt.dotColor ? { '--cb-seg-dot': opt.dotColor } : undefined,
             disabled: disabled || opt.disabled,
             'aria-pressed': on,
-            onClick: () => onChange(opt.value),
-            style: {
-              border: `1px solid ${on ? T_LINE_STRONG : 'transparent'}`,
-              background: on ? 'var(--dsw-alias-background-primary, Canvas)' : 'transparent',
-              color: on ? T_TEXT : T_MUTED,
-              padding: '3px 10px',
-              borderRadius: 4,
-              cursor: (disabled || opt.disabled) ? 'not-allowed' : 'pointer',
-              font: 'inherit',
-              fontSize: 12,
-              fontWeight: on ? 600 : 400,
-              whiteSpace: 'nowrap',
-              opacity: (disabled || opt.disabled) ? .45 : 1
-            }
+            onClick: () => onChange(opt.value)
           }, opt.label)
         }))
     }
-    const LogTimelineEntry = React.memo(function LogTimelineEntry({ entry, t, formatTime, guidance, inputStyle, buttonStyle, onCopyNotice, onCopyFail }) {
+    const LogTimelineEntry = React.memo(function LogTimelineEntry({ entry, t, formatTime, guidance, onCopyNotice, onCopyFail }) {
       const [expanded, setExpanded] = React.useState(false)
       const rawJson = React.useMemo(() => expanded ? JSON.stringify(entry, null, 2) : '', [expanded, entry])
+      const dotColor = entry.controlClass ? T_MUTED : entry.state === 'error' ? T_DANGER : T_OK
       return h('details', {
-        onToggle: (e) => setExpanded(Boolean(e.currentTarget?.open)),
-        style: { border: `1px solid ${T_LINE}`, borderRadius: 6, padding: '7px 11px', background: 'transparent' }
+        className: 'cb-log-entry',
+        onToggle: (e) => setExpanded(Boolean(e.currentTarget?.open))
       },
-        h('summary', { style: { cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 12.5, listStyle: 'none' } },
-          h('span', { style: { width: 6, height: 6, borderRadius: '50%', background: entry.controlClass ? T_MUTED : entry.state === 'error' ? T_DANGER : T_OK, flex: '0 0 auto' } }),
-          h('span', { style: { color: T_MUTED, fontVariantNumeric: 'tabular-nums' } }, entry.at ? formatTime(entry.at) : '—'),
-          h('code', { style: { fontSize: 12, color: T_TEXT } }, entry.model || t('unknown')),
-          entry.durationMs !== undefined ? h('span', { style: { color: T_MUTED, fontVariantNumeric: 'tabular-nums' } }, `${entry.durationMs}ms`) : null,
-          h('span', { style: { flex: 1, minWidth: 4 } }),
-          (entry.inputTokens !== undefined || entry.outputTokens !== undefined)
-            ? h('span', { style: { color: T_MUTED, fontSize: 12, fontVariantNumeric: 'tabular-nums' } }, translate(t, 'usageTokensPair', { input: entry.inputTokens ?? 0, output: entry.outputTokens ?? 0 }))
-            : null,
-          entry.controlClass === 'cancelled' ? h(Chip, { tone: 'plain' }, t('logCancelledChip')) : entry.errorCode ? h(Chip, { tone: 'warn' }, entry.errorCode) : h(Chip, { tone: 'ok' }, 'OK'),
-          h('span', { 'aria-hidden': true, style: { fontSize: 10, color: T_MUTED } }, expanded ? '▼' : '▶')),
-        expanded ? h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', marginTop: 8 } },
-          entry.errorCode && entry.controlClass !== 'cancelled' && guidance(entry.errorCode)
-            ? h('span', { style: { fontSize: 12, color: T_MUTED, flex: 1, minWidth: 160 } }, guidance(entry.errorCode))
-            : h('span', { style: { flex: 1 } }),
-          h('button', { type: 'button', style: { ...buttonStyle, padding: '2px 8px', fontSize: 11.5 }, onClick: async () => { try { await navigator.clipboard.writeText(rawJson); onCopyNotice() } catch { onCopyFail() } } }, t('logCopyEntry'))) : null,
-        expanded ? h('pre', { style: { ...inputStyle(), marginTop: 6, maxHeight: 200, overflow: 'auto', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 11.5 } }, rawJson) : null)
+        h('summary', { className: 'cb-log-summary' },
+          h('span', { style: { width: 7, height: 7, borderRadius: '50%', background: dotColor, justifySelf: 'center' } }),
+          h('span', { className: 'cb-num cb-log-col-hide-sm', style: { color: T_MUTED, fontSize: 11.5, whiteSpace: 'nowrap' } }, entry.at ? formatTime(entry.at) : '—'),
+          h('code', { className: 'cb-mono', style: { fontSize: 12, color: T_TEXT, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, entry.model || t('unknown')),
+          h('span', { className: 'cb-num cb-log-col-hide-sm', style: { color: T_MUTED, fontSize: 12, textAlign: 'right' } }, entry.durationMs !== undefined ? `${entry.durationMs}ms` : '—'),
+          h('span', { className: 'cb-num cb-log-col-hide-sm', style: { color: T_MUTED, fontSize: 11.5, textAlign: 'right', whiteSpace: 'nowrap' } },
+            (entry.inputTokens !== undefined || entry.outputTokens !== undefined)
+              ? translate(t, 'usageTokensPair', { input: entry.inputTokens ?? 0, output: entry.outputTokens ?? 0 })
+              : '—'),
+          entry.controlClass === 'cancelled'
+            ? h(Chip, { tone: 'plain' }, t('logCancelledChip'))
+            : entry.errorCode
+              ? h(Chip, { tone: 'warn', dot: true }, entry.errorCode)
+              : h(Chip, { tone: 'ok', dot: true }, 'OK'),
+          h(Chevron, { size: 12 })),
+        expanded ? h('div', { className: 'cb-log-detail' },
+          h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' } },
+            entry.errorCode && entry.controlClass !== 'cancelled' && guidance(entry.errorCode)
+              ? h('span', { style: { fontSize: 12, color: T_MUTED, flex: 1, minWidth: 160 } }, guidance(entry.errorCode))
+              : h('span', { style: { flex: 1 } }),
+            h('button', { type: 'button', className: 'cb-btn cb-btn-sm', onClick: async () => { try { await navigator.clipboard.writeText(rawJson); onCopyNotice() } catch { onCopyFail() } } }, t('logCopyEntry'))),
+          h('pre', { className: 'cb-input cb-mono', style: { margin: 0, maxHeight: 220, overflow: 'auto', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 11.5, padding: '8px 10px' } }, rawJson)) : null)
     })

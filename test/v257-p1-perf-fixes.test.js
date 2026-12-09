@@ -77,7 +77,7 @@ test('B-14: 前端 Toast 状态机完全收口，无绕过 showOk/showError/show
 
 test('B-15: 前端外链统一经 SafeExternalLink 校验、路径 title 脱敏且 feedbackKit.redact 覆盖全量凭据模式', async () => {
   const client = await readFile(path.join(ROOT, 'lib/client.js'), 'utf8')
-  assert.match(client, /function SafeExternalLink\(\{ href, style, children \}\)/u)
+  assert.match(client, /function SafeExternalLink\(\{ href, style(?:, className)?, children \}\)/u)
   assert.match(client, /rel: 'noopener noreferrer'/u)
   assert.match(client, /h\(SafeExternalLink, \{ href: t\('toolCoverageUrl'\) \}/u)
   assert.equal(client.includes("title: status?.cliCheck?.path || ''"), false, '不得在 title 属性暴露完整未脱敏本机路径')

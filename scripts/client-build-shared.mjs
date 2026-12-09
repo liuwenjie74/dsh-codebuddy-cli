@@ -27,6 +27,28 @@ export const CLIENT_PARTS = [
   'src/client/50-entry.js'
 ]
 
+// 样式模块拼接顺序（按 CSS @layer 级联层依次加载并安全内联为 CB_CSS）
+export const CLIENT_STYLE_PARTS = [
+  'src/client/styles/00-tokens.css',
+  'src/client/styles/10-base.css',
+  'src/client/styles/20-components.css',
+  'src/client/styles/30-tabs.css'
+]
+
+/**
+ * 读取并拼接全部模块化 CSS，裁剪纯块注释并序列化为 JS 字符串常量，供 build-client 注入 @styles-block 插槽。
+ */
+export async function renderStyleBlock() {
+  const parts = []
+  for (const stylePath of CLIENT_STYLE_PARTS) {
+    const raw = (await readFile(rel(stylePath), 'utf8')).replace(/\r\n/gu, '\n')
+    const cleaned = raw.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/\n{3,}/gu, '\n\n').trim()
+    if (cleaned) parts.push(cleaned)
+  }
+  const combined = parts.join('\n')
+  return `    // 由 src/client/styles/*.css 生成，请勿手改；改样式请编辑样式模块后运行 npm run build:client\n    const CB_CSS = ${JSON.stringify(combined)}`
+}
+
 // 词表插槽组 -> [客户端内联常量名, JSON 真值路径]
 export const LOCALE_GROUPS = {
   main: [

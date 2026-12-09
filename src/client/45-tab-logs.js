@@ -111,7 +111,7 @@
       const shownEntries = memoLogs.shownEntries
 
       return h('div', { style: { display: active ? 'grid' : 'none', gap: 16, minWidth: 0 }, 'aria-label': t('logsTitle') },
-        h('section', { style: sectionStyle() },
+        h('section', { className: 'cb-section' },
           h(SectionHeading, {
             kind: 'diagnostics',
             hint: h(Hint, { label: t('hintShow') }, t('logsNote')),
@@ -122,59 +122,64 @@
           h('div', { className: 'cb-metric-strip' },
             ...[['metricEntries', logsMeta?.entries ?? 0], ['metricFailures', logsMeta?.failures ?? 0], ['metricSamples', logsMeta?.samples ?? 0], ['metricSamplesRedacted', logsMeta?.requestSamples ?? 0]].map(([key, val]) =>
               h('div', { key, className: 'cb-metric-item' },
-                h('span', { style: { fontSize: 11.5, color: T_MUTED, display: 'block' } }, t(key)),
-                h('strong', { style: { fontSize: 20, fontWeight: 600, letterSpacing: '-.02em', color: T_TEXT, fontVariantNumeric: 'tabular-nums', display: 'block', marginTop: 2 } }, String(val))))),
-          h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' } },
-            h('span', { style: { fontSize: 13, fontWeight: 600, color: T_TEXT } }, t('logLevel')),
-            h(Segmented, {
-              ariaLabel: t('logLevel'),
-              disabled: prefDisabled,
-              value: logLevel,
-              onChange: (level) => savePref('logLevel', level),
-              options: ['error', 'info', 'debug'].map((level) => ({ value: level, label: t('logLevel' + level[0].toUpperCase() + level.slice(1)) }))
-            }),
-            h(Hint, { label: t('hintShow') }, t('logLevelNote')),
+                h('span', { className: 'cb-metric-label' }, t(key)),
+                h('strong', { className: 'cb-metric-value' }, String(val))))),
+          h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' } },
+            h('div', { style: { display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+              h('span', { style: { fontSize: 12.5, fontWeight: 600, color: T_TEXT } }, t('logLevel')),
+              h(Segmented, {
+                ariaLabel: t('logLevel'),
+                disabled: prefDisabled,
+                value: logLevel,
+                onChange: (level) => savePref('logLevel', level),
+                options: ['error', 'info', 'debug'].map((level) => ({ value: level, label: t('logLevel' + level[0].toUpperCase() + level.slice(1)) }))
+              }),
+              h(Hint, { label: t('hintShow') }, t('logLevelNote'))),
             h('span', { style: { fontSize: 12, color: T_MUTED, display: 'inline-flex', alignItems: 'center', gap: 6 } },
               translate(t, 'networkFacts', { proxy: proxyUrl || network?.proxy || t('unknown'), ca: network?.caFile || t('unknown'), node: network?.nodeMajor ?? '?' }),
               h(Hint, { label: t('hintShow') }, t('networkHint')))),
-          h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' } },
-            logReport ? h('button', { type: 'button', disabled: logBusy, style: primaryButtonStyle, onClick: () => logAction('view') }, t('logsRefreshBtn')) : null,
-            h('button', { type: 'button', disabled: logBusy, style: logReport ? buttonStyle : primaryButtonStyle, onClick: () => { logSeq.current += 1; if (logReport) { setLogCollapsed(true); setLogReport(null); setLogBusy(false) } else { setLogCollapsed(false); logAction('view') } } }, logReport ? t('hideLogs') : t('viewLogs')),
-            h('button', { type: 'button', disabled: logBusy, style: buttonStyle, onClick: () => logAction('exportLogs') }, t('exportLogs')),
-            h('button', { type: 'button', disabled: logBusy, style: buttonStyle, onClick: () => logAction('exportDetailedLogs') }, t('exportDetailed')),
-            h('button', { type: 'button', disabled: logBusy, style: { ...buttonStyle, borderColor: captureArmed ? T_WARN : undefined }, onClick: () => logAction(captureArmed ? 'cancelCapture' : 'armCapture') }, t(captureArmed ? 'cancelCapture' : 'armCapture')),
-            confirmClear
-              ? h(React.Fragment, null,
-                  h('button', { type: 'button', disabled: logBusy, style: dangerButtonStyle, onClick: () => logAction('clearLogs') }, t('confirmClear')),
-                  h('button', { type: 'button', disabled: logBusy, style: buttonStyle, onClick: () => setConfirmClear(false) }, t('cancelClear')))
-              : h('button', { type: 'button', disabled: logBusy, style: buttonStyle, onClick: () => setConfirmClear(true) }, t('clearLogs')))),
-        h('section', { style: sectionStyle() },
-          h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' } },
-            h('span', { style: { fontWeight: 600, fontSize: 13.5, letterSpacing: '-.01em', color: T_TEXT } }, t('logConsoleTitle')),
-            h(Chip, { tone: 'plain' }, translate(t, 'logsRecentCount', { count: entries.length }))),
+          h('div', { className: 'cb-log-toolbar', style: { paddingTop: 6, borderTop: '1px solid var(--cb-border-subtle)' } },
+            h('div', { className: 'cb-log-group' },
+              logReport ? h('button', { type: 'button', disabled: logBusy, className: 'cb-btn cb-btn-primary cb-btn-sm', onClick: () => logAction('view') }, t('logsRefreshBtn')) : null,
+              h('button', { type: 'button', disabled: logBusy, className: logReport ? 'cb-btn cb-btn-sm' : 'cb-btn cb-btn-primary cb-btn-sm', onClick: () => { logSeq.current += 1; if (logReport) { setLogCollapsed(true); setLogReport(null); setLogBusy(false) } else { setLogCollapsed(false); logAction('view') } } }, logReport ? t('hideLogs') : t('viewLogs')),
+              h('button', { type: 'button', disabled: logBusy, className: captureArmed ? 'cb-btn cb-btn-sm' : 'cb-btn cb-btn-sm', style: captureArmed ? { borderColor: T_WARN, color: T_WARN } : undefined, onClick: () => logAction(captureArmed ? 'cancelCapture' : 'armCapture') }, t(captureArmed ? 'cancelCapture' : 'armCapture'))),
+            h('div', { className: 'cb-log-group' },
+              h('button', { type: 'button', disabled: logBusy, className: 'cb-btn cb-btn-sm', onClick: () => logAction('exportLogs') }, t('exportLogs')),
+              h('button', { type: 'button', disabled: logBusy, className: 'cb-btn cb-btn-sm', onClick: () => logAction('exportDetailedLogs') }, t('exportDetailed')),
+              confirmClear
+                ? h(React.Fragment, null,
+                    h('button', { type: 'button', disabled: logBusy, className: 'cb-btn cb-btn-danger cb-btn-sm', onClick: () => logAction('clearLogs') }, t('confirmClear')),
+                    h('button', { type: 'button', disabled: logBusy, className: 'cb-btn cb-btn-ghost cb-btn-sm', onClick: () => setConfirmClear(false) }, t('cancelClear')))
+                : h('button', { type: 'button', disabled: logBusy, className: 'cb-btn cb-btn-danger-ghost cb-btn-sm', onClick: () => setConfirmClear(true) }, t('clearLogs'))))),
+        h('section', { className: 'cb-section' },
+          h(SectionHeading, {
+            kind: 'logs',
+            actions: h(Chip, { tone: 'plain' }, translate(t, 'logsRecentCount', { count: entries.length }))
+          }, t('logConsoleTitle')),
           logReport ? h('div', { style: { display: 'grid', gap: 10 } },
-            h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
-              h(Segmented, {
-                ariaLabel: t('logsFilterAria'),
-                value: logFilterState,
-                onChange: setLogFilterState,
-                options: [['all', t('logsFilterAll')], ['error', t('logsFilterError')], ['cancelled', t('logsFilterCancelled')], ['offload', t('logsFilterOffload')]].map(([value, label]) => ({ value, label }))
-              }),
-              h('button', { type: 'button', 'aria-pressed': logHideCancelled, onClick: () => setLogHideCancelled((v) => !v), style: { ...buttonStyle, padding: '4px 10px', fontSize: 12, borderColor: logHideCancelled ? T_BRAND : T_LINE_STRONG, background: logHideCancelled ? T_SUBTLE : undefined, color: logHideCancelled ? T_BRAND : T_TEXT } }, translate(t, logHideCancelled ? 'logsCancelledHidden' : 'logsHideCancelled', { count: cancelledEntryCount })),
-              h('input', { type: 'search', 'aria-label': t('logsFilterPlaceholder'), value: logFilterQuery, onChange: (e) => setLogFilterQuery(e.target.value), placeholder: t('logsFilterPlaceholder'), style: { ...inputStyle(), flex: '1 1 180px', maxWidth: 280, padding: '5px 10px', fontSize: 12 } }),
-              h('span', { style: { flex: 1, minWidth: 4 } }),
-              h('button', { type: 'button', style: { ...buttonStyle, padding: '4px 10px', fontSize: 12 }, onClick: () => setLogViewRaw((v) => !v) }, t(logViewRaw ? 'logsTimelineView' : 'logsRawJsonView')),
-              h('button', { type: 'button', style: { ...buttonStyle, padding: '4px 10px', fontSize: 12 }, onClick: async () => { try { await navigator.clipboard.writeText(logReportJson || JSON.stringify(logReport, null, 2)); showOk(t('copied')) } catch { showError(t('actionFailed')) } } }, t('logsCopyJson'))),
+            h('div', { className: 'cb-toolbar-row' },
+              h('div', { className: 'cb-log-group' },
+                h(Segmented, {
+                  ariaLabel: t('logsFilterAria'),
+                  value: logFilterState,
+                  onChange: setLogFilterState,
+                  options: [['all', t('logsFilterAll')], ['error', t('logsFilterError')], ['cancelled', t('logsFilterCancelled')], ['offload', t('logsFilterOffload')]].map(([value, label]) => ({ value, label }))
+                }),
+                h('button', { type: 'button', 'aria-pressed': logHideCancelled, onClick: () => setLogHideCancelled((v) => !v), className: 'cb-btn cb-btn-sm', style: logHideCancelled ? { borderColor: 'var(--cb-brand)', color: 'var(--cb-brand)', background: 'var(--cb-brand-soft)' } : undefined }, translate(t, logHideCancelled ? 'logsCancelledHidden' : 'logsHideCancelled', { count: cancelledEntryCount })),
+                h('input', { type: 'search', className: 'cb-input', 'aria-label': t('logsFilterPlaceholder'), value: logFilterQuery, onChange: (e) => setLogFilterQuery(e.target.value), placeholder: t('logsFilterPlaceholder'), style: { width: 210, minHeight: 26, fontSize: 12 } })),
+              h('div', { className: 'cb-log-group' },
+                h('button', { type: 'button', className: 'cb-btn cb-btn-sm cb-btn-ghost', onClick: () => setLogViewRaw((v) => !v) }, t(logViewRaw ? 'logsTimelineView' : 'logsRawJsonView')),
+                h('button', { type: 'button', className: 'cb-btn cb-btn-sm', onClick: async () => { try { await navigator.clipboard.writeText(logReportJson || JSON.stringify(logReport, null, 2)); showOk(t('copied')) } catch { showError(t('actionFailed')) } } }, t('logsCopyJson')))),
             logViewRaw
-              ? h('pre', { style: { ...inputStyle(), maxHeight: 380, overflow: 'auto', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 12 } }, logReportJson)
+              ? h('pre', { className: 'cb-input cb-mono', style: { margin: 0, padding: '10px 12px', maxHeight: 380, overflow: 'auto', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 12 } }, logReportJson)
               : (shownEntries.length
-                ? h('div', { style: { display: 'grid', gap: 6, maxHeight: 420, overflowY: 'auto', paddingRight: 2 } },
+                ? h('div', { className: 'cb-log-list', style: { maxHeight: 440, overflowY: 'auto' } },
                     ...shownEntries.slice(0, 80).map((entry, idx) => h(LogTimelineEntry, {
-                      key: entry.id || idx, entry, t, formatTime, guidance, inputStyle, buttonStyle,
+                      key: entry.id || idx, entry, t, formatTime, guidance,
                       onCopyNotice: onCopyLogOk,
                       onCopyFail: onCopyLogFail
                     })),
-                    shownEntries.length > 80 ? h('div', { style: { fontSize: 12, color: T_MUTED, textAlign: 'center', padding: '6px 0' } }, translate(t, 'logsTruncatedNote', { shown: 80, total: shownEntries.length })) : null)
+                    shownEntries.length > 80 ? h('div', { style: { fontSize: 12, color: T_MUTED, textAlign: 'center', padding: '8px 0', borderTop: '1px solid var(--cb-border-subtle)' } }, translate(t, 'logsTruncatedNote', { shown: 80, total: shownEntries.length })) : null)
                 : h(EmptyState, {
                     icon: 'logs',
                     title: entries.length === 0 ? t('logConsoleEmpty') : t('noMatchingLogs'),
@@ -187,11 +192,13 @@
                   h(Skeleton, { height: 38 }),
                   h(Skeleton, { height: 38 }))
               : h(EmptyState, { icon: 'logs', title: t('logConsoleEmpty') }))),
-        h('section', { style: sectionStyle() },
-          h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' } },
-            h('span', { style: { fontWeight: 600, fontSize: 13.5, letterSpacing: '-.01em', color: T_TEXT } }, t('feedbackTitle')),
-            h('button', { type: 'button', style: buttonStyle, onClick: () => setFeedbackOpen((v) => !v) }, t(feedbackOpen ? 'hideFeedbackTool' : 'openFeedbackTool'))),
+        h('section', { className: 'cb-section' },
+          h(SectionHeading, {
+            kind: 'feedback',
+            hint: h(Hint, { label: t('hintShow') }, t('feedbackIntro')),
+            actions: h('button', { type: 'button', className: 'cb-btn cb-btn-sm', onClick: () => setFeedbackOpen((v) => !v) }, t(feedbackOpen ? 'hideFeedbackTool' : 'openFeedbackTool'))
+          }, t('feedbackTitle')),
           feedbackOpen
-            ? h(IssueFeedback, { t, region, statusUrl, diagnosticsUrl, config: configValue, dirty, active: active && activeRegion !== false })
+            ? h(IssueFeedback, { t, region, statusUrl, diagnosticsUrl, config: configValue, dirty, active: active && activeRegion !== false, embedded: true })
             : null))
     })

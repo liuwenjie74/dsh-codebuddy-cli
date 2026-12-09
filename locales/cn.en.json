@@ -79,7 +79,6 @@
   "cliPath": "CLI path (blank: auto-detect)",
   "cliUnavailable": "CLI executable check failed ({code}). Run setup or check its path.",
   "cliVersionLabel": "Version",
-  "colCalls": "Calls",
   "configDir": "Login configuration directory (optional)",
   "confirmClear": "Confirm clearing all logs and samples",
   "context": "Context",
@@ -182,7 +181,6 @@
   "parseUnknownTool": "Undeclared tool",
   "parseValid": "Valid protocol",
   "perModelEmpty": "No calls recorded in the selected range yet.",
-  "perModelTitle": "Per-model usage",
   "preflightFailed": "Pre-save check failed: {item} ({code}). Fix it and save again.",
   "quickSetup": "Automatic CLI setup",
   "quotaAuthorize": "Authorise quota access",
@@ -376,5 +374,10 @@
   "factYes": "valid",
   "factNo": "invalid",
   "openFeedbackTool": "Open feedback bundler",
-  "hideFeedbackTool": "Hide feedback bundler"
+  "hideFeedbackTool": "Hide feedback bundler",
+  "switchGroupRequest": "Conversation & transport",
+  "switchGroupAutomation": "Account automation",
+  "switchGroupDiagnostics": "Diagnostics & sampling",
+  "usageAllHealthy": "Zero failures in this range",
+  "feedbackDropHint": "Click to choose or drop files here"
 }

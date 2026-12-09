@@ -92,6 +92,7 @@
       const [usageError, setUsageError] = React.useState(false)
       const [usageLoading, setUsageLoading] = React.useState(false)
       const [usageRefreshSeq, setUsageRefreshSeq] = React.useState(0)
+      const [hoverBucketIdx, setHoverBucketIdx] = React.useState(-1)
 
       React.useEffect(() => {
         if (!snapshotReady || activeRegion === false || !active) return
@@ -212,7 +213,6 @@
         return String(v)
       }
       const { totals, inTok, cacheTok, outTok, hitRatio, perModel, maxModelTok, buckets, recent, maxBucketVal, failRows, maxFail, failTotal, modelOptions } = usageDerived
-      const ringR = 16, ringC = 2 * Math.PI * ringR
       const rangeLabels = {
         today: t('usageRangeToday'),
         '24h': t('usageScope24h'),
@@ -226,9 +226,14 @@
         days: q?.retentionDays ?? 90
       })
 
+      const hoveredBucket = hoverBucketIdx >= 0 && hoverBucketIdx < buckets.length ? buckets[hoverBucketIdx] : null
+      const ringSize = 68
+      const ringRadius = 26
+      const ringCirc = 2 * Math.PI * ringRadius
+
       return h('div', { style: { display: active ? 'grid' : 'none', gap: 16, minWidth: 0 }, 'aria-label': t('usage') },
-        h('section', { style: { ...sectionStyle(), gap: 10, padding: '14px 16px' } },
-          h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' } },
+        h('div', { style: { display: 'grid', gap: 8 } },
+          h('div', { className: 'cb-usage-bar' },
             h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
               h(Segmented, {
                 ariaLabel: t('usageTimeRangeAria'),
@@ -245,48 +250,49 @@
               h(Hint, { label: t('hintShow') }, scopeNote)),
             h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
               h('select', {
+                className: 'cb-select',
                 'aria-label': t('usageFilterModelAria'),
                 value: usageModel,
                 onChange: (e) => setUsageModel(e.target.value),
-                style: { ...inputStyle(), width: 'auto', minWidth: 160, maxWidth: 260, padding: '5px 10px', fontSize: 12.5, background: 'var(--dsw-alias-background-primary, Canvas)', color: T_TEXT }
+                style: { width: 'auto', minWidth: 164, maxWidth: 260, minHeight: 28, fontSize: 12.5 }
               },
-                h('option', { value: '', style: { background: 'var(--dsw-alias-background-primary, Canvas)', color: T_TEXT } }, t('usageAllModels')),
-                ...modelOptions.map((m) => h('option', { key: m, value: m, style: { background: 'var(--dsw-alias-background-primary, Canvas)', color: T_TEXT } }, m))),
+                h('option', { value: '' }, t('usageAllModels')),
+                ...modelOptions.map((m) => h('option', { key: m, value: m }, m))),
               h('button', {
                 type: 'button',
                 disabled: usageLoading,
                 onClick: () => setUsageRefreshSeq((n) => n + 1),
-                style: { ...buttonStyle, padding: '5px 11px', fontSize: 12.5 }
+                className: 'cb-btn cb-btn-sm'
               }, usageLoading ? t('usageLoading') : t('usageRefresh')))),
           usageRange === 'custom' ? h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12.5, color: T_MUTED } },
             h('span', null, t('usageDateRange')),
-            h('input', { type: 'date', 'aria-label': t('usageStartDateAria'), value: usageFrom, max: usageTo || undefined, onChange: (e) => setUsageFrom(e.target.value), style: { ...inputStyle(), width: 'auto', padding: '4px 8px', fontSize: 12.5, background: 'var(--dsw-alias-background-primary, Canvas)', color: T_TEXT } }),
+            h('input', { type: 'date', className: 'cb-input', 'aria-label': t('usageStartDateAria'), value: usageFrom, max: usageTo || undefined, onChange: (e) => setUsageFrom(e.target.value), style: { width: 'auto', minHeight: 28, fontSize: 12.5 } }),
             h('span', null, t('usageTo')),
-            h('input', { type: 'date', 'aria-label': t('usageEndDateAria'), value: usageTo, min: usageFrom || undefined, onChange: (e) => setUsageTo(e.target.value), style: { ...inputStyle(), width: 'auto', padding: '4px 8px', fontSize: 12.5, background: 'var(--dsw-alias-background-primary, Canvas)', color: T_TEXT } })) : null,
+            h('input', { type: 'date', className: 'cb-input', 'aria-label': t('usageEndDateAria'), value: usageTo, min: usageFrom || undefined, onChange: (e) => setUsageTo(e.target.value), style: { width: 'auto', minHeight: 28, fontSize: 12.5 } })) : null,
           usageError ? h('div', { role: 'alert', style: { fontSize: 12, color: T_DANGER } }, t('usageQueryFailed')) : null),
-        h('section', { style: { ...sectionStyle(), opacity: usageLoading ? .6 : 1, transition: 'opacity .15s ease' } },
-          h(SectionHeading, { kind: 'usage', hint: h(Hint, { label: t('hintShow') }, t('usageNote')), actions: failTotal > 0 ? h(Chip, { tone: 'warn' }, `${t('statFailures')} ${failTotal}`) : null }, t('usageOverview')),
+        h('section', { className: 'cb-section', style: { opacity: usageLoading ? .6 : 1, transition: 'opacity .15s ease' } },
+          h(SectionHeading, { kind: 'usage', hint: h(Hint, { label: t('hintShow') }, t('usageNote')), actions: failTotal > 0 ? h(Chip, { tone: 'warn', dot: true }, `${t('statFailures')} ${failTotal}`) : null }, t('usageOverview')),
           h('div', { className: 'cb-metric-strip' },
             ...[
               ['calls', t('usageCallsInRange'), totals.calls ?? 0],
-              ['okCalls', t('usageSucceededCalls'), totals.okCalls ?? 0],
+              ['okCalls', t('usageSucceededCalls'), totals.okCalls ?? Math.max(0, (totals.calls ?? 0) - (totals.errorCalls ?? failTotal))],
               ['usageInput', t('usageInput'), fmtNum(inTok)],
               ['usageCache', t('usageCache'), fmtNum(cacheTok)],
               ['usageOutput', t('usageOutput'), fmtNum(outTok)]
             ].map(([key, labelText, val]) =>
               h('div', { key, className: 'cb-metric-item' },
-                h('div', { style: { fontSize: 11.5, color: T_MUTED } }, labelText),
-                h('div', { style: { fontSize: 20, fontWeight: 600, marginTop: 3, letterSpacing: '-.02em', color: T_TEXT, fontVariantNumeric: 'tabular-nums' } }, String(val))))),
+                h('div', { className: 'cb-metric-label' }, labelText),
+                h('div', { className: 'cb-metric-value' }, String(val))))),
           h('div', { style: { fontSize: 11.5, color: T_MUTED, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
             h('span', null, translate(t, 'usageTotals', { calls: totals.calls ?? 0, input: inTok, output: outTok, read: cacheTok })),
-            activeCalls > 0 ? h(Chip, { tone: 'ok' }, translate(t, 'active', { count: activeCalls })) : null,
+            activeCalls > 0 ? h(Chip, { tone: 'ok', dot: true }, translate(t, 'active', { count: activeCalls })) : null,
             u.modelFallback ? h(Chip, { tone: 'warn' }, translate(t, 'modelFallbackNotice', { requested: u.modelFallback.requested, used: u.modelFallback.used })) : null),
           region === 'intl' && usage ? h('div', { style: { fontSize: 11.5, color: T_MUTED } }, translate(t, 'outcomeTotals', { cancelled: u.cancelledRequests ?? 0, offloads: u.imageOffloadRequests ?? 0, images: u.offloadImagesRequested ?? 0, history: u.historyOffloadedImages ?? 0 })) : null),
         h('div', { className: 'cb-split-asymmetric' },
-          h('div', { style: { display: 'grid', gap: 14, minWidth: 0 } },
-            buckets.length ? h('section', { style: sectionStyle() },
+          h('div', { style: { display: 'grid', gap: 16, minWidth: 0 } },
+            buckets.length ? h('section', { className: 'cb-section' },
               h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' } },
-                h('span', { style: { fontWeight: 600, fontSize: 13.5, letterSpacing: '-.01em', color: T_TEXT } }, q?.bucketUnit === 'hour' ? t('usageTrendHourly') : t('usageTrendDaily')),
+                h('span', { style: { fontWeight: 600, fontSize: 13.5, color: T_TEXT } }, q?.bucketUnit === 'hour' ? t('usageTrendHourly') : t('usageTrendDaily')),
                 h(Segmented, {
                   ariaLabel: t('usageTrendMetricAria'),
                   value: usageChartMode,
@@ -297,25 +303,69 @@
                     { value: 'duration', label: t('usageTrendByDuration') }
                   ]
                 })),
-              h('div', { style: { display: 'flex', alignItems: 'flex-end', gap: 4, height: 108, paddingTop: 6, borderBottom: `1px solid ${T_LINE}` } },
-                ...buckets.map((b, idx) => {
-                  const val = bucketVal(b)
-                  const pct = val > 0 ? Math.max(5, Math.round((val / maxBucketVal) * 100)) : 2
-                  const fill = val === 0 ? T_LINE : (b.errorCalls > 0 && b.errorCalls >= b.calls ? T_DANGER : T_ACCENT)
-                  return h('div', {
-                    key: b.key || idx,
-                    className: 'cb-bar-col',
-                    title: translate(t, 'usageBucketTooltip', {
-                      key: b.key, calls: b.calls, errors: b.errorCalls,
-                      input: b.inputTokens, output: b.outputTokens, avg: b.avgDurationMs
+              h('div', { className: 'cb-chart-wrap', onMouseLeave: () => setHoverBucketIdx(-1) },
+                hoveredBucket ? h('div', { className: 'cb-chart-tip', role: 'status' },
+                  translate(t, 'usageBucketTooltip', {
+                    key: hoveredBucket.key, calls: hoveredBucket.calls, errors: hoveredBucket.errorCalls,
+                    input: hoveredBucket.inputTokens, output: hoveredBucket.outputTokens, avg: hoveredBucket.avgDurationMs
+                  })) : null,
+                (() => {
+                  const vbW = 560, vbH = 148, padL = 42, padR = 8, padT = 14, padB = 22
+                  const plotW = vbW - padL - padR
+                  const plotH = vbH - padT - padB
+                  const n = buckets.length
+                  const slotW = plotW / Math.max(1, n)
+                  const barW = Math.max(3, Math.min(28, slotW * 0.66))
+                  const yLabels = [
+                    [padT + 3, fmtNum(maxBucketVal)],
+                    [padT + plotH / 2 + 3, fmtNum(Math.round(maxBucketVal / 2))],
+                    [padT + plotH + 3, '0']
+                  ]
+                  const xTicks = n <= 1 ? [0] : n === 2 ? [0, 1] : [0, Math.floor((n - 1) / 2), n - 1]
+                  return h('svg', { viewBox: `0 0 ${vbW} ${vbH}`, width: '100%', height: 152, style: { display: 'block', overflow: 'visible' } },
+                    ...[0, 0.5, 1].map((frac, gi) => h('line', {
+                      key: 'g' + gi,
+                      x1: padL, x2: vbW - padR,
+                      y1: padT + plotH * frac, y2: padT + plotH * frac,
+                      stroke: 'var(--cb-border)',
+                      strokeDasharray: frac === 1 ? undefined : '3 3',
+                      strokeWidth: 1
+                    })),
+                    ...yLabels.map(([y, txt], yi) => h('text', {
+                      key: 'yl' + yi, x: padL - 6, y,
+                      textAnchor: 'end', fontSize: 10, fill: 'var(--cb-muted)',
+                      style: { fontVariantNumeric: 'tabular-nums' }
+                    }, txt)),
+                    ...buckets.map((b, idx) => {
+                      const val = bucketVal(b)
+                      const hPx = val > 0 ? Math.max(4, Math.round((val / maxBucketVal) * plotH)) : 2
+                      const x = padL + idx * slotW + (slotW - barW) / 2
+                      const y = padT + plotH - hPx
+                      const fill = val === 0 ? 'var(--cb-border-strong)' : (b.errorCalls > 0 && b.errorCalls >= b.calls ? T_DANGER : 'var(--cb-accent)')
+                      const tip = translate(t, 'usageBucketTooltip', {
+                        key: b.key, calls: b.calls, errors: b.errorCalls,
+                        input: b.inputTokens, output: b.outputTokens, avg: b.avgDurationMs
+                      })
+                      return h('rect', {
+                        key: b.key || idx,
+                        className: 'cb-chart-bar cb-bar-col',
+                        x, y, width: barW, height: hPx, rx: val > 0 ? 3 : 1,
+                        fill,
+                        opacity: hoverBucketIdx === idx ? 1 : (val > 0 ? .84 : .32),
+                        tabIndex: 0,
+                        onMouseEnter: () => setHoverBucketIdx(idx),
+                        onFocus: () => setHoverBucketIdx(idx),
+                        onBlur: () => setHoverBucketIdx(-1)
+                      }, h('title', null, tip))
                     }),
-                    style: {
-                      flex: 1, minWidth: 4, height: `${pct}%`, borderRadius: '2px 2px 0 0',
-                      background: fill, opacity: val > 0 ? .85 : .32,
-                      transition: 'height .18s ease-out, opacity .12s ease-out'
-                    }
-                  })
-                })),
+                    ...xTicks.map((ti) => h('text', {
+                      key: 'xl' + ti,
+                      x: padL + ti * slotW + slotW / 2,
+                      y: vbH - 4,
+                      textAnchor: ti === 0 ? 'start' : ti === n - 1 ? 'end' : 'middle',
+                      fontSize: 10, fill: 'var(--cb-muted)'
+                    }, buckets[ti]?.label || '')))
+                })()),
               h('div', { style: { display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: T_MUTED, flexWrap: 'wrap', gap: 8 } },
                 h('span', null, `${buckets[0]?.label || ''} → ${buckets[buckets.length - 1]?.label || ''}`),
                 h('span', null, usageChartMode === 'tokens'
@@ -323,15 +373,16 @@
                   : usageChartMode === 'calls'
                     ? translate(t, 'usagePeakCalls', { val: maxBucketVal })
                     : translate(t, 'usagePeakDuration', { val: maxBucketVal })))) : null,
-            perModel.length ? h('section', { style: sectionStyle() },
+            h('section', { className: 'cb-section' },
               h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' } },
-                h('span', { style: { fontWeight: 600, fontSize: 13.5, letterSpacing: '-.01em', color: T_TEXT } }, t('usageBreakdownTitle')),
+                h('span', { style: { fontWeight: 600, fontSize: 13.5, color: T_TEXT } }, t('usageBreakdownTitle')),
                 h('div', { style: { display: 'flex', gap: 12, fontSize: 11.5, color: T_MUTED, flexWrap: 'wrap' } },
-                  h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 5 } }, h('i', { style: { width: 8, height: 8, borderRadius: 2, background: T_ACCENT, display: 'inline-block' } }), t('usageLegendUncached')),
+                  h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 5 } }, h('i', { style: { width: 8, height: 8, borderRadius: 2, background: 'var(--cb-accent)', display: 'inline-block' } }), t('usageLegendUncached')),
                   h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 5 } }, h('i', { style: { width: 8, height: 8, borderRadius: 2, background: '#0d9488', display: 'inline-block' } }), t('usageLegendCache')),
                   h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 5 } }, h('i', { style: { width: 8, height: 8, borderRadius: 2, background: '#94a3b8', display: 'inline-block' } }), t('usageLegendOutput')))),
-              h('div', { style: { display: 'grid', gap: 10 } },
+              perModel.length ? h('div', { className: 'cb-model-usage-list' },
                 ...perModel.map((row) => {
+                  const found = modelList.find((item) => item.id === row.model)
                   const cache = Number(row.cacheReadTokens) || 0
                   const uncached = Math.max(0, (Number(row.inputTokens) || 0) - cache)
                   const out = Number(row.outputTokens) || 0
@@ -339,64 +390,56 @@
                   const wUncached = (uncached / maxModelTok) * 100
                   const wCache = (cache / maxModelTok) * 100
                   const wOut = (out / maxModelTok) * 100
-                  return h('div', { key: row.model, style: { display: 'grid', gap: 4 } },
-                    h('div', { style: { display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12 } },
-                      h('code', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: T_TEXT } }, row.model),
-                      h('span', { style: { color: T_MUTED, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' } }, `${fmtNum(tot)} · ${row.calls ?? 0} ${t('usageCallsUnit')}`)),
-                    h('svg', { width: '100%', height: 8, viewBox: '0 0 100 8', preserveAspectRatio: 'none', style: { display: 'block', borderRadius: 3, background: T_SOFT, overflow: 'hidden' } },
+                  return h('div', { key: row.model, className: 'cb-model-usage-row' },
+                    h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', fontSize: 12 } },
+                      h('div', { style: { display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 } },
+                        h('code', { className: 'cb-mono', style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: T_TEXT, fontWeight: 600 } }, row.model),
+                        found && typeof found.multiplier === 'number' ? h(Chip, { tone: found.multiplier >= 2 ? 'warn' : 'plain' }, `×${found.multiplier}`) : null),
+                      h('span', { className: 'cb-num', style: { color: T_MUTED, whiteSpace: 'nowrap', fontSize: 11.5 } },
+                        `${row.calls ?? 0} ${t('usageCallsUnit')} · ${fmtNum(row.inputTokens ?? 0)} / ${fmtNum(cache)} / ${fmtNum(out)} (${fmtNum(tot)})`)),
+                    h('svg', { width: '100%', height: 7, viewBox: '0 0 100 7', preserveAspectRatio: 'none', style: { display: 'block', borderRadius: 4, background: 'var(--cb-bg-well)', overflow: 'hidden' } },
                       h('title', null, translate(t, 'usageModelBarTitle', { model: row.model, uncached, cache, out })),
-                      wUncached > 0 ? h('rect', { x: 0, y: 0, width: wUncached, height: 8, fill: T_ACCENT }) : null,
-                      wCache > 0 ? h('rect', { x: wUncached, y: 0, width: wCache, height: 8, fill: '#0d9488' }) : null,
-                      wOut > 0 ? h('rect', { x: wUncached + wCache, y: 0, width: wOut, height: 8, fill: '#94a3b8' }) : null))
-                }))) : null),
-          h('div', { style: { display: 'grid', gap: 14, minWidth: 0 } },
-            h('section', { style: { ...sectionStyle(), gap: 10 } },
-              h('span', { style: { fontWeight: 600, fontSize: 13.5, letterSpacing: '-.01em', color: T_TEXT } }, t('usageCacheHit')),
-              h('div', { style: { display: 'flex', alignItems: 'center', gap: 14 } },
-                h('svg', { width: 48, height: 48, viewBox: '0 0 42 42', 'aria-hidden': true, style: { flex: '0 0 auto' } },
-                  h('circle', { cx: 21, cy: 21, r: ringR, fill: 'none', stroke: T_LINE, strokeWidth: 3.5 }),
-                  h('circle', { cx: 21, cy: 21, r: ringR, fill: 'none', stroke: hitRatio >= 50 ? T_OK : T_ACCENT, strokeWidth: 3.5, strokeDasharray: `${(hitRatio / 100) * ringC} ${ringC}`, strokeLinecap: 'round', transform: 'rotate(-90 21 21)' })),
-                h('div', { style: { display: 'grid', gap: 3, minWidth: 0 } },
-                  h('strong', { style: { fontSize: 22, fontWeight: 600, letterSpacing: '-.025em', color: T_TEXT, fontVariantNumeric: 'tabular-nums', lineHeight: 1.1 } }, `${hitRatio}%`),
-                  h('span', { style: { fontSize: 11.5, color: T_MUTED, fontVariantNumeric: 'tabular-nums' } }, `${fmtNum(cacheTok)} / ${fmtNum(inTok)}`)))),
-            failRows.length ? h('section', { style: sectionStyle() },
-              h('span', { style: { fontWeight: 600, fontSize: 13.5, letterSpacing: '-.01em', color: T_TEXT } }, t('usageFailureBreakdown')),
-              h('div', { style: { display: 'grid', gap: 8 } },
-                ...failRows.map(([code, count]) => h('div', { key: code, style: { display: 'grid', gap: 3 } },
+                      wUncached > 0 ? h('rect', { x: 0, y: 0, width: wUncached, height: 7, fill: 'var(--cb-accent)' }) : null,
+                      wCache > 0 ? h('rect', { x: wUncached, y: 0, width: wCache, height: 7, fill: '#0d9488' }) : null,
+                      wOut > 0 ? h('rect', { x: wUncached + wCache, y: 0, width: wOut, height: 7, fill: '#94a3b8' }) : null))
+                })) : h(Notice, null, t('perModelEmpty')))),
+          h('div', { style: { display: 'grid', gap: 16, minWidth: 0, alignContent: 'start' } },
+            h('section', { className: 'cb-section cb-ring-card' },
+              h('span', { style: { fontWeight: 600, fontSize: 13.5, color: T_TEXT } }, t('usageCacheHit')),
+              h('div', { style: { display: 'flex', alignItems: 'center', gap: 16 } },
+                h('svg', { width: ringSize, height: ringSize, viewBox: `0 0 ${ringSize} ${ringSize}`, 'aria-hidden': true, style: { flex: '0 0 auto' } },
+                  h('circle', { cx: ringSize / 2, cy: ringSize / 2, r: ringRadius, fill: 'none', stroke: 'var(--cb-bg-well)', strokeWidth: 6 }),
+                  h('circle', { cx: ringSize / 2, cy: ringSize / 2, r: ringRadius, fill: 'none', stroke: hitRatio >= 50 ? T_OK : 'var(--cb-accent)', strokeWidth: 6, strokeDasharray: `${(hitRatio / 100) * ringCirc} ${ringCirc}`, strokeLinecap: 'round', transform: `rotate(-90 ${ringSize / 2} ${ringSize / 2})` })),
+                h('div', { style: { display: 'grid', gap: 4, minWidth: 0 } },
+                  h('strong', { className: 'cb-num', style: { fontSize: 26, fontWeight: 700, letterSpacing: '-.03em', color: T_TEXT, lineHeight: 1.05 } }, `${hitRatio}%`),
+                  h('span', { className: 'cb-num', style: { fontSize: 12, color: T_MUTED } }, `${fmtNum(cacheTok)} / ${fmtNum(inTok)}`)))),
+            failRows.length ? h('section', { className: 'cb-section' },
+              h('span', { style: { fontWeight: 600, fontSize: 13.5, color: T_TEXT } }, t('usageFailureBreakdown')),
+              h('div', { style: { display: 'grid', gap: 10 } },
+                ...failRows.map(([code, count]) => h('div', { key: code, style: { display: 'grid', gap: 4 } },
                   h('div', { style: { display: 'flex', justifyContent: 'space-between', fontSize: 12 } },
-                    h('code', { style: { color: T_WARN } }, code),
-                    h('span', { style: { color: T_MUTED } }, translate(t, 'usageCountTimes', { count }))),
-                  h('div', { style: { height: 4, borderRadius: 2, background: T_SOFT, overflow: 'hidden' } },
-                    h('div', { style: { width: `${Math.round((count / maxFail) * 100)}%`, height: '100%', background: T_DANGER, opacity: .82 } })),
-                  guidance(code) ? h('span', { style: { fontSize: 11.5, color: T_MUTED } }, guidance(code)) : null)))) : null)),
-        h('section', { style: sectionStyle() },
-          h('span', { style: { fontWeight: 600, fontSize: 13.5, letterSpacing: '-.01em', color: T_TEXT } }, t('perModelTitle')),
-          perModel.length
-            ? h('div', { style: { overflowX: 'auto' } }, h('table', { style: { width: '100%', borderCollapse: 'collapse', fontSize: 13 } },
-              h('thead', null, h('tr', null, ...['modelName', 'colCalls', 'usageInput', 'usageCache', 'usageOutput', 'multiplier'].map((key) => h('th', { key, scope: 'col', style: { ...thCellStyle, whiteSpace: 'nowrap' } }, t(key))))),
-              h('tbody', null, ...perModel.map((row) => {
-                const found = modelList.find((item) => item.id === row.model)
-                return h('tr', { key: row.model },
-                  h('td', { style: cellStyle }, h('code', { style: { fontSize: 12, overflowWrap: 'anywhere' } }, row.model)),
-                  h('td', { style: { ...cellStyle, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' } }, String(row.calls ?? 0)),
-                  h('td', { style: { ...cellStyle, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' } }, String(row.inputTokens ?? 0)),
-                  h('td', { style: { ...cellStyle, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' } }, String(row.cacheReadTokens ?? 0)),
-                  h('td', { style: { ...cellStyle, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' } }, String(row.outputTokens ?? 0)),
-                  h('td', { style: { ...cellStyle, whiteSpace: 'nowrap' } }, found && typeof found.multiplier === 'number' ? '×' + found.multiplier : t('unknown')))
-              }))))
-            : h(Notice, null, t('perModelEmpty'))),
-        h('section', { style: sectionStyle() },
+                    h('code', { className: 'cb-mono', style: { color: T_WARN, fontWeight: 600 } }, code),
+                    h('span', { className: 'cb-num', style: { color: T_MUTED } }, translate(t, 'usageCountTimes', { count }))),
+                  h('div', { style: { height: 5, borderRadius: 999, background: 'var(--cb-bg-well)', overflow: 'hidden' } },
+                    h('div', { style: { width: `${Math.round((count / maxFail) * 100)}%`, height: '100%', borderRadius: 999, background: T_DANGER } })),
+                  guidance(code) ? h('span', { style: { fontSize: 11.5, color: T_MUTED, lineHeight: 1.45 } }, guidance(code)) : null))))
+              : h('section', { className: 'cb-section', style: { borderColor: 'var(--cb-ok-border)', background: 'var(--cb-ok-soft)' } },
+                  h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: T_OK, fontWeight: 500 } },
+                    h(Icon, { kind: 'check', size: 15 }),
+                    h('span', null, t('usageAllHealthy')))))),
+        h('section', { className: 'cb-section' },
           h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' } },
-            h('span', { style: { fontWeight: 600, fontSize: 13.5, letterSpacing: '-.01em', color: T_TEXT } }, translate(t, 'usageRecentFiltered', { title: t('recentCallsTitle'), count: recent.length })),
-            h('button', { type: 'button', disabled: !recent.length, onClick: exportCallsCsv, style: { ...buttonStyle, padding: '4px 10px', fontSize: 12 } }, t('exportCsv'))),
+            h('span', { style: { fontWeight: 600, fontSize: 13.5, color: T_TEXT } }, translate(t, 'usageRecentFiltered', { title: t('recentCallsTitle'), count: recent.length })),
+            h('button', { type: 'button', disabled: !recent.length, onClick: exportCallsCsv, className: 'cb-btn cb-btn-sm' }, t('exportCsv'))),
           recent.length
-            ? h('div', { style: { display: 'grid', gap: 5 } }, ...recent.map((call, index) => h('div', { key: call.id || index, style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '7px 11px', border: `1px solid ${T_LINE}`, borderRadius: 6, fontSize: 12.5, background: 'transparent' } },
-              h('span', { style: { color: T_MUTED, fontVariantNumeric: 'tabular-nums' } }, formatTime(call.at)),
-              h('code', { style: { fontSize: 12, color: T_TEXT } }, call.model || t('unknown')),
-              h('span', { style: { color: T_MUTED, fontVariantNumeric: 'tabular-nums' } }, (call.durationMs ?? 0) + ' ms'),
-              h('span', { style: { color: T_MUTED, fontVariantNumeric: 'tabular-nums' } }, translate(t, 'usageTokensPair', { input: call.inputTokens ?? 0, output: call.outputTokens ?? 0 })),
-              h('span', { style: { flex: 1, minWidth: 4 } }),
-              h(Chip, { tone: call.state === 'error' ? 'warn' : 'ok' }, call.state === 'error' ? (call.errorCode || 'ERROR') : 'OK'))))
+            ? h('div', { className: 'cb-log-list' }, ...recent.map((call, index) => h('div', { key: call.id || index, className: 'cb-log-entry' },
+                h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '8px 13px', fontSize: 12.5 } },
+                  h('span', { className: 'cb-num', style: { color: T_MUTED, fontSize: 11.5 } }, formatTime(call.at)),
+                  h('code', { className: 'cb-mono', style: { fontSize: 12, color: T_TEXT } }, call.model || t('unknown')),
+                  h('span', { className: 'cb-num', style: { color: T_MUTED, fontSize: 12 } }, (call.durationMs ?? 0) + ' ms'),
+                  h('span', { className: 'cb-num', style: { color: T_MUTED, fontSize: 11.5 } }, translate(t, 'usageTokensPair', { input: call.inputTokens ?? 0, output: call.outputTokens ?? 0 })),
+                  h('span', { style: { flex: 1, minWidth: 4 } }),
+                  h(Chip, { tone: call.state === 'error' ? 'warn' : 'ok', dot: true }, call.state === 'error' ? (call.errorCode || 'ERROR') : 'OK')))))
             : h(Notice, null, t('noUsage')),
           lastCall?.state === 'error' && !(u.recentFailures?.length) ? h('div', { style: { display: 'grid', gap: 4, fontSize: 12, color: T_MUTED } },
             h(Notice, null, translate(t, 'lastFailed', { code: lastCall.errorCode ?? 'CLI_ERROR' })),
@@ -407,9 +450,12 @@
             (lastCall?.processDiagnostics?.channel === 'image-jsonl' || region === 'intl' && lastCall?.processDiagnostics?.streamReason) ? h(Notice, null, regionProcessNote(lastCall.processDiagnostics)) : null,
             lastCall?.responseDiagnostics ? h(Notice, null, responseNote(lastCall.responseDiagnostics)) : null,
             budgetNote(lastCall?.diagnostics) ? h(Notice, null, budgetNote(lastCall.diagnostics)) : null) : null,
-          u.recentFailures?.length ? h('details', { open: true, style: { marginTop: 4 } },
-            h('summary', { style: { cursor: 'pointer', fontWeight: 600, fontSize: 13.5, color: T_TEXT, marginBottom: 8 } }, `${t('recentFailures')} (${u.recentFailures.length})`),
-            h('div', { style: { display: 'grid', gap: 10, marginTop: 8 } },
+          u.recentFailures?.length ? h('details', { className: 'cb-details-card', style: { marginTop: 4 } },
+            h('summary', { className: 'cb-details-summary' },
+              h('span', { style: { color: T_DANGER, display: 'inline-flex' } }, h(Icon, { kind: 'alert', size: 14 })),
+              `${t('recentFailures')} (${u.recentFailures.length})`,
+              h('span', { style: { marginLeft: 'auto' } }, h(Chevron, { size: 13 }))),
+            h('div', { className: 'cb-details-body', style: { paddingTop: 10 } },
               ...u.recentFailures.map((failure, index) => {
                 const techLines = [
                   failure.id ? translate(t, 'diagnosticId', { id: failure.id }) : null,
@@ -418,14 +464,14 @@
                   failure.responseDiagnostics?.structuredOutputType ? nativeNote(failure.responseDiagnostics) : null,
                   failure.responseDiagnostics ? responseNote(failure.responseDiagnostics) : null
                 ].filter(Boolean)
-                return h('div', { key: failure.id || index, style: { border: `1px solid ${T_LINE}`, borderLeft: `2px solid ${T_DANGER}`, borderRadius: 6, padding: '10px 14px', background: 'transparent', display: 'grid', gap: 6 } },
+                return h('div', { key: failure.id || index, style: { border: '1px solid var(--cb-border)', borderLeft: `3px solid ${T_DANGER}`, borderRadius: 8, padding: '11px 14px', background: 'var(--cb-bg-elevated)', display: 'grid', gap: 6 } },
                   h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' } },
                     h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minWidth: 0 } },
-                      h(Chip, { tone: 'warn' }, failure.errorCode || 'CLI_ERROR'),
-                      h('code', { style: { fontSize: 12.5, fontWeight: 600, color: T_TEXT, overflowWrap: 'anywhere' } }, failure.model || t('unknown'))),
+                      h(Chip, { tone: 'warn', dot: true }, failure.errorCode || 'CLI_ERROR'),
+                      h('code', { className: 'cb-mono', style: { fontSize: 12.5, fontWeight: 600, color: T_TEXT, overflowWrap: 'anywhere' } }, failure.model || t('unknown'))),
                     h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
-                      h('span', { style: { fontSize: 12, color: T_MUTED, fontVariantNumeric: 'tabular-nums' } }, formatTime(failure.at)),
-                      failure.id ? h('button', { type: 'button', style: { ...buttonStyle, padding: '2px 8px', fontSize: 11.5 }, onClick: async () => { try { await navigator.clipboard.writeText(failure.id); showOk(t('copied')) } catch { showError(t('actionFailed')) } } }, t('copyIdBtn')) : null)),
+                      h('span', { className: 'cb-num', style: { fontSize: 12, color: T_MUTED } }, formatTime(failure.at)),
+                      failure.id ? h('button', { type: 'button', className: 'cb-btn cb-btn-sm cb-btn-ghost', onClick: async () => { try { await navigator.clipboard.writeText(failure.id); showOk(t('copied')) } catch { showError(t('actionFailed')) } } }, t('copyIdBtn')) : null)),
                   failure.errorMessage ? h('div', { style: { fontSize: 13, color: T_TEXT, lineHeight: 1.5, overflowWrap: 'anywhere' } }, failure.errorMessage) : null,
                   failure.errorCode === 'CLI_TIMEOUT' && (failure.diagnostics?.cliInputBytes || failure.diagnostics?.promptBytes)
                     ? h('div', { style: { fontSize: 12, color: T_WARN, lineHeight: 1.45 } }, (() => {
@@ -444,12 +490,12 @@
                     else if (Number.isFinite(pd.elapsedMs) && (failure.errorCode === 'CLI_TIMEOUT' || failure.errorCode === 'ABORTED')) parts.push(translate(t, 'failureNoFirstByte', { sec: (pd.elapsedMs / 1000).toFixed(2) }))
                     if (pd.streamPhase) parts.push(translate(t, 'failureStreamPhase', { phase: pd.streamPhase }))
                     if (rd.noticeClass && rd.noticeClass !== 'none') parts.push(translate(t, 'failureNoticeClass', { cls: rd.noticeClass }))
-                    return parts.length ? h('div', { style: { fontSize: 12, color: T_MUTED, fontVariantNumeric: 'tabular-nums' } }, parts.join(' · ')) : null
+                    return parts.length ? h('div', { className: 'cb-num', style: { fontSize: 12, color: T_MUTED } }, parts.join(' · ')) : null
                   })(),
                   guidance(failure.errorCode) ? h('div', { style: { fontSize: 12, color: T_MUTED, lineHeight: 1.5 } }, guidance(failure.errorCode)) : null,
                   techLines.length ? h('details', { style: { marginTop: 2 } },
-                    h('summary', { style: { cursor: 'pointer', fontSize: 12, color: T_MUTED } }, t('technicalDiagnostics')),
-                    h('div', { style: { display: 'grid', gap: 4, marginTop: 6, padding: '8px 10px', borderRadius: 6, background: T_SOFT, fontSize: 11.5, color: T_MUTED, lineHeight: 1.5 } },
+                    h('summary', { style: { cursor: 'pointer', fontSize: 12, color: T_MUTED, display: 'inline-flex', alignItems: 'center', gap: 5 } }, h(Chevron, { size: 11 }), t('technicalDiagnostics')),
+                    h('div', { className: 'cb-mono', style: { display: 'grid', gap: 4, marginTop: 6, padding: '8px 10px', borderRadius: 6, background: 'var(--cb-bg-well)', fontSize: 11.5, color: T_MUTED, lineHeight: 1.5 } },
                       ...techLines.map((line, i) => h('div', { key: i, style: { overflowWrap: 'anywhere' } }, line)))) : null)
               }))) : null))
     })

@@ -1,0 +1,280 @@
+@layer cb-base {
+  .cb-ui {
+    color: var(--cb-text);
+    font-size: 13px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .cb-ui button,
+  .cb-ui input,
+  .cb-ui select,
+  .cb-ui textarea,
+  .cb-ui summary {
+    font: inherit;
+    color: inherit;
+    transition: background-color .13s ease-out, border-color .13s ease-out, color .13s ease-out, box-shadow .13s ease-out, opacity .13s ease-out;
+  }
+
+  .cb-ui button {
+    background-color: transparent;
+  }
+
+  .cb-ui button:disabled {
+    opacity: .42;
+    cursor: not-allowed;
+  }
+
+  .cb-ui :is(button, input, select, textarea, summary, a, [tabindex]):focus-visible {
+    outline: 2px solid var(--cb-brand);
+    outline-offset: 2px;
+  }
+
+  /* 统一按钮族 */
+  .cb-ui .cb-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: var(--cb-control-h);
+    padding: 0 12px;
+    border-radius: var(--cb-radius-sm);
+    border: 1px solid var(--cb-border-strong);
+    background-color: var(--cb-bg-elevated);
+    color: var(--cb-text);
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.25;
+    cursor: pointer;
+    white-space: nowrap;
+    box-shadow: var(--cb-shadow-sm);
+  }
+
+  .cb-ui .cb-btn:hover:not(:disabled) {
+    background-color: var(--cb-bg-hover);
+    border-color: var(--cb-border-strong);
+  }
+
+  .cb-ui .cb-btn:active:not(:disabled) {
+    opacity: .86;
+  }
+
+  .cb-ui .cb-btn-sm {
+    min-height: var(--cb-control-h-sm);
+    padding: 0 9px;
+    font-size: 12px;
+  }
+
+  .cb-ui .cb-btn-primary {
+    background-color: var(--cb-brand);
+    border-color: var(--cb-brand);
+    color: #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .14);
+  }
+
+  .cb-ui .cb-btn-primary:hover:not(:disabled) {
+    background-color: color-mix(in oklab, var(--cb-brand) 88%, #000);
+    border-color: color-mix(in oklab, var(--cb-brand) 88%, #000);
+  }
+
+  .cb-ui .cb-btn-danger {
+    background-color: var(--cb-danger-soft);
+    border-color: var(--cb-danger-border);
+    color: var(--cb-danger);
+    box-shadow: none;
+  }
+
+  .cb-ui .cb-btn-danger:hover:not(:disabled) {
+    background-color: color-mix(in oklab, var(--cb-danger) 18%, transparent);
+    border-color: var(--cb-danger);
+  }
+
+  .cb-ui .cb-btn-ghost {
+    background-color: transparent;
+    border-color: transparent;
+    color: var(--cb-muted);
+    box-shadow: none;
+  }
+
+  .cb-ui .cb-btn-ghost:hover:not(:disabled) {
+    background-color: var(--cb-bg-hover);
+    border-color: var(--cb-border-subtle);
+    color: var(--cb-text);
+  }
+
+  .cb-ui .cb-btn-danger-ghost {
+    background-color: transparent;
+    border-color: transparent;
+    color: var(--cb-danger);
+    box-shadow: none;
+  }
+
+  .cb-ui .cb-btn-danger-ghost:hover:not(:disabled) {
+    background-color: var(--cb-danger-soft);
+    border-color: var(--cb-danger-border);
+  }
+
+  /* 统一输入框、下拉框、文本域表面底色 */
+  .cb-ui .cb-input,
+  .cb-ui .cb-select,
+  .cb-ui .cb-textarea {
+    width: 100%;
+    box-sizing: border-box;
+    border-radius: var(--cb-radius-sm);
+    border: 1px solid var(--cb-border-strong);
+    background-color: var(--cb-bg-elevated);
+    color: var(--cb-text);
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+  .cb-ui .cb-input,
+  .cb-ui .cb-select {
+    min-height: var(--cb-control-h);
+    padding: 5px 10px;
+  }
+
+  .cb-ui .cb-textarea {
+    padding: 8px 10px;
+    resize: vertical;
+  }
+
+  .cb-ui select.cb-select {
+    padding-inline-end: 24px;
+    cursor: pointer;
+  }
+
+  .cb-ui :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):focus {
+    border-color: var(--cb-brand);
+    box-shadow: 0 0 0 3px var(--cb-accent-ring);
+    outline: none;
+  }
+
+  /* 统一微标芯片家族 */
+  .cb-ui .cb-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: var(--cb-radius-sm);
+    border: 1px solid var(--cb-border);
+    background-color: var(--cb-bg-well);
+    color: var(--cb-text);
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1.45;
+    white-space: nowrap;
+  }
+
+  .cb-ui .cb-chip-ok {
+    background-color: var(--cb-ok-soft);
+    border-color: var(--cb-ok-border);
+    color: var(--cb-ok);
+  }
+
+  .cb-ui .cb-chip-warn {
+    background-color: var(--cb-warn-soft);
+    border-color: var(--cb-warn-border);
+    color: var(--cb-warn);
+  }
+
+  .cb-ui .cb-chip-danger {
+    background-color: var(--cb-danger-soft);
+    border-color: var(--cb-danger-border);
+    color: var(--cb-danger);
+  }
+
+  .cb-ui .cb-chip-brand {
+    background-color: var(--cb-brand-soft);
+    border-color: var(--cb-brand-border);
+    color: var(--cb-brand);
+  }
+
+  .cb-ui .cb-chip-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: currentColor;
+    flex: 0 0 auto;
+  }
+
+  /* 柔和 Hint 圆形信息按钮与浮层 */
+  .cb-ui .cb-hint-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 17px;
+    height: 17px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid transparent;
+    background-color: transparent;
+    color: var(--cb-muted);
+    cursor: pointer;
+    line-height: 0;
+  }
+
+  .cb-ui .cb-hint-btn::after {
+    content: '';
+    position: absolute;
+    inset: -5px;
+  }
+
+  .cb-ui .cb-hint-btn:hover:not(:disabled),
+  .cb-ui .cb-hint-btn[aria-expanded="true"] {
+    background-color: var(--cb-bg-hover);
+    border-color: var(--cb-border-strong);
+    color: var(--cb-text);
+  }
+
+  /* 统一折叠箭头 */
+  .cb-ui details > summary {
+    list-style: none;
+  }
+
+  .cb-ui details > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .cb-ui details > summary .cb-caret,
+  .cb-ui details > summary .cb-chevron {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--cb-muted);
+    transition: transform .16s ease-out, color .13s ease-out;
+  }
+
+  .cb-ui details[open] > summary .cb-caret,
+  .cb-ui details[open] > summary .cb-chevron {
+    transform: rotate(90deg);
+    color: var(--cb-text);
+  }
+
+  .cb-ui .cb-mono {
+    font-family: var(--cb-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cb-ui .cb-num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cb-ui a.cb-link {
+    color: var(--cb-brand);
+    text-decoration: none;
+    font-weight: 500;
+  }
+
+  .cb-ui a.cb-link:hover {
+    text-decoration: underline;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cb-ui * {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+}

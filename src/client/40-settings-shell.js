@@ -469,24 +469,23 @@
 
       const groups = ['connection', 'models', 'accounts', 'usage', 'logs']
 
-      return h('div', { className: 'cb-ui', style: { height: '100%', boxSizing: 'border-box', overflowY: 'auto', padding: 'var(--dsh-frame-top-clearance, 20px) clamp(16px, 3vw, 40px) 32px', color: 'var(--dsw-alias-label-primary, inherit)' } },
-        h('div', { style: { display: 'grid', gap: 18, maxWidth: 1120, margin: '0 auto', minWidth: 0 } },
-          h('header', { style: { display: 'grid', gap: 8 } },
-            h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, flexWrap: 'wrap' } },
-              h('div', { style: { display: 'flex', alignItems: 'flex-start', gap: 12, minWidth: 0 } },
-                h('div', { style: { width: 32, height: 32, borderRadius: 6, flex: '0 0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11.5, fontWeight: 700, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', letterSpacing: '.02em', color: T_TEXT, background: T_SUBTLE, border: `1px solid ${T_LINE_STRONG}` } }, 'CB'),
-                h('div', { style: { display: 'grid', gap: 2, minWidth: 0 } },
-                  h('div', { style: { ...rowStyle, gap: 7 } },
-                    h('h1', { style: { margin: 0, fontSize: 16, fontWeight: 600, letterSpacing: '-.02em' } }, t('sidebarEntry')),
-                    h(Hint, { label: t('hintShow') }, t('intro'))),
-                  h('p', { style: { margin: 0, fontSize: 12, color: T_MUTED, lineHeight: 1.45 } }, t('subtitle')))),
-              h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
-                props.regionSwitcher ?? null,
-                status?.activeCalls > 0 ? h(Chip, { tone: 'ok' }, translate(t, 'active', { count: status.activeCalls })) : null,
-                status?.pluginVersion ? h('code', { style: { fontSize: 11.5, color: T_MUTED, fontVariantNumeric: 'tabular-nums' } }, `v${status.pluginVersion}`) : null,
-                status?.timeoutMs ? h('span', { style: { fontSize: 12, color: T_MUTED, whiteSpace: 'nowrap' } }, translate(t, 'timeoutChip', { seconds: status.timeoutMs / 1000 })) : null))),
+      return h('div', { className: 'cb-ui cb-shell' },
+        h('div', { className: 'cb-container' },
+          h('header', { className: 'cb-header' },
+            h('div', { className: 'cb-header-brand' },
+              h('div', { className: 'cb-brand-mark', 'aria-hidden': true }, h(Icon, { kind: 'brand', size: 18 })),
+              h('div', { style: { display: 'grid', gap: 2, minWidth: 0 } },
+                h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+                  h('h1', { className: 'cb-title' }, t('sidebarEntry')),
+                  status?.pluginVersion ? h('span', { className: 'cb-version-tag' }, `v${status.pluginVersion}`) : null,
+                  h(Hint, { label: t('hintShow') }, t('intro'))),
+                h('p', { className: 'cb-subtitle' }, t('subtitle')))),
+            h('div', { className: 'cb-header-meta' },
+              status?.activeCalls > 0 ? h(Chip, { tone: 'ok', dot: true }, translate(t, 'active', { count: status.activeCalls })) : null,
+              props.regionSwitcher ?? null)),
           h('nav', {
             role: 'tablist',
+            className: 'cb-tabs',
             'aria-label': t('pageSections'),
             onKeyDown: (e) => {
               if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return
@@ -500,8 +499,7 @@
                   : groups[(idx + (e.key === 'ArrowRight' ? 1 : -1) + groups.length) % groups.length]
               setActiveSection(next)
               try { tabRefs.current?.[next]?.focus?.() } catch {}
-            },
-            style: { display: 'flex', gap: 2, margin: '2px 0 0', borderBottom: `1px solid ${T_LINE}`, overflowX: 'auto' }
+            }
           },
             ...groups.map((group) => {
               const tabDot = group === 'connection' ? (status?.cliCheck?.state === 'available' ? T_OK : 'rgba(127,127,127,.45)')
@@ -514,15 +512,15 @@
                 ref: (el) => { if (tabRefs.current) tabRefs.current[group] = el },
                 type: 'button',
                 role: 'tab',
+                className: 'cb-tab',
                 'aria-selected': activeSection === group,
                 tabIndex: activeSection === group ? 0 : -1,
-                onClick: () => setActiveSection(group),
-                style: { border: 0, background: 'transparent', padding: '10px 14px', font: 'inherit', fontSize: 13.5, color: activeSection === group ? T_BRAND : T_MUTED, cursor: 'pointer', borderBottom: `2px solid ${activeSection === group ? T_BRAND : 'transparent'}`, marginBottom: -1, whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 6, fontWeight: activeSection === group ? 600 : 400 }
+                onClick: () => setActiveSection(group)
               },
                 h(Icon, { kind: group, size: 15 }),
                 t('nav' + group),
                 tabDot ? h('span', { style: { width: 6, height: 6, borderRadius: '50%', flex: '0 0 auto', background: tabDot } }) : null,
-                tabBadge ? h('span', { style: { fontSize: 11, padding: '0 6px', borderRadius: 999, background: T_SOFT, color: T_MUTED, fontVariantNumeric: 'tabular-nums' } }, tabBadge) : null)
+                tabBadge ? h('span', { className: 'cb-tab-badge' }, tabBadge) : null)
             })),
           h(ConnectionTab, {
             active: activeSection === 'connection', region, t, snapshotReady, readOnly, dirty, busy, rewriteBusy, captureBusy, prefBusy, prefBusyKey,
@@ -555,13 +553,24 @@
             snapshotReady, activeRegion: props.activeRegion, mountedRef, fetchBounded, scheduleTimer,
             applyStatus, savePref, guidance, showOk, showError, clearNotice, onCopyLogOk, onCopyLogFail
           }),
-          dirty && !readOnly ? h('div', { style: { position: 'sticky', bottom: 12, zIndex: 20, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', padding: '9px 14px', borderRadius: 8, border: `1px solid ${T_BRAND}`, background: 'var(--dsw-alias-background-primary, Canvas)', boxShadow: '0 6px 20px rgba(0,0,0,.16)' } },
-            h('span', { style: { fontSize: 13, fontWeight: 500, color: T_TEXT } }, t('saveFirst')),
+          dirty && !readOnly ? h('div', { className: 'cb-save-bar' },
+            h('span', { style: { fontSize: 13, fontWeight: 500, color: T_TEXT, display: 'inline-flex', alignItems: 'center', gap: 8 } },
+              h('span', { style: { color: 'var(--cb-brand)', display: 'inline-flex' } }, h(Icon, { kind: 'info', size: 15 })),
+              t('saveFirst')),
             h('div', { style: { display: 'flex', gap: 8 } },
-              h('button', { type: 'button', disabled: busy, style: buttonStyle, onClick: () => { setDraft({ ...value }); setDirty(false); clearNotice(); setNetProbe(null) } }, t('discardChanges')),
-              h('button', { type: 'button', disabled: busy || !!action, style: primaryButtonStyle, onClick: save }, busy ? t('saving') : t('save')))) : null,
-          notice ? h('div', { role: noticeTone === 'error' ? 'alert' : 'status', 'aria-live': noticeTone === 'error' ? 'assertive' : 'polite', style: { position: 'fixed', right: 20, bottom: dirty && !readOnly ? 76 : 20, zIndex: 40, maxWidth: 'min(460px, calc(100vw - 40px))', maxHeight: 280, overflowY: 'auto', display: 'flex', alignItems: 'flex-start', gap: 10, padding: '9px 13px', borderRadius: 8, border: `1px solid ${noticeTone === 'error' ? 'rgba(220,38,38,.45)' : noticeTone === 'ok' ? 'rgba(22,163,74,.40)' : T_LINE_STRONG}`, background: 'var(--dsw-alias-background-primary, Canvas)', color: T_TEXT, boxShadow: '0 8px 24px rgba(0,0,0,.20)', fontSize: 12.5, lineHeight: 1.5, transition: 'bottom .15s ease-out' } },
+              h('button', { type: 'button', disabled: busy, className: 'cb-btn cb-btn-ghost', onClick: () => { setDraft({ ...value }); setDirty(false); clearNotice(); setNetProbe(null) } }, t('discardChanges')),
+              h('button', { type: 'button', disabled: busy || !!action, className: 'cb-btn cb-btn-primary', onClick: save }, busy ? t('saving') : t('save')))) : null,
+          notice ? h('div', {
+            role: noticeTone === 'error' ? 'alert' : 'status',
+            'aria-live': noticeTone === 'error' ? 'assertive' : 'polite',
+            className: `cb-toast cb-toast-${noticeTone}`,
+            style: { bottom: dirty && !readOnly ? 76 : 20 }
+          },
+            h('span', { style: { display: 'inline-flex', marginTop: 2, color: noticeTone === 'error' ? T_DANGER : noticeTone === 'ok' ? T_OK : 'var(--cb-brand)' } },
+              h(Icon, { kind: noticeTone === 'error' ? 'alert' : noticeTone === 'ok' ? 'check' : 'info', size: 15 })),
             h('span', { style: { flex: 1, overflowWrap: 'anywhere', whiteSpace: 'pre-line' } }, notice),
-            h('button', { type: 'button', 'aria-label': t('closeNotice'), onClick: clearNotice, style: { border: 0, background: 'transparent', color: T_MUTED, cursor: 'pointer', fontSize: 14, padding: '0 4px', lineHeight: 1.2 } }, '×')) : null,
-          h('footer', { style: { paddingTop: 10, borderTop: `1px solid ${T_LINE}`, fontSize: 11.5, color: T_MUTED } }, h(Notice, null, t('toolNote')))))
+            h('button', { type: 'button', className: 'cb-btn cb-btn-ghost cb-btn-sm', 'aria-label': t('closeNotice'), onClick: clearNotice, style: { minHeight: 22, padding: '0 6px', fontSize: 15 } }, '×')) : null,
+          h('footer', { className: 'cb-footer' },
+            h(Notice, null, t('toolNote')),
+            status?.timeoutMs ? h('span', { className: 'cb-num', style: { whiteSpace: 'nowrap' } }, translate(t, 'timeoutChip', { seconds: status.timeoutMs / 1000 })) : null)))
     }

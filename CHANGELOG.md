@@ -1,5 +1,22 @@
 # 更新记录 / Changelog
 
+## 3.0.0 - 2026-12-09
+
+### 前端视觉体系与信息架构全面重设计（精密现代桌面工作台风 · 第四轮审计视觉大版）
+- **构建期零依赖 CSS 分层模块化与现代设计令牌体系（`src/client/styles/{00-tokens,10-base,20-components,30-tabs}.css`、`scripts/{client-build-shared,build-client}.mjs`、`src/client/10-helpers.js`）**：
+  - 彻底取代原 107 行手写模板字符串与数百处重复内联样式对象，通过 `CLIENT_STYLE_PARTS` 与 `// @styles-block` 在构建期无损内联四层模块化 CSS（保持单文件零外部依赖自包含产物 `lib/client.js`）；
+  - 严格遵循现代 Web 设计与无障碍最佳实践：采用确定性 `@layer cb-tokens, cb-base, cb-components, cb-tabs, cb-utilities;` 级联层；基于 `color-mix(in oklab, ...)` 构建四级表面明暗阶梯（规避 Chromium 低色度 `oklch` 偏粉），原生通透适配 DSH 亮/暗双主题；支持 CN 科技蓝（`#2563eb`）与 INTL 沉稳靛青（`#0284c7` / `#0ea5e9`）双区域微色锚（穿透嵌套 `.cb-ui` 与 Switch 轨道联动）；提供 `@media (forced-colors: active)` 高对比度兜底与 `prefers-reduced-motion` 动画减弱支持；清理全部已废弃旧内联样式常量。
+- **壳层顶栏、原语与五大页签全面重设计（`src/client/{20-primitives,30-feedback,40-settings-shell,41-tab-connection,42-tab-models,43-tab-accounts,44-tab-usage,45-tab-logs,50-entry}.js`、`locales/cn.{zh,en}.json`）**：
+  - **顶栏与导航**：精绘矢量品牌 SVG 徽标 `.cb-brand-mark`、版本号胶囊 `.cb-version-tag`、CSS `::before` 伪元素地区色点切换器（不污染按钮文本 DOM）、伪元素激活指示线的现代 Tab 栏（彻底消除 1px 垂直溢出滚动条）、毛玻璃底浮 `.cb-save-bar` 与带状态图标 `.cb-toast`；
+  - **连接与行为**：精简首卡头并引入统一 `.cb-conn-env-bar`、移除重复 `cliCheckNote`、8 项开关按「对话与传输行为 / 账号自动化 / 诊断与样本采集」三分组排布、高级表单升级为桌面对称 2 列响应网格 `.cb-form-grid`（`<input>`/`<select>` 统一表面底色，且推理强度补齐 `item.name || item.id` 兜底）；
+  - **模型目录**：将 4 层堆叠筛选压缩为 2 层一体化 `.cb-toolbar`，表格启用 `container-type: inline-size`、粘性表头、右对齐等宽数字、窄屏 `min-width: 680px` 平滑横向滚动，以及停用行 `.cb-row-disabled` 变淡同时保持右侧开关列 `.cb-td-action` 清晰可点；
+  - **账号与额度**：外层改用 `.cb-section-plain` 根治 4 层套娃边框；新增首字母 `.cb-avatar` 徽标；将额度包明细归位至右侧 `.cb-credit-panel` 消除跨列视觉撕裂；未授权态左对齐；其他账号独立为 `.cb-acct-list-card` 且按钮主次分明；
+  - **Token 用量**：顶部筛选器去卡片化；构建带水平虚线网格、Y/X 轴刻度、键盘可聚焦柱条与自绘即时 Hover Tooltip（`.cb-chart-tip`）的矢量 SVG 趋势柱图；融合原重复的模型堆叠条与表格为单一可视化构成卡；升级 68×68 缓存命中环与零失败健康态卡片（同时补齐 `okCalls` 统计兜底）；
+  - **日志与嵌入式反馈**：6 按钮语义分组，日志条目升级为单容器 CSS Grid 等宽对齐列表；`IssueFeedback` 新增 `embedded` 属性彻底修复嵌入日志页时的双标题打架问题，并升级水平 3 级图例 `.cb-tier-legend` 与自定义拖拽上传区 `.cb-dropzone`；同步清理废弃的 `colCalls`/`perModelTitle` 词表键，保持零候选死键。
+- **测试现代化与亮暗双主题实机验收（`test/{v300-ui-redesign,accounts-ui,models-ui,v241-ui,v257-p1-perf-fixes}.test.js`）**：
+  - 按类名与行为语义现代化 4 处旧内联样式字面量断言，新增 `test/v300-ui-redesign.test.js` 覆盖构建期 CSS 令牌合约与壳层/5 大页签/嵌入式反馈无头渲染行为；
+  - 完成 1280px 亮色、暗色 + 国际版、720px 窄宽双轮实机浏览器可视化验收（0 JS 控制台报错），针对实机发现完成国际版色锚穿透、Tab 无垂直滚动条、窄屏表格横滚与跨内核下拉框箭头统一打磨。
+
 ## 2.8.1 - 2026-12-09
 
 ### 后端 P1 竞态死锁修复、流式背压内存优化与发布包体减重（代码审计第四轮 · 稳定性与工程版）

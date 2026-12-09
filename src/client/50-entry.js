@@ -94,7 +94,7 @@
       const visible = listed.length ? listed : regions.slice(0, 1)
       const current = visible.some(region => region.id === activeRegion) ? activeRegion : visible[0].id
       const regionSwitcher = h('div', { style: { display: 'inline-flex', alignItems: 'center', gap: 6 } },
-        h(Segmented, { ariaLabel: t('regionPicker'), value: current, onChange: setActiveRegion, options: visible.map(region => ({ value: region.id, label: t(region.id) })) }),
+        h(Segmented, { ariaLabel: t('regionPicker'), value: current, onChange: setActiveRegion, options: visible.map(region => ({ value: region.id, label: t(region.id), dotColor: region.id === 'intl' ? '#0284c7' : '#2563eb' })) }),
         h(Hint, { label: t('hintShow') }, t('regionNote')))
       return h('div', { className: 'cb-ui', style: { height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 } },
         ...visible.map(region => h('div', { key: region.id, hidden: current !== region.id, 'data-region': region.id, style: { display: current === region.id ? 'block' : 'none', flex: 1, minHeight: 0 } }, h(CodeBuddySettingsPage, { ...region.props, activeRegion: current === region.id, regionSwitcher }))))
