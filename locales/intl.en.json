@@ -6,7 +6,7 @@
   "accountGuideSteps": "1. Add an environment. 2. Prepare and run its command in a new PowerShell window. 3. Choose International Site, verify the identity, then exit after sign-in. 4. Select the entry and refresh models. 5. Select that account's model in the conversation (model names carry no account label). Authorize accounts separately; never copy credentials or send tokens with feedback.",
   "configDir": "Configuration directory (default: ~/.dsh-codebuddy-cli-intl)",
   "streamDetail": "Stream diagnostics: {reason} · phase {phase} · parse {stage} · frame {index}/{count} ({bytes} bytes) · init/results {inits}/{results} · last frame {frame} · termination {terminator} · close observed {closed} · deadline reached {deadline}.",
-  "responseDetail": "Result: {mode} · {reason} · {finals} final record(s) · type {type} · normalization {normalized}. {facts} {notice}Basic diagnostics contain no reply content.",
+  "responseDetail": "Result: {mode} · {reason} · {finals} final record(s) · type {type} · normalization {normalized}. {facts} {notice} Basic diagnostics contain no reply content.",
   "parseValid": "Valid structure",
   "parseIncomplete": "Unclosed JSON, possibly truncated",
   "parseSyntax": "CLI output is not valid JSON",
@@ -96,5 +96,6 @@
   "budgetEnvelope": "Text envelope",
   "budgetDetail": "Local size check: {stage} · {actual} / {limit} bytes; the request was refused before starting the CLI model invocation and was not submitted to the model.",
   "toolNote": "Models and image capabilities come from the current international CLI catalog; account permissions are enforced by the official service. Image requests use the CLI native image input. CLI business tools remain disabled and DSH executes tools.",
-  "accountDefaultEmpty": "The international build shows no default account: add an account, complete one sign-in in a new PowerShell window, then use it. Another region's record is never borrowed."
+  "accountDefaultEmpty": "The international build shows no default account: add an account, complete one sign-in in a new PowerShell window, then use it. Another region's record is never borrowed.",
+  "quotaRefreshAllNote": "Refreshes every signed-in account: each signed-in account is read once."
 }

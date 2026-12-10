@@ -1,6 +1,6 @@
     // 模型目录页签：独立管理本地筛选、排序与多选状态，避免输入搜索词触发其他页签重渲染
     const ModelsTab = React.memo(function ModelsTab({
-      active, t, catalog, hiddenList, action, dirty, readOnly, snapshotReady,
+      active, region = 'cn', t, catalog, hiddenList, action, dirty, readOnly, snapshotReady,
       mountedRef, setAction, clearNotice, postAction, refreshModels, showOk, showError
     }) {
       const [search, setSearch] = React.useState('')
@@ -85,7 +85,7 @@
       })
       const toggleSelectedModels = (enabled) => toggleModelBatch(selectedModels.map((item) => item.id), enabled)
 
-      return h(SettingsSection, { active: active ? 'models' : '', group: 'models', 'aria-label': t('models') },
+      return h(SettingsSection, { active: active ? 'models' : '', group: 'models', role: 'tabpanel', id: `cb-panel-${region}-models`, 'aria-labelledby': `cb-tab-${region}-models` },
         h(SectionHeading, {
           kind: 'models',
           actions: h('div', { style: { ...rowStyle, gap: 8, flexWrap: 'wrap' } },
@@ -109,7 +109,7 @@
                 ]
               }),
               h('input', { type: 'search', className: 'cb-input', value: search, onChange: (event) => setSearch(event.target.value), placeholder: t('searchModels'), 'aria-label': t('searchModels'), style: { flex: '1 1 180px', minWidth: 150, maxWidth: 320, minHeight: 28, fontSize: 12.5 } }),
-              h('div', { className: 'cb-seg' },
+              h('div', { role: 'group', 'aria-label': t('modelCapabilitiesAria'), className: 'cb-seg' },
                 h('button', { type: 'button', className: 'cb-seg-btn', 'aria-pressed': capImages, onClick: () => setCapImages((v) => !v) }, t('images')),
                 h('button', { type: 'button', className: 'cb-seg-btn', 'aria-pressed': capReasoning, onClick: () => setCapReasoning((v) => !v) }, t('efforts')),
                 h('button', { type: 'button', className: 'cb-seg-btn', 'aria-pressed': capLowMult, onClick: () => setCapLowMult((v) => !v) }, '≤1×'))),
@@ -141,8 +141,8 @@
                   else if (sortDir === 1) setSortDir(-1)
                   else { setSortKey(''); setSortDir(1) }
                 }
-                return h('th', { key, scope: 'col', className: numericCol ? 'cb-th-num' : undefined, 'aria-sort': activeSort ? (sortDir === 1 ? 'ascending' : 'descending') : 'none' },
-                  sortable ? h('button', { type: 'button', onClick: cycle, title: t('sortHint'), className: 'cb-btn cb-btn-ghost cb-btn-sm', style: { minHeight: 22, padding: '0 4px', fontSize: 11.5, color: activeSort ? T_TEXT : T_MUTED, fontWeight: activeSort ? 650 : 600 } },
+                return h('th', { key, scope: 'col', className: numericCol ? 'cb-th-num' : undefined, ...(sortable ? { 'aria-sort': activeSort ? (sortDir === 1 ? 'ascending' : 'descending') : 'none' } : {}) },
+                  sortable ? h('button', { type: 'button', onClick: cycle, title: t('sortHint'), className: 'cb-btn cb-btn-ghost cb-btn-sm', style: { minHeight: 24, padding: '0 4px', fontSize: 11.5, color: activeSort ? T_TEXT : T_MUTED, fontWeight: activeSort ? 650 : 600 } },
                     t(key), activeSort ? (sortDir === 1 ? ' ↑' : ' ↓') : '') : t(key))
               }),
               h('th', { scope: 'col', className: 'cb-th-num', style: { width: 62 } }, t('modelEnable')))),
@@ -177,7 +177,7 @@
               !shown.length ? h('tr', null, h('td', { colSpan: 8, style: { padding: 0 } }, h(EmptyState, {
                 icon: 'models',
                 title: t('noMatches'),
-                actionLabel: (search || modelStateFilter !== 'all' || capImages || capReasoning || capLowMult) ? t('clearSelection') : '',
+                actionLabel: (search || modelStateFilter !== 'all' || capImages || capReasoning || capLowMult) ? t('resetFilters') : '',
                 onAction: () => { setSearch(''); setModelStateFilter('all'); setCapImages(false); setCapReasoning(false); setCapLowMult(false) }
               }))) : null)))) : null,
         h('div', { style: { ...rowStyle, justifyContent: 'space-between', alignItems: 'center', gap: 12 } },

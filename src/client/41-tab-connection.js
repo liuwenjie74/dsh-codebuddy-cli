@@ -21,15 +21,11 @@
       const cliState = cliCheck?.state === 'available'
         ? translate(t, 'cliAvailable', { version: cliCheck.version })
         : cliCheck?.state === 'unavailable' ? translate(t, 'cliUnavailable', { code: cliCheck.code }) : t('notChecked')
+      // 先对路径执行操作系统用户名脱敏，再按长度截断，确保页面可见路径与悬停提示均不泄露本机用户名
+      const cliExecutableTitle = cliCheck?.path ? redactUserPath(cliCheck.path) : t('sizeUnknown')
       const cliExecutablePath = cliCheck?.path
-        ? (String(cliCheck.path).length > 38 ? '…' + String(cliCheck.path).slice(-36) : String(cliCheck.path))
+        ? (cliExecutableTitle.length > 38 ? '…' + cliExecutableTitle.slice(-36) : cliExecutableTitle)
         : t('sizeUnknown')
-      // 悬停 title 展示脱敏后的完整可执行路径，既便于确认安装位置又不泄露本机操作系统用户名
-      const cliExecutableTitle = cliCheck?.path
-        ? String(cliCheck.path)
-            .replace(/([A-Za-z]:\\Users\\)([^\\/\s"'<>|]+)/giu, '$1<user>')
-            .replace(/(\/(?:Users|home)\/)([^/\s"'<>|]+)/gu, '$1<user>')
-        : cliExecutablePath
       // 优先消费服务端下发的官方安装指引地址，安全回退按区域匹配
       const guideUrl = (typeof status?.installationGuide === 'string' && /^https:\/\//iu.test(status.installationGuide))
         ? status.installationGuide
@@ -48,7 +44,13 @@
         spellCheck: false, ...extra
       }))
 
-      return h(React.Fragment, null,
+      return h('div', {
+        role: 'tabpanel',
+        id: `cb-panel-${region}-connection`,
+        'aria-labelledby': `cb-tab-${region}-connection`,
+        hidden: !active,
+        style: { display: active ? 'grid' : 'none', gap: 18, minWidth: 0 }
+      },
         h(SettingsSection, { active: active ? 'connection' : '', group: 'connection', 'aria-label': t('quickSetup') },
           h(SectionHeading, {
             kind: 'connection',
@@ -85,10 +87,10 @@
                 ? translate(t, 'probeReachable', { ms: netProbe.elapsedMs ?? 0, status: netProbe.status || '-' })
                 : translate(t, netProbe.code === 'PROBE_TIMEOUT' ? 'probeTimeout' : 'probeUnreachable', { ms: netProbe.elapsedMs ?? 0 })),
               !netProbe.ok && netProbe.message ? h('span', { style: { color: T_MUTED } }, netProbe.message) : null),
-            netProbe.target ? h('code', { className: 'cb-mono', style: { fontSize: 11.5, color: T_MUTED } }, netProbe.target.replace(/^https?:\/\//u, '') + (netProbe.viaProxy ? ` via ${netProbe.viaProxy}` : '')) : null) : null,
+            netProbe.target ? h('code', { className: 'cb-mono', style: { fontSize: 11.5, color: T_MUTED } }, netProbe.target.replace(/^https?:\/\//u, '') + (netProbe.viaProxy ? ' ' + translate(t, 'viaProxy', { proxy: netProbe.viaProxy }) : '')) : null) : null,
           h('div', { className: 'cb-conn-meta-row' },
             h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' } },
-              translate(t, 'networkFacts', { proxy: status?.proxyUrl || status?.network?.proxy || t('unknown'), ca: status?.network?.caFile || t('unknown'), node: status?.network?.nodeMajor ?? '?' }),
+              translate(t, 'networkFacts', { proxy: status?.proxyUrl || status?.network?.proxy || t('notConfigured'), ca: status?.network?.caFile || t('notConfigured'), node: status?.network?.nodeMajor ?? '?' }),
               h(Hint, { label: t('hintShow') }, t('networkHint'))),
             h(SafeExternalLink, { href: guideUrl }, `${t('installationGuide')} ↗`)),
           region !== 'intl' ? h('details', { className: 'cb-details-card', open: catalog?.errorCode === 'CLI_LOGIN_REQUIRED' || lastCall?.errorCode === 'CLI_AUTH_REQUIRED' || undefined },

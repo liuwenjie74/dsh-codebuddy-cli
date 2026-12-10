@@ -20,7 +20,7 @@ Applies to both the China and International channels (China tool-image attachmen
 
 A standard tool result has `role: 'tool'`, a nonempty `toolCallId`, and a content array with `{ type: 'image', attachment: ImageAttachmentRef }`. DSH owns the bytes; a path or URL alone is insufficient. The adapter uses `attachments.readImageRequest`, preserving message role, call identity, text, image order and `isError`. A failed result may contain observable images without implying that the tool succeeded.
 
-Uploads and tool images share one budget: at most 5 retained images, each converted to ≤2 MiB and longest edge ≤1920; combined Base64 ≤8 MiB; total input budget ≤20 MiB (China) and ≤24 MiB (`image-jsonl` stream for International), with a 12 MiB envelope budget. DSH records older-image offloading; the adapter does not silently drop history. The selected model must declare image capability. Image bytes, Base64 and detailed failure replies are excluded from diagnostics for image histories.
+Uploads and tool images share one budget: at most 5 retained images, each converted to ≤2 MiB and longest edge ≤1920; combined Base64 ≤8 MiB; both China and International channels support a plaintext input budget ≤20 MiB and an `image-jsonl` image-stream budget ≤24 MiB, with a 12 MiB envelope budget. DSH records older-image offloading; the adapter does not silently drop history. The selected model must declare image capability. Image bytes, Base64 and detailed failure replies are excluded from diagnostics for image histories.
 
 ## Troubleshooting and validation
 

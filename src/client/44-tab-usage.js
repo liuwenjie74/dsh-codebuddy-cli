@@ -170,8 +170,6 @@
 
       const diagFmt = React.useMemo(() => formatDiagHelpers(t, region), [t, region])
       const { sizeValue, budgetNote, nativeNote, responseNote, regionProcessNote } = diagFmt
-      const cellStyle = { padding: '7px 8px', borderBottom: `1px solid ${T_LINE}`, textAlign: 'left', verticalAlign: 'top' }
-      const thCellStyle = { ...cellStyle, fontSize: 12, fontWeight: 500, color: T_MUTED }
 
       const exportCallsCsv = () => {
         try {
@@ -186,7 +184,7 @@
           })
           const safeCsvCell = (cell) => {
             const raw = String(cell ?? '')
-            return /^[=+\-@\t\r]/u.test(raw) ? `'${raw}` : raw
+            return /^(?:[\r\n]+|[\t\f\v ]*[=+\-@])/u.test(raw) ? `'${raw}` : raw
           }
           const quoted = (cell) => '"' + safeCsvCell(cell).replaceAll('"', '""') + '"'
           const csv = [header, ...rows].map((row) => row.map(quoted).join(',')).join('\n')
@@ -231,7 +229,7 @@
       const ringRadius = 26
       const ringCirc = 2 * Math.PI * ringRadius
 
-      return h('div', { style: { display: active ? 'grid' : 'none', gap: 16, minWidth: 0 }, 'aria-label': t('usage') },
+      return h('div', { role: 'tabpanel', id: `cb-panel-${region}-usage`, 'aria-labelledby': `cb-tab-${region}-usage`, hidden: !active, style: { display: active ? 'grid' : 'none', gap: 16, minWidth: 0 } },
         h('div', { style: { display: 'grid', gap: 8 } },
           h('div', { className: 'cb-usage-bar' },
             h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
@@ -322,7 +320,7 @@
                     [padT + plotH + 3, '0']
                   ]
                   const xTicks = n <= 1 ? [0] : n === 2 ? [0, 1] : [0, Math.floor((n - 1) / 2), n - 1]
-                  return h('svg', { viewBox: `0 0 ${vbW} ${vbH}`, width: '100%', height: 152, style: { display: 'block', overflow: 'visible' } },
+                  return h('svg', { role: 'img', 'aria-label': q?.bucketUnit === 'hour' ? t('usageTrendHourly') : t('usageTrendDaily'), viewBox: `0 0 ${vbW} ${vbH}`, width: '100%', height: 152, style: { display: 'block', overflow: 'visible' } },
                     ...[0, 0.5, 1].map((frac, gi) => h('line', {
                       key: 'g' + gi,
                       x1: padL, x2: vbW - padR,
@@ -348,7 +346,9 @@
                       })
                       return h('rect', {
                         key: b.key || idx,
-                        className: 'cb-chart-bar cb-bar-col',
+                        className: 'cb-chart-bar',
+                        role: 'button',
+                        'aria-label': tip,
                         x, y, width: barW, height: hPx, rx: val > 0 ? 3 : 1,
                         fill,
                         opacity: hoverBucketIdx === idx ? 1 : (val > 0 ? .84 : .32),
@@ -397,7 +397,7 @@
                         found && typeof found.multiplier === 'number' ? h(Chip, { tone: found.multiplier >= 2 ? 'warn' : 'plain' }, `×${found.multiplier}`) : null),
                       h('span', { className: 'cb-num', style: { color: T_MUTED, whiteSpace: 'nowrap', fontSize: 11.5 } },
                         `${row.calls ?? 0} ${t('usageCallsUnit')} · ${fmtNum(row.inputTokens ?? 0)} / ${fmtNum(cache)} / ${fmtNum(out)} (${fmtNum(tot)})`)),
-                    h('svg', { width: '100%', height: 7, viewBox: '0 0 100 7', preserveAspectRatio: 'none', style: { display: 'block', borderRadius: 4, background: 'var(--cb-bg-well)', overflow: 'hidden' } },
+                    h('svg', { role: 'img', 'aria-label': translate(t, 'usageModelBarTitle', { model: row.model, uncached, cache, out }), width: '100%', height: 7, viewBox: '0 0 100 7', preserveAspectRatio: 'none', style: { display: 'block', borderRadius: 4, background: 'var(--cb-bg-well)', overflow: 'hidden' } },
                       h('title', null, translate(t, 'usageModelBarTitle', { model: row.model, uncached, cache, out })),
                       wUncached > 0 ? h('rect', { x: 0, y: 0, width: wUncached, height: 7, fill: 'var(--cb-accent)' }) : null,
                       wCache > 0 ? h('rect', { x: wUncached, y: 0, width: wCache, height: 7, fill: '#0d9488' }) : null,
@@ -471,7 +471,7 @@
                       h('code', { className: 'cb-mono', style: { fontSize: 12.5, fontWeight: 600, color: T_TEXT, overflowWrap: 'anywhere' } }, failure.model || t('unknown'))),
                     h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
                       h('span', { className: 'cb-num', style: { fontSize: 12, color: T_MUTED } }, formatTime(failure.at)),
-                      failure.id ? h('button', { type: 'button', className: 'cb-btn cb-btn-sm cb-btn-ghost', onClick: async () => { try { await navigator.clipboard.writeText(failure.id); showOk(t('copied')) } catch { showError(t('actionFailed')) } } }, t('copyIdBtn')) : null)),
+                      failure.id ? h('button', { type: 'button', className: 'cb-btn cb-btn-sm cb-btn-ghost', onClick: async () => { try { await copyText(failure.id); showOk(t('copied')) } catch { showError(t('actionFailed')) } } }, t('copyIdBtn')) : null)),
                   failure.errorMessage ? h('div', { style: { fontSize: 13, color: T_TEXT, lineHeight: 1.5, overflowWrap: 'anywhere' } }, failure.errorMessage) : null,
                   failure.errorCode === 'CLI_TIMEOUT' && (failure.diagnostics?.cliInputBytes || failure.diagnostics?.promptBytes)
                     ? h('div', { style: { fontSize: 12, color: T_WARN, lineHeight: 1.45 } }, (() => {

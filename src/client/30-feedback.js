@@ -65,7 +65,11 @@
             if (mEnd) { matchedEndAfter = endIdx + mEnd[0].length; break }
             searchFrom = endIdx + 9
           }
-          if (matchedEndAfter === -1) { parts.push(text.slice(cursor)); break }
+          if (matchedEndAfter === -1) {
+            parts.push(text.slice(cursor, beginIdx), '[REDACTED_TRUNCATED_PRIVATE_KEY]')
+            replaced = true
+            break
+          }
           parts.push(text.slice(cursor, beginIdx), '[REDACTED_PRIVATE_KEY]')
           cursor = matchedEndAfter
           replaced = true
@@ -263,7 +267,7 @@
         pictures.forEach((item, i) => files.push({ name: `screenshots/context-${i + 1}.png`, data: item.bytes }))
         const notProvided = `${feedbackZh.feedbackNotProvided} / ${feedbackEn.feedbackNotProvided}`
         const sectionHeading = (key) => `${feedbackZh['feedbackHeading' + key]} / ${feedbackEn['feedbackHeading' + key]}`
-        files.push({ name: 'README.md', data: redact(`# ${feedbackZh.feedbackReportTitle} / ${feedbackEn.feedbackReportTitle}\n\n${feedbackZh.feedbackReportMeta} ${id} · ${at} · ${region}\n\n\nNothing is automatically uploaded.\n\n` + textKeys.map(key => `## ${sectionHeading(key)}\n\n${user[key] || notProvided}\n`).join('\n') + `\n## ${feedbackZh.feedbackReportLimitsTitle} / ${feedbackEn.feedbackReportLimitsTitle}\n\n` + gaps.map(x => '- ' + x).join('\n') + `\n\n${feedbackZh.feedbackReportDisclaimer} ${feedbackEn.feedbackReportDisclaimer}\n`) })
+        files.push({ name: 'README.md', data: redact(`# ${feedbackZh.feedbackReportTitle} / ${feedbackEn.feedbackReportTitle}\n\n${feedbackZh.feedbackReportMeta} ${id} · ${at} · ${region}\n\n\n${feedbackZh.feedbackReportNoUpload} / ${feedbackEn.feedbackReportNoUpload}\n\n` + textKeys.map(key => `## ${sectionHeading(key)}\n\n${user[key] || notProvided}\n`).join('\n') + `\n## ${feedbackZh.feedbackReportLimitsTitle} / ${feedbackEn.feedbackReportLimitsTitle}\n\n` + gaps.map(x => '- ' + x).join('\n') + `\n\n${feedbackZh.feedbackReportDisclaimer} ${feedbackEn.feedbackReportDisclaimer}\n`) })
         const manifest = { schemaVersion: 1, reportId: id, exportedAt: at, region, files: [] }
         for (const file of files) {
           const bytes = typeof file.data === 'string' ? encoder.encode(file.data) : file.data
@@ -342,8 +346,9 @@
         finally { if (mounted.current && sequence === logSequence.current) setLogLoading(false) }
       }
       React.useEffect(() => {
+        if (!active) { setLogLoading(false); return }
         const controller = typeof AbortController === 'function' ? new AbortController() : null
-        if (active && !localReport) void refresh(false, controller)
+        if (!localReport) void refresh(false, controller)
         return () => {
           logSequence.current++
           try { controller?.abort() } catch {}
@@ -533,7 +538,7 @@
               h(Icon, { kind: 'upload', size: 15 }),
               h('span', null, t('feedbackDropHint')),
               h('input', { type: 'file', multiple: true, required: true, accept: 'image/png,image/jpeg,image/webp', disabled: busy, onChange: choosePictures, 'aria-label': t('feedbackScreenshots') }))),
-          pictures.length ? h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 10 } }, ...pictures.map((item, i) => h('div', { key: item.url, className: 'cb-card', style: { padding: 10, display: 'grid', gap: 8 } }, h('a', { href: item.url, target: '_blank', rel: 'noreferrer' }, h('img', { src: item.url, alt: `Context ${i + 1}`, style: { width: '100%', maxHeight: 220, objectFit: 'contain', borderRadius: 4 } })), h('button', { type: 'button', disabled: busy, className: 'cb-btn cb-btn-sm cb-btn-danger-ghost', onClick: () => { invalidate(); setPictures(old => old.filter(x => x !== item)); URL.revokeObjectURL(item.url); urls.current.delete(item.url) } }, t('feedbackRemove'))))) : null),
+          pictures.length ? h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 10 } }, ...pictures.map((item, i) => h('div', { key: item.url, className: 'cb-card', style: { padding: 10, display: 'grid', gap: 8 } }, h('a', { href: item.url, target: '_blank', rel: 'noreferrer' }, h('img', { src: item.url, alt: translate(t, 'feedbackScreenshotAlt', { index: i + 1 }), style: { width: '100%', maxHeight: 220, objectFit: 'contain', borderRadius: 4 } })), h('button', { type: 'button', disabled: busy, className: 'cb-btn cb-btn-sm cb-btn-danger-ghost', onClick: () => { invalidate(); setPictures(old => old.filter(x => x !== item)); URL.revokeObjectURL(item.url); urls.current.delete(item.url) } }, t('feedbackRemove'))))) : null),
         h('details', { className: 'cb-details-card' },
           h('summary', { className: 'cb-details-summary' }, mark('recommended'), t('feedbackTierrecommended'), h('span', { style: { marginLeft: 'auto' } }, h(Chevron, { size: 13 }))),
           h('div', { className: 'cb-details-body', style: { paddingTop: 10, gap: 12 } }, ...['steps', 'expected', 'errorText', 'occurredAt', 'dshVersion', 'model', 'sessionId', 'diagnosticId', 'tool', 'context', 'frequency'].map(key => field(key, ['steps', 'expected', 'errorText', 'tool', 'context'].includes(key))))),
@@ -559,7 +564,7 @@
           h(Notice, null, t('feedbackPreviewNote')),
           h('h4', { className: 'cb-fb-block-title' }, t('feedbackGaps')),
           h('ul', { style: { margin: 0, paddingLeft: 18, fontSize: 12.5, display: 'grid', gap: 4 } }, ...prepared.gaps.map((gap, i) => h('li', { key: i, style: { overflowWrap: 'anywhere' } }, gap))),
-          h('details', { open: true, className: 'cb-details-card' }, h('summary', { className: 'cb-details-summary', style: { padding: '9px 12px', fontSize: 12.5 } }, t('feedbackFileList'), h('span', { style: { marginLeft: 'auto' } }, h(Chevron, { size: 12 }))), h('ul', { style: { margin: 0, padding: '8px 16px 12px 28px', display: 'grid', gap: 4 } }, ...prepared.manifest.files.map(file => h('li', { key: file.path, className: 'cb-mono', style: { overflowWrap: 'anywhere', fontSize: 11.5 } }, `${file.path} · ${file.bytes} bytes · SHA256 ${file.sha256}`)))),
+          h('details', { open: true, className: 'cb-details-card' }, h('summary', { className: 'cb-details-summary', style: { padding: '9px 12px', fontSize: 12.5 } }, t('feedbackFileList'), h('span', { style: { marginLeft: 'auto' } }, h(Chevron, { size: 12 }))), h('ul', { style: { margin: 0, padding: '8px 16px 12px 28px', display: 'grid', gap: 4 } }, ...prepared.manifest.files.map(file => h('li', { key: file.path, className: 'cb-mono', style: { overflowWrap: 'anywhere', fontSize: 11.5 } }, translate(t, 'feedbackFileItem', { path: file.path, bytes: file.bytes, sha: file.sha256 }))))),
           ...prepared.files.filter(file => typeof file.data === 'string').map(file => h('details', { key: file.name, className: 'cb-details-card' }, h('summary', { className: 'cb-details-summary', style: { padding: '9px 12px', fontSize: 12.5 } }, file.name, h('span', { style: { marginLeft: 'auto' } }, h(Chevron, { size: 12 }))), h('pre', { className: 'cb-input cb-mono', style: { margin: '0 12px 12px', padding: '8px 10px', width: 'auto', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', overflow: 'auto', maxHeight: 320, fontSize: 11.5 } }, file.data))),
           h('label', { style: { display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12.5 } }, h('input', { type: 'checkbox', checked: consent, disabled: busy, onChange: e => setConsent(e.target.checked) }), t('feedbackConsent')),
           h('button', { type: 'button', disabled: busy || !consent, className: 'cb-btn cb-btn-primary', style: { justifySelf: 'start' }, onClick: download }, t('feedbackDownload'))) : null)

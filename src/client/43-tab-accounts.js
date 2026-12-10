@@ -27,6 +27,7 @@
 
       const clearAccountUiCache = (id) => {
         if (!id) return
+        nextQuotaSeq(id)
         quotaAsked.current?.delete(id)
         setBalances((cur) => { if (!(id in cur)) return cur; const next = { ...cur }; delete next[id]; return next })
         setQuotaUrls((cur) => { if (!(id in cur)) return cur; const next = { ...cur }; delete next[id]; return next })
@@ -63,12 +64,14 @@
       React.useEffect(() => {
         if (!snapshotReady || activeRegion === false) return
         if (!active || !accountState) return
-        if (!quotaAsked.current) quotaAsked.current = new Set()
-        const rows = (region === 'intl' ? [] : [{ id: null, pathError: false }])
-          .concat((accountState.accounts || []).map((account) => ({ id: account.id, pathError: account.pathError === true })))
-        const pending = rows.filter((row) => !row.pathError && !quotaAsked.current.has(row.id || 'legacy'))
+        if (!quotaAsked.current) quotaAsked.current = new Map()
+        const defaultSigned = Boolean(accountState.defaultLogin?.present && accountState.defaultLogin?.code === '')
+        const rows = (region === 'intl' ? [] : [{ id: null, pathError: false, signedIn: defaultSigned }])
+          .concat((accountState.accounts || []).map((account) => ({ id: account.id, pathError: account.pathError === true, signedIn: account.credentialsPresent === true })))
+        // 凭据状态由未登录变为已登录后自动失效缓存并重新查询额度，避免卡在“无凭据”
+        const pending = rows.filter((row) => !row.pathError && (!quotaAsked.current.has(row.id || 'legacy') || quotaAsked.current.get(row.id || 'legacy') !== row.signedIn))
         if (!pending.length) return
-        for (const row of pending) quotaAsked.current.add(row.id || 'legacy')
+        for (const row of pending) quotaAsked.current.set(row.id || 'legacy', row.signedIn)
         loadBalances(pending)
       }, [snapshotReady, activeRegion, region, actionUrl, active, accountState])
 
@@ -132,7 +135,15 @@
           if (!response.ok || !isStatus(result)) { showError(t('actionFailed')); return }
           applyStatus(result)
           const row = (result.accounts?.accounts ?? []).find((item) => item.id === pendingAdd)
-          if (row?.credentialsPresent) { showOk(t('accountAdded')); setAddStep(''); setPendingAdd('') }
+          if (row?.credentialsPresent) {
+            const confirmedId = pendingAdd
+            clearAccountUiCache(confirmedId)
+            quotaAsked.current?.set(confirmedId, true)
+            void loadBalances([{ id: confirmedId, pathError: false }])
+            showOk(t('accountLoginConfirmed'))
+            setAddStep('')
+            setPendingAdd('')
+          }
           else showInfo(t('accountLoginNotYet'))
         } catch { if (mountedRef.current) showError(t('actionFailed')) } finally { if (mountedRef.current) setAction('') }
       }
@@ -231,7 +242,7 @@
         const accountId = key === 'legacy' ? null : key
         const safeOfficialHome = typeof bal?.officialHome === 'string' && /^https:\/\//iu.test(bal.officialHome) ? bal.officialHome : officialHome
         const official = h(SafeExternalLink, { href: safeOfficialHome, style: { fontSize: 12, whiteSpace: 'nowrap' } }, `${t('openHome')} ↗`)
-        if (!bal) return h('div', { className: 'cb-credit-panel', 'aria-label': t('quotaLoading') },
+        if (!bal) return h('div', { className: 'cb-credit-panel', role: 'status', 'aria-label': t('quotaLoading') },
           h(Skeleton, { height: 26 }),
           h(Skeleton, { height: 8, width: '72%' }))
         if (!bal.available) {
@@ -248,7 +259,7 @@
               h('code', { className: 'cb-input cb-mono', style: { padding: '6px 8px', overflowWrap: 'anywhere', fontSize: 11.5 } }, url),
               foreignLink ? h('span', { style: { fontSize: 11.5, color: T_WARN } }, t('quotaAuthForeignRegion')) : null,
               h('div', { style: rowStyle },
-                h('button', { type: 'button', disabled: qBusy, className: 'cb-btn cb-btn-sm', onClick: async () => { try { await navigator.clipboard.writeText(url); showOk(t('copied')) } catch { showError(t('quotaFailed')) } } }, t('copyAuthLink')),
+                h('button', { type: 'button', disabled: qBusy, className: 'cb-btn cb-btn-sm', onClick: async () => { try { await copyText(url); showOk(t('copied')) } catch { showError(t('actionFailed')) } } }, t('copyAuthLink')),
                 h('button', { type: 'button', disabled: qBusy, className: 'cb-btn cb-btn-sm', onClick: () => quotaAction('quotaPoll', accountId) }, qBusy ? t('saving') : t('quotaCompleteAuth')))) : null,
             h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, width: '100%', flexWrap: 'wrap' } },
               url ? null : h('button', { type: 'button', disabled: qBusy, className: 'cb-btn cb-btn-sm', onClick: () => quotaAction('quotaStart', accountId) }, qBusy ? t('saving') : t('quotaAuthorize')),
@@ -283,7 +294,7 @@
         ? h('span', { style: { fontSize: 12, color: T_MUTED } }, translate(t, 'lastUsed', { time: formatTime(account.lastUsedAt) }))
         : null
       const copyLoginCommand = async (command) => {
-        try { await navigator.clipboard.writeText(command); showOk(t('copiedLoginCommand')) } catch { showInfo(t('loginHelp')) }
+        try { await copyText(command); showOk(t('copiedLoginCommand')) } catch { showInfo(t('loginHelp')) }
       }
 
       const accountRows = Array.isArray(accountState.accounts) ? accountState.accounts : []
@@ -490,7 +501,7 @@
       }
 
       const currentDisplayName = (currentIdentity?.present && currentIdentityCode === '' && currentIdentity.nickname) ? currentIdentity.nickname : currentLabel
-      return h(SettingsSection, { active: active ? 'accounts' : '', group: 'accounts', className: 'cb-section-plain', 'aria-label': t('accountsTitle') },
+      return h(SettingsSection, { active: active ? 'accounts' : '', group: 'accounts', className: 'cb-section-plain', role: 'tabpanel', id: `cb-panel-${region}-accounts`, 'aria-labelledby': `cb-tab-${region}-accounts` },
         h('div', { style: { display: 'grid', gap: 4 } },
           h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
             h('span', { className: 'cb-card-hd-icon' }, h(Icon, { kind: 'accounts', size: 14 })),

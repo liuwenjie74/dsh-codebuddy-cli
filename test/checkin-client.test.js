@@ -178,6 +178,6 @@ test('client UI keeps only bottom-right toast pop-up and formats named per-accou
   const clientSrc = readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8')
   assert.ok(!clientSrc.includes("notice ? h('div', { role: 'status', 'aria-live': 'polite', style: { padding: '0 4px'"), 'duplicate top inline notice banner must be removed')
   assert.ok(clientSrc.includes("const accountDisplayName = (key) =>"), 'runMaintenance should resolve per-account display names')
-  assert.ok(clientSrc.includes('setNoticeSeq((n) => n + 1)'), 'toast helpers should bump noticeSeq so repeated clicks always pop up and reset timer')
+  assert.ok(clientSrc.includes('seq: old.seq + 1') && clientSrc.includes('[notice, noticeTone, noticeSeq, clearNotice]'), 'toast helpers should bump noticeSeq/seq so repeated clicks always pop up and reset timer')
   assert.ok(!clientSrc.includes('toastDismissed'), 'dead toastDismissed state should be removed')
 })

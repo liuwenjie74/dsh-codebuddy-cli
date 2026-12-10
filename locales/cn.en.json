@@ -157,7 +157,7 @@
   "navmodels": "Models",
   "navusage": "Token usage",
   "networkFacts": "Network: proxy {proxy} · custom CA {ca} · Node {node}",
-  "networkHint": "Shows this region's configured proxyUrl first, falling back to inherited process variables (HTTPS_PROXY / https_proxy / HTTP_PROXY / ALL_PROXY). From Node 24 on, built-in fetch also requires NODE_USE_ENV_PROXY=1 for env proxies. Custom CA comes from NODE_EXTRA_CA_CERTS (PEM file set before DSH starts). \"unknown\" means no proxy is configured and requests go direct.",
+  "networkHint": "Shows this region's configured proxyUrl first, falling back to inherited process variables (HTTPS_PROXY / https_proxy / HTTP_PROXY / ALL_PROXY). From Node 24 on, built-in fetch also requires NODE_USE_ENV_PROXY=1 for env proxies. Custom CA comes from NODE_EXTRA_CA_CERTS (PEM file set before DSH starts). \"None\" means no proxy is configured and requests go direct.",
   "noEffort": "Model default",
   "noMatches": "No matching models.",
   "noMatchingLogs": "No matching log entries.",
@@ -379,5 +379,13 @@
   "switchGroupAutomation": "Account automation",
   "switchGroupDiagnostics": "Diagnostics & sampling",
   "usageAllHealthy": "Zero failures in this range",
-  "feedbackDropHint": "Click to choose or drop files here"
+  "feedbackDropHint": "Click to choose or drop files here",
+  "notConfigured": "None",
+  "accountLoginConfirmed": "Account sign-in confirmed. Refreshing credits…",
+  "resetFilters": "Reset filters",
+  "logsLoadFailed": "Failed to load logs. Please retry.",
+  "viaProxy": "via {proxy}",
+  "modelCapabilitiesAria": "Filter by model capabilities",
+  "feedbackScreenshotAlt": "Context screenshot {index}",
+  "feedbackFileItem": "{path} · {bytes} bytes · SHA256 {sha}"
 }

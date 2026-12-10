@@ -157,7 +157,7 @@
   "navmodels": "模型目录",
   "navusage": "Token 用量",
   "networkFacts": "网络：代理 {proxy} · 自定义 CA {ca} · Node {node}",
-  "networkHint": "此处优先显示当前区域配置的代理（proxyUrl），未配置时显示当前进程继承的环境变量值（HTTPS_PROXY / https_proxy / HTTP_PROXY / ALL_PROXY）；Node 24 起内置 fetch 还需 NODE_USE_ENV_PROXY=1 才会走环境变量代理。自定义 CA 来自 NODE_EXTRA_CA_CERTS，必须指向 PEM 文件且在启动 DSH 之前设置。显示「未知」表示未配置代理，出站请求将直连。",
+  "networkHint": "此处优先显示当前区域配置的代理（proxyUrl），未配置时显示当前进程继承的环境变量值（HTTPS_PROXY / https_proxy / HTTP_PROXY / ALL_PROXY）；Node 24 起内置 fetch 还需 NODE_USE_ENV_PROXY=1 才会走环境变量代理。自定义 CA 来自 NODE_EXTRA_CA_CERTS，必须指向 PEM 文件且在启动 DSH 之前设置。显示「未配置」表示未配置代理，出站请求将直连。",
   "noEffort": "模型默认",
   "noMatches": "没有匹配的模型。",
   "noMatchingLogs": "没有匹配的日志记录。",
@@ -379,5 +379,13 @@
   "switchGroupAutomation": "账号自动化",
   "switchGroupDiagnostics": "诊断与样本采集",
   "usageAllHealthy": "当前范围内零失败，调用运行正常",
-  "feedbackDropHint": "点击选择文件或拖拽到此处"
+  "feedbackDropHint": "点击选择文件或拖拽到此处",
+  "notConfigured": "未配置",
+  "accountLoginConfirmed": "已确认账号登录，正在刷新额度…",
+  "resetFilters": "重置筛选",
+  "logsLoadFailed": "日志加载失败，请点击重试。",
+  "viaProxy": "经由 {proxy}",
+  "modelCapabilitiesAria": "模型能力筛选",
+  "feedbackScreenshotAlt": "问题上下文截图 {index}",
+  "feedbackFileItem": "{path} · {bytes} 字节 · SHA256 {sha}"
 }

@@ -1,5 +1,28 @@
 # 更新记录 / Changelog
 
+## 3.0.2 - 2026-12-10
+
+### 前端 CSS 级联防御、无障碍交互、账号与日志修复及工程文档同步（第五轮审计 · 前端与工程全量修复）
+- **CSS 级联隔离与高对比度/窄屏响应式打磨（`src/client/styles/{00-tokens,10-base,20-components,30-tabs}.css`）**：
+  - 移除自定义样式中的 `@layer` 分层包装，使 `.cb-ui ...` 规则保留正常非分层级联优先级，避免未分层宿主样式覆盖控件外观；
+  - 将输入框 `:focus-visible` 的 `outline: none` 升级为 `outline: 2px solid transparent`，将 `.cb-tab[aria-selected="true"]::after` 激活线改为 `border-bottom-color`，并为 `.cb-dropzone:focus-within` 与 `Switch` 轨道/滑块边框补齐 Forced Colors 高对比度可见轮廓；
+  - 限定 `.cb-ui .cb-section > .cb-card-hd` 直接子元素负边距并增加顶部圆角防溢出，为模型表补齐 `@container (max-width: 720px)` 响应规则，将日志行摘要断点提前至 `@media (max-width: 900px)` 并为 `.cb-chip` 增加省略截断，5 格指标条奇数末项增加 `grid-column: 1 / -1`、`.cb-toast-with-bar` 在 `@media (max-width: 640px)` 上移防遮挡保存条；清理 `--cb-bg-page`、`--cb-subtle`、`--cb-hover`、`--cb-radius-lg`、`.cb-metric-sub`、`opacity: 1 !important` 等死样式。
+- **壳层无障碍语义、Toast 原子状态与路径/剪贴板加固（`src/client/{10-helpers,20-primitives,40-settings-shell,41-tab-connection}.js`）**：
+  - `10-helpers.js` 为 `formatTime` 补齐 `Number.isNaN(d.getTime())` 兜底，新增 `redactUserPath()`（连接页 `cliCheck.path` 展示与 tooltip 前置脱敏本机用户名）与带 `textarea + execCommand('copy')` 降级的 `copyText()`，清理死常量 `T_BRAND`；
+  - `20-primitives.js` 移除顶层影子常量 `groups`，升级 `Hint` 为暗色安全变量（`--cb-bg-elevated` / `--cb-text` / `--cb-border-strong` / `--cb-shadow-float`）、绑定 `id`/`aria-controls`/`role="tooltip"`、增加 120ms 移出延迟与二次点击关闭；
+  - `40-settings-shell.js` 将 `<nav role="tablist">` 改为 `<div role="tablist">` 并为全部 5 组 `tab` / `tabpanel` 配对 `id`、`aria-controls`、`aria-labelledby` 与 `hidden`；常驻挂载 `aria-live` 通知容器、将关闭按钮命中区扩至 `minHeight: 24`；将 Toast 文本、语义色与递增序号收敛为单一原子 `toast` 状态，消除异步回调撕裂，并使 `error` / 多行 / 长错误消息保持常驻直至手动关闭；
+  - `41-tab-connection.js` 将未配置代理文本从 `unknown` 修正为 `notConfigured`（中文「未配置」），`via` 改为 `viaProxy`。
+- **模型、账号、用量、日志与嵌入式反馈功能修复（`src/client/{30-feedback,42-tab-models,43-tab-accounts,44-tab-usage,45-tab-logs}.js`）**：
+  - `30-feedback.js` 修复截断 PEM 私钥（缺失 `-----END`）脱敏漏报为 `[REDACTED_TRUNCATED_PRIVATE_KEY]`，非激活态同步重置 `logLoading`，并将截图 `alt`、文件清单项与「不上传报告」说明纳入双语词表；
+  - `42-tab-models.js` 能力筛选组补齐 `role="group"` 与 `aria-label`，移除不可排序列的无效 `aria-sort`，排序按钮触控高度升至 `minHeight: 24`，空状态重置按钮统一复用 `t('resetFilters')`；
+  - `43-tab-accounts.js` `clearAccountUiCache` 同步递增 `nextQuotaSeq(id)`、`quotaAsked` 改为绑定登录状态的 `Map`，`confirmAccountLogin` 清理缓存后立即重载额度并弹出 `t('accountLoginConfirmed')`；复制授权链接失败改为显式 `showError`，加载骨架屏添加 `role="status"`；
+  - `44-tab-usage.js` 硬化 `safeCsvCell` 防护换行/前导空白注入公式，为趋势图与模型柱图补齐 SVG `role="img"` / `aria-label` 与柱条 `role="button"`/`aria-label`，清理死样式常量 `cellStyle`/`thCellStyle`/`cb-bar-col`；
+  - `45-tab-logs.js` 为诊断列表首屏加载失败增加 `logLoadError` 显式告警与重试按钮（不再静默展示空列表），移除死 `preview` 分支与展开「查看日志」时的重复 `GET` 请求。
+- **双语词表、工程脚本、文档对齐与回归测试（`locales/*.json`、`scripts/{check-locales,release}.mjs`、`README*.md`、`docs/cn/TOOL_COMPATIBILITY*.md`、`test/v302-ui-a11y-engineering.test.js`）**：
+  - 补全 `locales/{cn,intl,feedback}.{zh,en}.json` 新增词条并修复 `intl.en.json` `{notice} Basic` 空格缺失与 `networkHint` 文案；`scripts/check-locales.mjs` 支持多行查表对象校验；`scripts/release.mjs` `--local-release` 同步发布/替换 `SHA256SUMS-${target}.txt`；
+  - 对齐中英文 `README` 与工具适配文档的双区域预算（20 MiB 文本 / 24 MiB `image-jsonl` 图片流）与用量看板描述；
+  - 新增 `test/v302-ui-a11y-engineering.test.js`（5 组测试），并按新实现同步 `test/{v300-ui-redesign,hint,v271-backend-hardening,checkin-client}.test.js` 断言。
+
 ## 3.0.1 - 2026-12-10
 
 ### 后端安全纵深、网络代理与多账号状态机加固版（第五轮审计 · 后端全量修复）

@@ -101,5 +101,6 @@
   "feedbackReportTitle": "Issue report",
   "feedbackReportMeta": "Report",
   "feedbackReportLimitsTitle": "Evidence limits",
+  "feedbackReportNoUpload": "This bundle is created locally; nothing is automatically uploaded.",
   "feedbackReportDisclaimer": "The diagnostic event is matched only by the exact ID. Other calls are not proof of the same failure. Cancellation and image offload are control events, not necessarily product failures. No login credentials, account labels, login commands, proxy configuration or original image paths are read. Text redaction is limited; inspect every file and screenshot before sharing. Screenshot pixels and manually supplied conversation exports may contain private content. This report does not guarantee a root cause or a complete historical record."
 }

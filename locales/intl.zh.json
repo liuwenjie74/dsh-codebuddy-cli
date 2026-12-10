@@ -96,5 +96,6 @@
   "budgetEnvelope": "文字封装",
   "budgetDetail": "本机大小检查：{stage} · {actual} / {limit} 字节；请求在启动 CLI 模型调用前被拒绝，未提交给模型。",
   "toolNote": "模型目录和图片能力以当前国际 CLI 返回结果为准，账号权限由官方判断。图片请求经 CLI 原生图片输入；CLI 业务工具仍关闭，DSH 负责执行工具。",
-  "accountDefaultEmpty": "国际版不显示默认账号：请新增一个账号，在新的 PowerShell 窗口中完成一次登录后再使用；国际版不会借用另一区域的登录记录。"
+  "accountDefaultEmpty": "国际版不显示默认账号：请新增一个账号，在新的 PowerShell 窗口中完成一次登录后再使用；国际版不会借用另一区域的登录记录。",
+  "quotaRefreshAllNote": "刷新所有已登录独立账号的额度：每个已登录账号各读一次。"
 }

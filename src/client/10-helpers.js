@@ -15,7 +15,42 @@
       return t(key).replace(/\{(\w+)\}/gu, (_, name) => String(values[name] ?? ''))
     }
     function formatTime(value) {
-      try { return new Date(value).toLocaleString() } catch { return String(value) }
+      try {
+        const d = new Date(value)
+        return Number.isNaN(d.getTime()) ? String(value ?? '') : d.toLocaleString()
+      } catch {
+        return String(value ?? '')
+      }
+    }
+    function redactUserPath(value) {
+      return String(value ?? '')
+        .replace(/([A-Za-z]:\\{1,2}Users\\{1,2})([^\\/\s"'<>|]+)/giu, '$1<user>')
+        .replace(/(\/(?:Users|home)\/)([^/\s"'<>|]+)/gu, '$1<user>')
+    }
+    async function copyText(text) {
+      const value = String(text ?? '')
+      if (typeof navigator !== 'undefined' && typeof navigator.clipboard?.writeText === 'function') {
+        try { await navigator.clipboard.writeText(value); return } catch { /* 降级到 execCommand */ }
+      }
+      if (typeof document === 'undefined' || !document.createElement || !document.body) {
+        throw new Error('clipboard-unavailable')
+      }
+      const area = document.createElement('textarea')
+      area.value = value
+      area.setAttribute('readonly', '')
+      area.style.position = 'fixed'
+      area.style.left = '-9999px'
+      area.style.top = '0'
+      area.style.opacity = '0'
+      document.body.appendChild(area)
+      try {
+        area.focus()
+        area.select()
+        const ok = typeof document.execCommand === 'function' && document.execCommand('copy')
+        if (!ok) throw new Error('copy-failed')
+      } finally {
+        area.remove()
+      }
     }
     function isStatus(value) {
       return !!value && typeof value === 'object' && typeof value.activeCalls === 'number'
@@ -28,9 +63,6 @@
     const T_MUTED = 'var(--dsw-alias-label-secondary, #71717a)'
     const T_LINE = 'var(--dsw-alias-border-primary, rgba(128,128,128,.22))'
     const T_LINE_STRONG = 'var(--dsw-alias-border-primary, rgba(128,128,128,.34))'
-    // 单一主强调色与宿主 --dsw-alias-brand-primary 解耦：
-    // DSH 暗色主题下该宿主变量为纯白 #fff，直接绑定会导致主按钮白底白字、Switch 白轨白钮及趋势图全白。
-    const T_BRAND = '#2563eb'
     const T_OK = 'var(--dsw-alias-status-success, #16a34a)'
     const T_WARN = 'var(--dsw-alias-status-warning, #d97706)'
     const T_DANGER = 'var(--dsw-alias-status-danger, #dc2626)'

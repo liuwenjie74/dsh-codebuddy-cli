@@ -101,5 +101,6 @@
   "feedbackReportTitle": "CodeBuddy 问题反馈",
   "feedbackReportMeta": "报告",
   "feedbackReportLimitsTitle": "证据边界",
+  "feedbackReportNoUpload": "本取证包完全在本地生成，不会自动上传。",
   "feedbackReportDisclaimer": "诊断事件仅按精确 ID 匹配，其他调用不能作为同一次故障的依据；取消与图片卸载属于控制事件，不一定代表产品故障。包内不采集登录凭据、账号备注、登录命令、代理配置或原始图片路径。文本脱敏能力有限，请在分享前逐一检查截图与补充材料；此报告不保证能独立定位根因或还原全部历史。"
 }

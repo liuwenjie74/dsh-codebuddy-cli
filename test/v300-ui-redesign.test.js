@@ -185,7 +185,8 @@ test('v3.0.0 构建期 CSS 分层模块化与 Modern Web Guidance 设计令牌�
   const assembled = await assembleClientBundle()
   assert.equal(assembled, clientSource, 'lib/client.js 必须与源码构建产物字节一致')
 
-  assert.ok(clientSource.includes('@layer cb-tokens, cb-base, cb-components, cb-tabs, cb-utilities;'), 'CSS 必须采用有序 @layer 管理优先级')
+  assert.equal(clientSource.includes('@layer '), false, 'CSS 不得包裹在 @layer 中，防止被未分层宿主样式击穿')
+  assert.ok(clientSource.includes('.cb-ui .cb-btn'), 'CSS 必须通过 .cb-ui 作用域与物理拼接顺序管理级联')
   assert.ok(clientSource.includes('color-mix(in oklab'), '中性灰表面阶梯必须使用 color-mix(in oklab, ...)')
   assert.equal(clientSource.includes('color-mix(in oklch'), false, '禁止使用 oklch 混合中性灰避免低色度偏粉')
   assert.match(clientSource, /\[data-region=\\?"intl\\?"\]/u, 'CSS 必须提供国际版差异化区域微色锚')

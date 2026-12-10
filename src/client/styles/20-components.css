@@ -1,4 +1,3 @@
-@layer cb-components {
   /* 页面主容器与顶栏 */
   .cb-ui .cb-shell {
     height: 100%;
@@ -117,9 +116,8 @@
     left: 10px;
     right: 10px;
     bottom: 0;
-    height: 2px;
-    border-radius: 2px 2px 0 0;
-    background-color: transparent;
+    height: 0;
+    border-bottom: 2px solid transparent;
   }
 
   .cb-ui .cb-tab:hover:not(:disabled):not([aria-selected="true"]) {
@@ -133,7 +131,7 @@
   }
 
   .cb-ui .cb-tab[aria-selected="true"]::after {
-    background-color: var(--cb-brand);
+    border-bottom-color: var(--cb-brand);
   }
 
   .cb-ui .cb-tab-badge {
@@ -231,7 +229,6 @@
   }
 
   .cb-ui .cb-card-hd {
-    margin: -16px -18px 0;
     padding: 12px 18px;
     display: flex;
     align-items: center;
@@ -242,7 +239,12 @@
     letter-spacing: -.012em;
     color: var(--cb-text);
     border-bottom: 1px solid var(--cb-border-subtle);
+    border-radius: calc(var(--cb-radius-md) - 1px) calc(var(--cb-radius-md) - 1px) 0 0;
     background-color: color-mix(in oklab, var(--cb-bg-elevated) 55%, transparent);
+  }
+
+  .cb-ui .cb-section > .cb-card-hd {
+    margin: -16px -18px 0;
   }
 
   .cb-ui .cb-card-hd-icon {
@@ -352,14 +354,6 @@
     white-space: nowrap;
   }
 
-  .cb-ui .cb-metric-sub {
-    font-size: 11.5px;
-    color: var(--cb-muted);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   /* 行栈与分组标签 */
   .cb-ui .cb-stack-rows > *:first-child {
     border-top: none;
@@ -399,6 +393,17 @@
     border: 1px solid var(--cb-border);
     border-radius: var(--cb-radius-md);
     background-color: var(--cb-bg-elevated);
+  }
+
+  @container (max-width: 720px) {
+    .cb-ui .cb-table {
+      min-width: 620px;
+    }
+    .cb-ui .cb-table thead th,
+    .cb-ui .cb-table tbody td {
+      padding: 8px 9px;
+      font-size: 12px;
+    }
   }
 
   .cb-ui .cb-table {
@@ -555,10 +560,16 @@
     text-align: center;
   }
 
-  .cb-ui .cb-dropzone:hover {
+  .cb-ui .cb-dropzone:hover,
+  .cb-ui .cb-dropzone:focus-within {
     border-color: var(--cb-brand);
     background-color: var(--cb-brand-soft);
     color: var(--cb-text);
+  }
+
+  .cb-ui .cb-dropzone:focus-within {
+    outline: 2px solid var(--cb-brand);
+    outline-offset: 2px;
   }
 
   .cb-ui .cb-dropzone input[type="file"] {
@@ -621,5 +632,10 @@
     .cb-ui .cb-metric-item:nth-child(-n+2) {
       border-top: none;
     }
+    .cb-ui .cb-metric-item:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+    .cb-ui .cb-toast-with-bar {
+      transform: translateY(-42px);
+    }
   }
-}

@@ -21,9 +21,10 @@
       const [captureBusy, setCaptureBusy] = React.useState(false)
       const [prefBusyKey, setPrefBusyKey] = React.useState('')
       const prefBusy = Boolean(prefBusyKey)
-      const [notice, setNotice] = React.useState('')
-      const [noticeTone, setNoticeTone] = React.useState('info')
-      const [noticeSeq, setNoticeSeq] = React.useState(0)
+      const [toast, setToast] = React.useState({ text: '', tone: 'info', seq: 0 })
+      const notice = toast.text
+      const noticeTone = toast.tone
+      const noticeSeq = toast.seq
       const [status, setStatus] = React.useState()
       const [checking, setChecking] = React.useState(false)
       const [netProbeBusy, setNetProbeBusy] = React.useState(false)
@@ -42,10 +43,11 @@
       const triggerPollRef = React.useRef(null)
       const tabRefs = React.useRef({})
 
-      const showOk = React.useCallback((msg) => { setNoticeTone('ok'); setNotice(msg); setNoticeSeq((n) => n + 1) }, [])
-      const showError = React.useCallback((msg) => { setNoticeTone('error'); setNotice(msg); setNoticeSeq((n) => n + 1) }, [])
-      const showInfo = React.useCallback((msg) => { setNoticeTone('info'); setNotice(msg); setNoticeSeq((n) => n + 1) }, [])
-      const clearNotice = React.useCallback(() => { setNoticeTone('info'); setNotice('') }, [])
+      // 单一状态对象原子更新文本、语义色与序号，杜绝异步批处理撕裂并触发 useEffect 误重置 tone
+      const showOk = React.useCallback((msg) => setToast((old) => ({ text: msg, tone: 'ok', seq: old.seq + 1 })), [])
+      const showError = React.useCallback((msg) => setToast((old) => ({ text: msg, tone: 'error', seq: old.seq + 1 })), [])
+      const showInfo = React.useCallback((msg) => setToast((old) => ({ text: msg, tone: 'info', seq: old.seq + 1 })), [])
+      const clearNotice = React.useCallback(() => setToast((old) => ({ text: '', tone: 'info', seq: old.seq })), [])
 
       // 对 /status 轮询与操作回包做摘要去重，内容未变时跳过 setStatus 避免无意义重绘
       const applyStatus = React.useCallback((next) => {
@@ -182,11 +184,12 @@
 
       const saveRef = React.useRef(null)
       React.useEffect(() => {
-        if (!notice) { setNoticeTone('info'); return }
-        if (notice.includes('\n') || notice.length > 48) return
+        if (!notice) return
+        // 错误类通知保持常驻直到用户主动关闭，避免短错误在阅读或复制前自动消失
+        if (noticeTone === 'error' || notice.includes('\n') || notice.length > 48) return
         const timer = setTimeout(() => { clearNotice() }, 4500)
         return () => clearTimeout(timer)
-      }, [notice, noticeSeq, clearNotice])
+      }, [notice, noticeTone, noticeSeq, clearNotice])
 
       React.useEffect(() => {
         if (props.activeRegion === false || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return
@@ -414,7 +417,7 @@
       }, [netProbeBusy, action, actionUrl, draft.proxyUrl, clearNotice, fetchBounded, t])
 
       const copyLogin = React.useCallback(async () => {
-        try { await navigator.clipboard.writeText(status?.loginCommand || ''); showOk(t('copiedLoginCommand')) }
+        try { await copyText(status?.loginCommand || ''); showOk(t('copiedLoginCommand')) }
         catch { showInfo(t('loginHelp')) }
       }, [status?.loginCommand, showOk, showInfo, t])
 
@@ -483,7 +486,7 @@
             h('div', { className: 'cb-header-meta' },
               status?.activeCalls > 0 ? h(Chip, { tone: 'ok', dot: true }, translate(t, 'active', { count: status.activeCalls })) : null,
               props.regionSwitcher ?? null)),
-          h('nav', {
+          h('div', {
             role: 'tablist',
             className: 'cb-tabs',
             'aria-label': t('pageSections'),
@@ -509,11 +512,13 @@
                 : group === 'usage' && status?.usage?.calls ? String(status.usage.calls) : null
               return h('button', {
                 key: group,
+                id: `cb-tab-${region}-${group}`,
                 ref: (el) => { if (tabRefs.current) tabRefs.current[group] = el },
                 type: 'button',
                 role: 'tab',
                 className: 'cb-tab',
                 'aria-selected': activeSection === group,
+                'aria-controls': `cb-panel-${region}-${group}`,
                 tabIndex: activeSection === group ? 0 : -1,
                 onClick: () => setActiveSection(group)
               },
@@ -529,7 +534,7 @@
             onRotationChange, guidance
           }),
           h(ModelsTab, {
-            active: activeSection === 'models', t, catalog: status?.catalog, hiddenList: status?.modelPreferences?.hidden,
+            active: activeSection === 'models', region, t, catalog: status?.catalog, hiddenList: status?.modelPreferences?.hidden,
             action, dirty, readOnly, snapshotReady, mountedRef, setAction, clearNotice, postAction, refreshModels,
             showOk, showError
           }),
@@ -560,16 +565,19 @@
             h('div', { style: { display: 'flex', gap: 8 } },
               h('button', { type: 'button', disabled: busy, className: 'cb-btn cb-btn-ghost', onClick: () => { setDraft({ ...value }); setDirty(false); clearNotice(); setNetProbe(null) } }, t('discardChanges')),
               h('button', { type: 'button', disabled: busy || !!action, className: 'cb-btn cb-btn-primary', onClick: save }, busy ? t('saving') : t('save')))) : null,
-          notice ? h('div', {
+          h('div', {
             role: noticeTone === 'error' ? 'alert' : 'status',
             'aria-live': noticeTone === 'error' ? 'assertive' : 'polite',
-            className: `cb-toast cb-toast-${noticeTone}`,
-            style: { bottom: dirty && !readOnly ? 76 : 20 }
+            style: { position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 40 }
           },
-            h('span', { style: { display: 'inline-flex', marginTop: 2, color: noticeTone === 'error' ? T_DANGER : noticeTone === 'ok' ? T_OK : 'var(--cb-brand)' } },
-              h(Icon, { kind: noticeTone === 'error' ? 'alert' : noticeTone === 'ok' ? 'check' : 'info', size: 15 })),
-            h('span', { style: { flex: 1, overflowWrap: 'anywhere', whiteSpace: 'pre-line' } }, notice),
-            h('button', { type: 'button', className: 'cb-btn cb-btn-ghost cb-btn-sm', 'aria-label': t('closeNotice'), onClick: clearNotice, style: { minHeight: 22, padding: '0 6px', fontSize: 15 } }, '×')) : null,
+            notice ? h('div', {
+              className: `cb-toast cb-toast-${noticeTone}${dirty && !readOnly ? ' cb-toast-with-bar' : ''}`,
+              style: { bottom: dirty && !readOnly ? 76 : 20, pointerEvents: 'auto' }
+            },
+              h('span', { style: { display: 'inline-flex', marginTop: 2, color: noticeTone === 'error' ? T_DANGER : noticeTone === 'ok' ? T_OK : 'var(--cb-brand)' } },
+                h(Icon, { kind: noticeTone === 'error' ? 'alert' : noticeTone === 'ok' ? 'check' : 'info', size: 15 })),
+              h('span', { style: { flex: 1, overflowWrap: 'anywhere', whiteSpace: 'pre-line' } }, notice),
+              h('button', { type: 'button', className: 'cb-btn cb-btn-ghost cb-btn-sm', 'aria-label': t('closeNotice'), onClick: clearNotice, style: { minHeight: 24, minWidth: 24, padding: '0 6px', fontSize: 15 } }, '×')) : null),
           h('footer', { className: 'cb-footer' },
             h(Notice, null, t('toolNote')),
             status?.timeoutMs ? h('span', { className: 'cb-num', style: { whiteSpace: 'nowrap' } }, translate(t, 'timeoutChip', { seconds: status.timeoutMs / 1000 })) : null)))

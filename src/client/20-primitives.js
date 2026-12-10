@@ -65,8 +65,8 @@
           onChange: (event) => onChange(event.target.checked),
           style: { position: 'absolute', inset: 0, width: '100%', height: '100%', margin: 0, opacity: 0, cursor: 'inherit' }
         }),
-        h('i', { style: { position: 'absolute', inset: 0, borderRadius: 999, background: checked === true ? 'var(--cb-brand)' : 'rgba(128,128,128,.30)', transition: 'background .14s ease-out', outline: focused ? '2px solid var(--cb-brand)' : 'none', outlineOffset: 2 } }),
-        h('i', { style: { position: 'absolute', top: 3, left: 3, width: 14, height: 14, borderRadius: '50%', background: '#fff', boxShadow: '0 1px 2px rgba(0,0,0,.18)', transform: checked === true ? 'translateX(14px)' : 'translateX(0)', transition: 'transform .14s ease-out' } }))
+        h('i', { style: { position: 'absolute', inset: 0, boxSizing: 'border-box', borderRadius: 999, border: `1px solid ${checked === true ? 'var(--cb-brand)' : 'var(--cb-border-strong)'}`, background: checked === true ? 'var(--cb-brand)' : 'var(--cb-bg-well)', transition: 'background .14s ease-out, border-color .14s ease-out', outline: focused ? '2px solid var(--cb-brand)' : 'none', outlineOffset: 2 } }),
+        h('i', { style: { position: 'absolute', top: 3, left: 3, boxSizing: 'border-box', width: 14, height: 14, borderRadius: '50%', background: '#fff', border: '1px solid var(--cb-border-strong)', boxShadow: '0 1px 2px rgba(0,0,0,.18)', transform: checked === true ? 'translateX(14px)' : 'translateX(0)', transition: 'transform .14s ease-out' } }))
     }
     function Notice({ children }) {
       return h('p', { style: { margin: 0, color: 'var(--dsw-alias-label-secondary, inherit)', lineHeight: 1.5 } }, children)
@@ -83,7 +83,20 @@
       const [placement, setPlacement] = React.useState({ left: 12, top: 12, width: 320 })
       const anchor = React.useRef(null)
       const popoverRef = React.useRef(null)
+      const leaveTimerRef = React.useRef(null)
+      const hintId = typeof React.useId === 'function' ? React.useId() : undefined
       const open = pinned || hover
+      React.useEffect(() => () => {
+        if (leaveTimerRef.current) { clearTimeout(leaveTimerRef.current); leaveTimerRef.current = null }
+      }, [])
+      const openHover = () => {
+        if (leaveTimerRef.current) { clearTimeout(leaveTimerRef.current); leaveTimerRef.current = null }
+        setHover(true)
+      }
+      const closeHover = () => {
+        if (leaveTimerRef.current) clearTimeout(leaveTimerRef.current)
+        leaveTimerRef.current = setTimeout(() => { leaveTimerRef.current = null; setHover(false) }, 120)
+      }
       const measure = () => {
         const box = anchor.current?.getBoundingClientRect?.()
         const vw = Number(globalThis.innerWidth) || 1024
@@ -123,28 +136,40 @@
       return h('span', {
         ref: anchor,
         style: { display: 'inline-flex', alignItems: 'center', position: 'relative', verticalAlign: 'middle' },
-        onMouseEnter: () => setHover(true),
-        onMouseLeave: () => setHover(false)
+        onMouseEnter: openHover,
+        onMouseLeave: closeHover
       },
         h('button', {
           type: 'button',
           className: 'cb-hint-btn',
-          onClick: (e) => { e.preventDefault(); e.stopPropagation(); setPinned((value) => !value) },
-          onFocus: () => setHover(true),
-          onBlur: () => setHover(false),
+          onClick: (e) => {
+            e.preventDefault(); e.stopPropagation(); setPinned((value) => !value)
+            if (leaveTimerRef.current) { clearTimeout(leaveTimerRef.current); leaveTimerRef.current = null }
+            setHover(false)
+          },
+          onFocus: openHover,
+          onBlur: () => {
+            if (leaveTimerRef.current) { clearTimeout(leaveTimerRef.current); leaveTimerRef.current = null }
+            setHover(false)
+          },
           'aria-expanded': open ? 'true' : 'false',
+          ...(hintId ? { 'aria-controls': hintId } : {}),
           'aria-label': label,
           title: label,
           // 柔和圆形信息图标：默认低调灰阶，悬停或固定展开时显现柔和底色与描边。
           style: { fontSize: 11, fontWeight: 600 }
         }, h(Icon, { kind: 'info', size: 13 })),
-        h('div', { ref: popoverRef, style: { display: open ? 'block' : 'none', position: 'fixed', left: placement.left, top: placement.top,
-          zIndex: 9999, width: placement.width, maxWidth: 'calc(100vw - 24px)', boxSizing: 'border-box', padding: '10px 12px', borderRadius: 10,
-          border: `1px solid ${T_LINE_STRONG}`, background: 'Canvas', color: 'CanvasText',
-          boxShadow: '0 12px 32px rgba(0,0,0,.20), 0 2px 6px rgba(0,0,0,.08)', fontSize: 12, lineHeight: 1.55 } }, h(Notice, null, children)))
+        h('div', {
+          ref: popoverRef,
+          ...(hintId ? { id: hintId } : {}),
+          role: 'tooltip',
+          style: { display: open ? 'block' : 'none', position: 'fixed', left: placement.left, top: placement.top,
+            zIndex: 9999, width: placement.width, maxWidth: 'calc(100vw - 24px)', boxSizing: 'border-box', padding: '10px 12px', borderRadius: 10,
+            border: '1px solid var(--cb-border-strong)', background: 'var(--cb-bg-elevated)', color: 'var(--cb-text)',
+            boxShadow: 'var(--cb-shadow-float)', fontSize: 12, lineHeight: 1.55 }
+        }, h(Notice, null, children)))
     }
 
-    const groups = ['connection', 'models', 'accounts', 'usage', 'logs']
     const iconPaths = {
       brand: 'M8 9l3 3-3 3m5 0h3M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z',
       connection: 'M8 3v4m8-4v4M6 7h12v3a6 6 0 0 1-12 0V7m6 9v5',
@@ -237,6 +262,6 @@
             entry.errorCode && entry.controlClass !== 'cancelled' && guidance(entry.errorCode)
               ? h('span', { style: { fontSize: 12, color: T_MUTED, flex: 1, minWidth: 160 } }, guidance(entry.errorCode))
               : h('span', { style: { flex: 1 } }),
-            h('button', { type: 'button', className: 'cb-btn cb-btn-sm', onClick: async () => { try { await navigator.clipboard.writeText(rawJson); onCopyNotice() } catch { onCopyFail() } } }, t('logCopyEntry'))),
+            h('button', { type: 'button', className: 'cb-btn cb-btn-sm', onClick: async () => { try { await copyText(rawJson); onCopyNotice() } catch { onCopyFail() } } }, t('logCopyEntry'))),
           h('pre', { className: 'cb-input cb-mono', style: { margin: 0, maxHeight: 220, overflow: 'auto', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 11.5, padding: '8px 10px' } }, rawJson)) : null)
     })

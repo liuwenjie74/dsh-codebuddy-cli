@@ -81,7 +81,7 @@ test('P1: 三端 PEM 脱敏严格 O(N) 防 ReDoS，且补齐单引号转义、KV
   const fnEnd = src.indexOf('const redactObject =', fnStart)
   const redactFn = new Function(`${src.slice(fnStart, fnEnd)}; return redact;`)()
   const uiStart = performance.now()
-  assert.equal(redactFn(hostile), hostile, '前端无 END 时 O(N) 快速返回不卡死')
+  assert.equal(redactFn(hostile), '[REDACTED_TRUNCATED_PRIVATE_KEY]', '前端无 END 时 O(N) 截断脱敏不卡死且不泄露截断私钥')
   assert.ok(performance.now() - uiStart < 150)
   const uiMasked = redactFn('{"path":"C:\\\\Users\\\\Alice\\\\proj","auth":"Bearer pre:secret123","secret":"a\\"b_leak"}')
   assert.ok(!uiMasked.includes('Alice'), 'JSON 双反斜杠 Windows 用户名必须脱敏')

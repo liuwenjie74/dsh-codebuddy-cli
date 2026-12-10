@@ -13,11 +13,11 @@ One package and one unified **CodeBuddy** sidebar settings page containing two i
 - **Connection & Switches**: One-click CLI detection and installation, instant feature switches (system-prompt identity rewrite with audit readout, opt-in redacted request sampling, inline image Base64, quota-exhaustion failover, daily auto check-in, auto token keepalive, and opt-in plaintext CLI credential refresh), and collapsible advanced defaults (enabled-model dropdown with linked reasoning effort, 5-minute default timeout, configurable `firstByteTimeoutMs`, `textStreamMode`, concurrency queue, and per-region `proxyUrl` with connectivity probe).
 - **Model Catalog**: Manual/on-demand model & credit multiplier sync with All / Enabled / Disabled segmented filters, capability filters (images / reasoning / ≤1×), sorting, and batch toggle. See [Tool Compatibility](docs/cn/TOOL_COMPATIBILITY.en.md).
 - **Multiple Accounts**: Two-column Account Overview and isolated per-account directories (Windows official CLI 2.174.0+, npm `codebuddy.cmd` or native `codebuddy.exe`) with live credit cards, gradient progress bars, package expiry details, and automatic quota failover. See [Account Guide](docs/intl/ACCOUNT_GUIDE.en.md).
-- **Token Usage**: 6-card visual dashboard featuring a 5-up summary & cache-hit ring, per-model stacked breakdown, hourly/daily bucketed trend chart (Tokens / Calls / Avg ms), failure breakdown, per-model table, CSV export, and request-size hints on timeout cards.
+- **Token Usage**: Visual dashboard featuring a 5-up summary, hourly/daily bucketed SVG trend chart (Tokens / Calls / Avg ms with live tooltip), merged per-model stacked breakdown card, cache-hit ring, failure breakdown (or healthy zero-failure card), recent calls list, CSV export, and request-size hints on timeout cards.
 - **Logs & Diagnostics**: Auto-loaded structured log timeline with status/keyword filtering, raw JSON toggle, basic/detailed log export, and local-only privacy guarantees (no automatic uploads).
 
 ## Region Isolation & Scope
 
 - China and International channels keep separate child-process environments, model catalogs, usage counters, diagnostic logs, and cancellation states. Switching regions in settings only changes the active settings view.
-- Envelope budget is 12 MiB; final input budget is 20 MiB (China) and 24 MiB (International image stream).
+- Envelope budget is 12 MiB; both China and International channels support a 20 MiB plaintext input budget and a 24 MiB `image-jsonl` image-stream budget.
 - Sign-in and billing are handled exclusively by the official CLI and official sites; this plugin provides no relay server, shared accounts, or credit resale.

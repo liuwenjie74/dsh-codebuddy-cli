@@ -96,7 +96,7 @@ for (const match of clientCode.matchAll(/\bt\(\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*\[
 const intlScopeStart = clientCode.indexOf('const intlResponseNote =')
 const intlScopeEnd = intlScopeStart >= 0 ? clientCode.indexOf('return {\n        sizeValue', intlScopeStart) : -1
 for (const mapName of lookupMapNames) {
-  const declRe = new RegExp(`\\bconst\\s+${mapName}\\s*=\\s*\\{([^\\n{}]+)\\}`, 'gu')
+  const declRe = new RegExp(`\\bconst\\s+${mapName}\\s*=\\s*\\{([^{}]+)\\}`, 'gu')
   for (const decl of clientCode.matchAll(declRe)) {
     const pos = decl.index ?? 0
     const isIntlOnly = intlScopeStart >= 0 && pos >= intlScopeStart && (intlScopeEnd < 0 || pos <= intlScopeEnd)

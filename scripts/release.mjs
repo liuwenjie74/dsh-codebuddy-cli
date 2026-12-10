@@ -348,8 +348,9 @@ if (dryRun) {
     log(`[ok] 复用已有 Release ${release.id} 并同步更新正文（${body.length} 字节）`)
   }
 
+  const sumsName = `SHA256SUMS-${target}.txt`
   for (const asset of release.assets ?? []) {
-    if (asset.name !== tgzName) continue
+    if (asset.name !== tgzName && asset.name !== sumsName) continue
     const del = await api(`https://api.github.com/repos/${owner}/${repo}/releases/assets/${asset.id}`, { method: 'DELETE' }, token)
     if (del.status !== 204) fail(`删除同名旧资产 ${asset.id} 失败：${del.status} ${del.text.slice(0, 200)}`)
     log(`[ok] 删除同名旧资产 ${asset.id}`)
@@ -365,6 +366,18 @@ if (dryRun) {
   const uploadText = await upload.text()
   if (upload.status !== 201) fail(`上传资产失败：${upload.status} ${uploadText.slice(0, 400)}`)
   log(`[ok] 资产已上传（${bytes.length} bytes）`)
+
+  const sha = localSha || createHash('sha256').update(bytes).digest('hex')
+  const sumsBody = Buffer.from(`${sha}  ${tgzName}\n`, 'utf8')
+  const sumsUpload = await fetch(`https://uploads.github.com/repos/${owner}/${repo}/releases/assets?name=${encodeURIComponent(sumsName)}`, {
+    method: 'POST',
+    signal: AbortSignal.timeout(GITHUB_API_TIMEOUT_MS),
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'text/plain; charset=utf-8', 'user-agent': 'dsh-release-script' },
+    body: sumsBody,
+  })
+  const sumsUploadText = await sumsUpload.text()
+  if (sumsUpload.status !== 201) fail(`上传校验清单失败：${sumsUpload.status} ${sumsUploadText.slice(0, 400)}`)
+  log(`[ok] 校验清单已上传（${sumsName}）`)
 }
 
 // ---- 10. 自校验 ----

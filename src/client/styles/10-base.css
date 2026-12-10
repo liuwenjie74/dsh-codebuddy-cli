@@ -1,6 +1,5 @@
-@layer cb-base {
-  .cb-ui {
-    color: var(--cb-text);
+.cb-ui {
+  color: var(--cb-text);
     font-size: 13px;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
@@ -147,7 +146,7 @@
   .cb-ui :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):focus {
     border-color: var(--cb-brand);
     box-shadow: 0 0 0 3px var(--cb-accent-ring);
-    outline: none;
+    outline: 2px solid transparent;
   }
 
   /* 统一微标芯片家族 */
@@ -277,4 +276,3 @@
       animation: none !important;
     }
   }
-}
