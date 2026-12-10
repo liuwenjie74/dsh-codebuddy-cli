@@ -1,5 +1,24 @@
 # 更新记录 / Changelog
 
+## 3.0.1 - 2026-12-10
+
+### 后端安全纵深、网络代理与多账号状态机加固版（第五轮审计 · 后端全量修复）
+- **网络代理、上游 HTTP 与本地接口安全（`lib/shared/{net,upstream-http,local-http,region-routes}.js`、`lib/intl/local-http.js`）**：
+  - 修复 HTTPS 代理 `CONNECT` 隧道未显式传入 `servername` 导致 Node.js 取 `Host` 头（目标域名）校验代理证书必报 `ERR_TLS_CERT_ALTNAME_INVALID` 并泄露 SNI 的高危缺陷；为 `createProxyFetch` 重定向总超时错误补充 `err.name = 'TimeoutError'`；
+  - `readBoundedJson` 改为入口固定截止时间戳 `deadlineAt` 防止慢滴灌无限续命、改用独立 `Uint8Array` 视图拷贝并增加 `reader.cancel()` 短超时保护；
+  - `trustedLocalRequest` 收紧存在 `Origin` / `Sec-Fetch-Site` 的本地 `GET` 校验至同源（防同机跨端口站点探测 `/status?checkCli=1`）；对齐 `lib/intl/local-http.js` `readLocalJson` 参数签名；`preflight` 拦截 `configDir` 的 UNC 路径与控制字符（先于 `lstat`）。
+- **诊断软链防护与凭据脱敏深化（`lib/shared/{redact,diagnostics}.js`）**：
+  - `redactCommonSecrets` 与 `redactPemPrivateKeys` 补齐 5 类绕过：未闭合截断引号 KV、无引号多词 `Authorization` 认证头（如 `Token`/`ApiKey`）、大小写不敏感 `;BASE64,` 预检、RFC 2045 多行折行 Base64 Data URI，以及前置 `-----END CERTIFICATE-----` 掩护后续私钥尾块的问题；
+  - `diagnostics.js` 启动 `ready` 无论主日志是否存在均校验 `requests` 目录软链，`recordRequestSample` 在 `mkdir` 前先检验 `LOG_UNSAFE_PATH` 与双向软链防外部建目录；`>2 MiB` 样本尾部新增跨切点残余长凭据/Base64 兜底遮盖。
+- **多账号、额度、维护、CLI 协议与存储状态机（`lib/shared/{cli-response,region-controllers,region-index,accounts,account-helpers,account-maintenance,cli-credentials,quota-store,quota-client,usage-store,prompt-rewrite,model-catalog,cli-runtime,cli-process}.js`、`lib/{cn,intl}/cli-response.js`、`lib/intl/request.js`）**：
+  - `failureNotice()` 改为按行拼接并同时保留 `HTTP <status>` 前缀行与原始行，彻底修复多字段错误帧击穿 `^` / `^...$` 正则导致 `402`/`429` 故障转移失效的问题；双区 `readResult` 识别无 `is_error` 的 `type: "error"` 帧并在未知主帧下回落 `stderr` 二次分类；
+  - `region-controllers.js` 补全 401 重试遇瞬态网络错误的 `else return retryOutcome`（阻止误计拒绝并清空合法 `refreshToken`）、锁外写回采用 `activeRefreshToken`、`quotaPoll` 写入新授权后推进 `epoch`；`region-index.js` 预检异常补齐 `!disposed` 守卫；
+  - `accounts.js` 为 `quotePs()` Base64 降级表达式补齐外层括号修复 PowerShell 参数模式报错、`mutate()` 回滚恢复 `metadataSeen` 防止首次新建失败永久锁死库、`failover()` 在无新鲜凭据时降级选用 `CLI_CREDENTIAL_EXPIRED` 备用账号；
+  - `account-maintenance.js` 为预中止 `AbortSignal` 立即短路零调用零未捕获拒绝、`keepaliveAccount` CLI 升级等待校验 `epochOf(key)` 防 `forget()` 后复活已移除账号、`listTargetConfigs` 纳入已过期默认账号、`checkinAccount` CLI 令牌 401 时回落同账号设备授权重试一次，并修复定时重试保留 `deviceDate`/`expiresAt` 与前序 `QUOTA_REFRESH_REJECTED` 错误码；
+  - `cli-credentials.js` 全量改用 `readFileWithRetry` 抵抗 Windows 短锁；`quota-store.js` 扩展跨进程刷新锁等待上限至 ~24s 并在超时 fail-closed、严格比对 `clear()` CAS 空令牌；`quota-client.js` 翻页前中止返回 `QUOTA_NETWORK`；`usage-store.js` 先写临时快照再归档旧文件且失败回退 `appendFile`，并引入 500 条滞回缓冲裁剪；
+  - `prompt-rewrite.js` 为 `Claude Code` 启用 `pathGuard`、补 ASCII 词边界与 `.exe`/`.asar` 等后缀保护；`model-catalog.js` 修复中文紧邻倍率解析（`0.5x积分`）与 JSON-RPC 401 识别；`cli-runtime.js`/`account-helpers.js` 拦截非法 `proxyUrl` 注入；`cli-process.js` 总超时解析 `stderr` 错误码；移除 `lib/intl/request.js` 过时的图片不支持提示覆盖。
+- **回归测试（`test/v301-backend-audit-fixes.test.js`）**：新增 15 组覆盖全部后端安全、代理、协议、多账号与存储加固项的自动化测试（含真实 PowerShell 带智能撇号路径执行验证）。
+
 ## 3.0.0 - 2026-12-09
 
 ### 前端视觉体系与信息架构全面重设计（精密现代桌面工作台风 · 第四轮审计视觉大版）
