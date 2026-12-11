@@ -2,9 +2,9 @@
 
 [简体中文](README.md)
 
-**3.0.2 supports DSH >=0.2.1-rc.2 <0.5.0-0 (including 0.2.2-rc.1 / rc.2 / rc.3).**
+**3.0.3 supports DSH >=0.2.1-rc.2 <0.5.0-0 (including 0.2.2-rc.1 / rc.2 / rc.3).**
 
-[Download v3.0.2](https://github.com/liuwenjie74/dsh-codebuddy-cli/releases/download/v3.0.2/dsh-codebuddy-cli-3.0.2.tgz) · [Changelog](CHANGELOG.md) · [Installation & Migration](docs/MIGRATION.en.md)
+[Download v3.0.3](https://github.com/liuwenjie74/dsh-codebuddy-cli/releases/download/v3.0.3/dsh-codebuddy-cli-3.0.3.tgz) · [Changelog](CHANGELOG.md) · [Installation & Migration](docs/MIGRATION.en.md)
 
 One package and one unified **CodeBuddy** sidebar settings page containing two isolated official CLI providers: **China (`codebuddy-cli-cn`)** and **International (`codebuddy-cli-intl`)**. DSH retains full conversation and business-tool control while this plugin bridges local official CLI execution and catalog sync.
 
