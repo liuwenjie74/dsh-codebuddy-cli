@@ -75,7 +75,13 @@
         loadBalances(pending)
       }, [snapshotReady, activeRegion, region, actionUrl, active, accountState])
 
-      if (!accountState) return null
+      if (!accountState) {
+        return h(SettingsSection, { role: 'tabpanel', id: `cb-panel-${region}-accounts`, 'aria-labelledby': `cb-tab-${region}-accounts`, className: 'cb-section-plain', group: 'accounts', active: active ? 'accounts' : '' },
+          h('div', { role: 'status', 'aria-label': t('accountsTitle'), style: { display: 'grid', gap: 10 } },
+            h(Skeleton, { height: 24, width: '36%' }),
+            h(Skeleton, { height: 76 }),
+            h(Skeleton, { height: 76 })))
+      }
 
       const runAccountAction = async (name, id, extra) => {
         const ok = await accountAction(name, id, extra)

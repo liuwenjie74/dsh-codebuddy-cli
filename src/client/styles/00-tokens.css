@@ -59,7 +59,9 @@
 
 /* Windows Forced Colors 高对比度模式兜底 */
 @media (forced-colors: active) {
-  .cb-ui {
+  .cb-ui,
+  .cb-ui [data-region="intl"],
+  .cb-ui [data-region="intl"] .cb-ui {
     --cb-bg-surface: Canvas;
     --cb-bg-elevated: Canvas;
     --cb-bg-well: Canvas;

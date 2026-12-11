@@ -320,7 +320,7 @@
                     [padT + plotH + 3, '0']
                   ]
                   const xTicks = n <= 1 ? [0] : n === 2 ? [0, 1] : [0, Math.floor((n - 1) / 2), n - 1]
-                  return h('svg', { role: 'img', 'aria-label': q?.bucketUnit === 'hour' ? t('usageTrendHourly') : t('usageTrendDaily'), viewBox: `0 0 ${vbW} ${vbH}`, width: '100%', height: 152, style: { display: 'block', overflow: 'visible' } },
+                  return h('svg', { role: 'group', 'aria-label': q?.bucketUnit === 'hour' ? t('usageTrendHourly') : t('usageTrendDaily'), viewBox: `0 0 ${vbW} ${vbH}`, width: '100%', height: 152, style: { display: 'block', overflow: 'visible' } },
                     ...[0, 0.5, 1].map((frac, gi) => h('line', {
                       key: 'g' + gi,
                       x1: padL, x2: vbW - padR,

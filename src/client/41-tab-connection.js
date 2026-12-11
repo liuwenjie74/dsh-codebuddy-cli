@@ -90,7 +90,7 @@
             netProbe.target ? h('code', { className: 'cb-mono', style: { fontSize: 11.5, color: T_MUTED } }, netProbe.target.replace(/^https?:\/\//u, '') + (netProbe.viaProxy ? ' ' + translate(t, 'viaProxy', { proxy: netProbe.viaProxy }) : '')) : null) : null,
           h('div', { className: 'cb-conn-meta-row' },
             h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' } },
-              translate(t, 'networkFacts', { proxy: status?.proxyUrl || status?.network?.proxy || t('notConfigured'), ca: status?.network?.caFile || t('notConfigured'), node: status?.network?.nodeMajor ?? '?' }),
+              translate(t, 'networkFacts', { proxy: status?.proxyUrl || status?.network?.proxy || t('notConfigured'), ca: status?.network?.caFile ? redactUserPath(status.network.caFile) : t('notConfigured'), node: status?.network?.nodeMajor ?? '?' }),
               h(Hint, { label: t('hintShow') }, t('networkHint'))),
             h(SafeExternalLink, { href: guideUrl }, `${t('installationGuide')} ↗`)),
           region !== 'intl' ? h('details', { className: 'cb-details-card', open: catalog?.errorCode === 'CLI_LOGIN_REQUIRED' || lastCall?.errorCode === 'CLI_AUTH_REQUIRED' || undefined },

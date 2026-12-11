@@ -395,17 +395,6 @@
     background-color: var(--cb-bg-elevated);
   }
 
-  @container (max-width: 720px) {
-    .cb-ui .cb-table {
-      min-width: 620px;
-    }
-    .cb-ui .cb-table thead th,
-    .cb-ui .cb-table tbody td {
-      padding: 8px 9px;
-      font-size: 12px;
-    }
-  }
-
   .cb-ui .cb-table {
     width: 100%;
     min-width: 680px;
@@ -451,6 +440,17 @@
   /* 停用行仅弱化非交互开关列，保持右侧开关 100% 清晰可点 */
   .cb-ui .cb-table tbody tr.cb-row-disabled td:not(.cb-td-action) {
     opacity: .56;
+  }
+
+  @container (max-width: 720px) {
+    .cb-ui .cb-table {
+      min-width: 620px;
+    }
+    .cb-ui .cb-table thead th,
+    .cb-ui .cb-table tbody td {
+      padding: 8px 9px;
+      font-size: 12px;
+    }
   }
 
   /* Avatar 徽标 */

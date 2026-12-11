@@ -1,5 +1,23 @@
 # 更新记录 / Changelog
 
+## 3.0.3 - 2026-12-11
+
+### 全仓审计收官修复（第六轮全量扫透 · 2 项 P1 + 15 项 P2 清零）
+- **凭据脱敏与诊断存储安全（`lib/shared/{redact,diagnostics}.js`）**：
+  - 修复 `redactPemPrivateKeys` 在文本恰好以孤立 `-----END ... PRIVATE KEY-----` 尾块结束（无尾随换行或字符）时未置 `firstBeginHandled = true` 导致整段私钥原样返回的高危绕过；扩展 `KV_SECRET_RE` 三处引号尾锚至 `\\?(?=\r?\n|$)`，消除多行截断引号/跨行转义泄露密钥正文的漏洞；
+  - `diagnostics.js` `clear()` 遇到 `requests/` 符号链接时按错误码保留 `LOG_UNSAFE_PATH` 安全告警；>2 MiB 超大样本尾部兜底正则扩展覆盖含 `.` 分段长令牌（超大 JWT）与 RFC 2045 折行多行 Base64 片段。
+- **多账号事务隔离、额度状态机、CLI 响应分类与用量退避（`lib/shared/{accounts,region-controllers,cli-response,cli-runtime,usage-store}.js`）**：
+  - 修复 `accounts.js` `mutate()` 吞掉读取旧 `index.json` 的非 `ENOENT` 异常（如 Windows 短锁）并在回滚分支无条件 `unlink(file)` 毁坏既有索引的高危隐患；回滚遇到 `prevMetadataSeen === true` 时禁止删库，优先恢复原文并兜底序列化 `prevState`；`route()` 与 `markExhausted()` 先核验账号存在于索引再处理，杜绝已删账号触发静默故障转移；
+  - `region-controllers.js` `quotaPoll` 在 `getQuotaStore().write()` 返回后再次校验 `currentQuotaEpoch(key) !== epoch`，阻止并发断开/删号后向 `quotaState.byKey` 复活幽灵缓存；
+  - `cli-response.js` `finalResult()` 在 JSON 数组无 `result` 帧时（含 `native` 与非 `native` 模式）回落返回最后一个错误帧交双区 `readResult` 与 `stderr` 统一分类；`cli-runtime.js` 为 Windows `loginCommand` Base64 解码表达式补齐外层括号 `(...)`；
+  - `usage-store.js` 引入显式 `compactCooldown` 修复压缩失败后 `needsCompact = true` 击穿 20 条退避的写放大问题，首次从旧路径迁移压缩失败时通过 `!migratedFromLegacy` 避免创建残缺新文件永久屏蔽历史迁移。
+- **前端交互闭环、无障碍结构与 CSS 优先级（`src/client/{41-tab-connection,43-tab-accounts,44-tab-usage,45-tab-logs}.js`、`src/client/styles/{00-tokens,20-components}.css`）**：
+  - `LogsTab` 首屏加载失败后点击工具栏「查看普通日志」直接调用 `logAction('view')` 重试，无报告重试失败恢复 `logLoadError` 错误告警；`ConnectionTab` 与 `LogsTab` 对 `network.caFile` 统一应用 `redactUserPath` 脱敏本机用户名；
+  - `AccountsTab` 在 `!accountState` 时渲染带 `role="tabpanel"` / `id` / `aria-labelledby` 与 `role="status"` 的骨架占位容器（消除悬空 `aria-controls` 并保持既有布局契约）；
+  - `UsageTab` 将含可聚焦交互 `<rect role="button">` 的趋势图 `<svg>` 由 `role="img"` 修正为 `role="group"`；`00-tokens.css` 在 `@media (forced-colors: active)` 并列覆盖国际版区域选择器，`20-components.css` 将 `@container (max-width: 720px)` 移至 `.cb-table` 基础规则之后恢复生效，并重建 `lib/client.js`。
+- **回归测试（`test/{v303-final-audit-fixes,v302-ui-a11y-engineering}.test.js`）**：
+  - 新增 6 组覆盖全部 17 项修复的自动化回归测试，并同步 `UsageTab` `svg[role="group"]` 与 `svg[role="img"]` 断言（全量 526 项严格测试全部通过）。
+
 ## 3.0.2 - 2026-12-10
 
 ### 前端 CSS 级联防御、无障碍交互、账号与日志修复及工程文档同步（第五轮审计 · 前端与工程全量修复）

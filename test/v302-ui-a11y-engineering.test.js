@@ -295,8 +295,10 @@ test('v3.0.2 F-P1-3/F-P1-5/F-P1-6/F-P2-1/F-P2-5/F-P2-6/F-P2-9/F-P2-10: 无障碍
   await act(async () => { usageTab.props.onClick() })
   await act(async () => {})
   const usagePanel = cnPane().findAll((n) => n.props?.id === 'cb-panel-cn-usage')[0]
+  const groups = usagePanel.findAll((n) => n.type === 'svg' && n.props.role === 'group' && n.props['aria-label'])
   const imgs = usagePanel.findAll((n) => n.type === 'svg' && n.props.role === 'img' && n.props['aria-label'])
-  assert.ok(imgs.length >= 2, '趋势图与堆叠图均须具备 role="img" 与 aria-label')
+  assert.equal(groups.length, 1, '含交互柱条的趋势图 SVG 须使用 role="group" 与 aria-label')
+  assert.equal(imgs.length, 1, '纯展示堆叠图 SVG 须保留 role="img" 与 aria-label')
   const barBtns = usagePanel.findAll((n) => n.type === 'rect' && n.props.role === 'button' && n.props['aria-label'])
   assert.equal(barBtns.length, 1)
 })

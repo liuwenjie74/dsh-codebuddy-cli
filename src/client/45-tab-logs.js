@@ -98,7 +98,11 @@
             }
           }
         } catch {
-          if (mountedRef.current && logSeq.current === seq) showError(t('logsFailed'))
+          if (mountedRef.current && logSeq.current === seq) {
+            // 仅刷新/重试尚无报告的 view 失败时恢复错误态，避免退化为无重试入口的假空态
+            if (name === 'view' && !logReport) setLogLoadError(true)
+            showError(t('logsFailed'))
+          }
         } finally {
           if (mountedRef.current && logSeq.current === seq) setLogBusy(false)
         }
@@ -135,12 +139,12 @@
               }),
               h(Hint, { label: t('hintShow') }, t('logLevelNote'))),
             h('span', { style: { fontSize: 12, color: T_MUTED, display: 'inline-flex', alignItems: 'center', gap: 6 } },
-              translate(t, 'networkFacts', { proxy: proxyUrl || network?.proxy || t('notConfigured'), ca: network?.caFile || t('notConfigured'), node: network?.nodeMajor ?? '?' }),
+              translate(t, 'networkFacts', { proxy: proxyUrl || network?.proxy || t('notConfigured'), ca: network?.caFile ? redactUserPath(network.caFile) : t('notConfigured'), node: network?.nodeMajor ?? '?' }),
               h(Hint, { label: t('hintShow') }, t('networkHint')))),
           h('div', { className: 'cb-log-toolbar', style: { paddingTop: 6, borderTop: '1px solid var(--cb-border-subtle)' } },
             h('div', { className: 'cb-log-group' },
               logReport ? h('button', { type: 'button', disabled: logBusy, className: 'cb-btn cb-btn-primary cb-btn-sm', onClick: () => logAction('view') }, t('logsRefreshBtn')) : null,
-              h('button', { type: 'button', disabled: logBusy, className: logReport ? 'cb-btn cb-btn-sm' : 'cb-btn cb-btn-primary cb-btn-sm', onClick: () => { logSeq.current += 1; if (logReport) { setLogCollapsed(true); setLogReport(null); setLogLoadError(false); setLogBusy(false) } else { setLogLoadError(false); setLogCollapsed(false) } } }, logReport ? t('hideLogs') : t('viewLogs')),
+              h('button', { type: 'button', disabled: logBusy, className: logReport ? 'cb-btn cb-btn-sm' : 'cb-btn cb-btn-primary cb-btn-sm', onClick: () => { if (logReport) { logSeq.current += 1; setLogCollapsed(true); setLogReport(null); setLogLoadError(false); setLogBusy(false) } else if (!logCollapsed) { void logAction('view') } else { logSeq.current += 1; setLogLoadError(false); setLogCollapsed(false) } } }, logReport ? t('hideLogs') : t('viewLogs')),
               h('button', { type: 'button', disabled: logBusy, className: 'cb-btn cb-btn-sm', style: captureArmed ? { borderColor: T_WARN, color: T_WARN } : undefined, onClick: () => logAction(captureArmed ? 'cancelCapture' : 'armCapture') }, t(captureArmed ? 'cancelCapture' : 'armCapture'))),
             h('div', { className: 'cb-log-group' },
               h('button', { type: 'button', disabled: logBusy, className: 'cb-btn cb-btn-sm', onClick: () => logAction('exportLogs') }, t('exportLogs')),
