@@ -427,17 +427,27 @@ test('net: 拒绝非法 proxyUrl 静默直连，探测脱敏且 502 为失败，
     res.writeHead(405)
     res.end()
   })
+  const sockets = new Set()
+  const trackSocket = (sock) => {
+    sockets.add(sock)
+    sock.once('close', () => sockets.delete(sock))
+  }
+  originServer.on('connection', trackSocket)
+  targetServer.on('connection', trackSocket)
+  proxyServer.on('connection', trackSocket)
   proxyServer.on('connect', (req, clientSocket, head) => {
+    trackSocket(clientSocket)
     const lastColon = req.url.lastIndexOf(':')
     const rawHost = req.url.slice(0, lastColon).replace(/^\[|\]$/g, '')
     const port = Number(req.url.slice(lastColon + 1))
-    const host = rawHost === 'localhost' ? '127.0.0.1' : rawHost
+    const host = (rawHost === 'localhost' || rawHost === '93.184.216.34') ? '127.0.0.1' : rawHost
     const upstream = net.connect(port, host, () => {
       clientSocket.write('HTTP/1.1 200 Connection Established\r\n\r\n')
       if (head && head.length) upstream.write(head)
       upstream.pipe(clientSocket)
       clientSocket.pipe(upstream)
     })
+    trackSocket(upstream)
     upstream.on('error', () => clientSocket.destroy())
     clientSocket.on('error', () => upstream.destroy())
   })
@@ -464,15 +474,19 @@ test('net: 拒绝非法 proxyUrl 静默直连，探测脱敏且 502 为失败，
     assert.equal(seenRequests[0].headers['authorization'], undefined)
     assert.equal(seenRequests[0].body, '')
 
-    // 跨源重定向至私网 IPv6 64:ff9b:1::1 和 192.0.0.1 必须被阻止
-    await assert.rejects(() => pf(`http://127.0.0.1:${originPort}/to-ipv6-nat`))
-    await assert.rejects(() => pf(`http://127.0.0.1:${originPort}/to-192-0-0`))
+    // 从公网源发起跨源重定向至私网 IPv6 64:ff9b:1::1 和 192.0.0.1 必须被 SSRF 守卫直接拦截，不得外发真实连接
+    await assert.rejects(() => pf(`http://93.184.216.34:${originPort}/to-ipv6-nat`), /blocked cross-origin redirect to private or loopback host/u)
+    await assert.rejects(() => pf(`http://93.184.216.34:${originPort}/to-192-0-0`), /blocked cross-origin redirect to private or loopback host/u)
   } finally {
+    // 显式销毁 CONNECT 隧道裸 socket 并关闭连接池，避免 Linux  runner 等待 TCP 超时导致 60s 挂死
+    for (const sock of sockets) sock.destroy()
     proxyServer.closeAllConnections?.()
     originServer.closeAllConnections?.()
     targetServer.closeAllConnections?.()
-    proxyServer.close()
-    originServer.close()
-    targetServer.close()
+    await Promise.all([
+      new Promise((r) => proxyServer.close(r)),
+      new Promise((r) => originServer.close(r)),
+      new Promise((r) => targetServer.close(r))
+    ])
   }
 })

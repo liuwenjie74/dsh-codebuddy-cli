@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 const mode = process.argv[2]
 const result = { type: 'result', subtype: 'success', structured_output: { text: '图像测试完成 C:\\examples\\demo {"example":1}', toolCalls: [] }, usage: { input_tokens: 17, output_tokens: 9 } }
 const send = value => process.stdout.write(JSON.stringify(value) + '\n')

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import path from 'node:path'
 import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
-import { mkdtemp, mkdir, writeFile, readFile, readdir, rm } from 'node:fs/promises'
+import { mkdtemp, mkdir, writeFile, readFile, readdir, rm, chmod } from 'node:fs/promises'
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { fileURLToPath } from 'node:url'
@@ -170,9 +170,10 @@ test('A-06: resolveCli 拒绝 UNC 与非官方程序，ensureCli 优先 npm 且�
     (err) => err instanceof CodeBuddyCliError && err.code === 'CLI_PATH_INVALID'
   )
 
-  // 2. 存在的非官方程序拒绝
+  // 2. 存在的非官方程序拒绝（POSIX 须置可执行位以免先被 X_OK 权限拦截）
   const fakeEvil = path.join(dir, 'not-codebuddy.exe')
   await writeFile(fakeEvil, 'stub')
+  await chmod(fakeEvil, 0o755)
   await assert.rejects(
     () => resolveCli({ cliPath: fakeEvil }),
     (err) => err instanceof CodeBuddyCliError && err.code === 'CLI_PATH_INVALID'

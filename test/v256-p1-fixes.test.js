@@ -299,6 +299,8 @@ test('B-07: createProxyFetch 兼容标准 Headers 实例与 Uint8Array body，�
     assert.ok(netSrc.includes('x-api-key') && netSrc.includes('x-access-token') && netSrc.includes('x-domain'))
     assert.ok(netSrc.includes('0x64') && netSrc.includes('0x9b') && netSrc.includes('0x20'))
   } finally {
+    proxy.closeAllConnections?.()
+    target.closeAllConnections?.()
     await new Promise((r) => proxy.close(r))
     await new Promise((r) => target.close(r))
   }
@@ -319,7 +321,12 @@ test('B-08: local-http 强校验 remoteAddress 回环、Sec-Fetch-Site、默认�
 
   // 慢速流超时
   const hanging = new Readable({ read() {} })
-  await assert.rejects(() => readLocalJson(hanging, 1024, 'invalid-body', 60), /request-timeout/u)
+  const keepAlive = setInterval(() => {}, 50)
+  try {
+    await assert.rejects(() => readLocalJson(hanging, 1024, 'invalid-body', 60), /request-timeout/u)
+  } finally {
+    clearInterval(keepAlive)
+  }
 })
 
 test('B-09: cliEnv 与 isolatedAccountEnv 剥离第三方敏感凭证/NODE_TLS_REJECT_UNAUTHORIZED/NO_PROXY，且 CN 开启运行期入口校验', async () => {

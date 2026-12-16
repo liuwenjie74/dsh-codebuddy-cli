@@ -11,6 +11,8 @@ const result = { type: 'result', subtype: 'success', structured_output: { text: 
 const jsonl = frames => frames.map(f => JSON.stringify(f)).join('\n') + '\n'
 function run(input, { cut = 0, close = true, code = 0, signalName, stderr = '', signal, timeoutMs = 200, terminalDrainMs = 15, later, killCloses = true } = {}) {
   let child
+  // Node 22 在仅剩 unref 定时器且无真实 I/O 时会提前结束事件循环；运行期间保活并在 settle 后释放
+  const keepAlive = setInterval(() => {}, 50)
   return runImageProcess('synthetic', [], { input: 'synthetic', timeoutMs, terminalDrainMs, signal, spawnImpl() {
     child = new EventEmitter()
     child.stdin = new PassThrough(); child.stdout = new PassThrough(); child.stderr = new PassThrough()
@@ -25,7 +27,7 @@ function run(input, { cut = 0, close = true, code = 0, signalName, stderr = '', 
       else if (close && !stopped) { child.stdout.end(); child.stderr.end(); child.emit('close', code, signalName) }
     }))
     return child
-  } })
+  } }).finally(() => clearInterval(keepAlive))
 }
 
 test('valid JSONL is invariant under every fixed byte slice, CRLF, blank lines and a final frame without newline', async () => {

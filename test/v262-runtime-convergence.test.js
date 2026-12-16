@@ -373,8 +373,8 @@ test('region-index 支持热重载生命周期彻底隔离、多实例并发与 
   await mkdir(binDirectory, { recursive: true })
   const entry = path.join(binDirectory, 'codebuddy')
 
-  // 使用可挂起测试夹具脚本
-  const fixtureScript = `
+  // 使用可挂起测试夹具脚本（带 shebang 以支持 POSIX 直接执行）
+  const fixtureScript = `#!/usr/bin/env node
 const args = process.argv.slice(2);
 if (args.includes('--version')) { console.log('2.190.0'); process.exit(0); }
 if (args.includes('--acp')) {
@@ -482,7 +482,7 @@ test('region-index 支持 3 账号连续 quota failover 与 ?checkCli=1 账号�
   const entry = path.join(binDirectory, 'codebuddy')
   const markerA = path.join(directory, 'tried-accounts.log')
 
-  const fixtureScript = `
+  const fixtureScript = `#!/usr/bin/env node
 const fs = require('node:fs');
 const args = process.argv.slice(2);
 if (args.includes('--version')) { console.log('2.190.0'); process.exit(0); }
@@ -527,7 +527,7 @@ console.log(JSON.stringify({ type: 'result', subtype: 'success', structured_outp
   }
 
   // 把 fixture 改成读取 process.env.HOME + '/.tag' 识别哪一个账号
-  await writeFile(entry, `
+  await writeFile(entry, `#!/usr/bin/env node
 const fs = require('node:fs');
 const path = require('node:path');
 const args = process.argv.slice(2);
@@ -572,8 +572,8 @@ console.log(JSON.stringify({ type: 'result', subtype: 'success', structured_outp
     await rm(directory, { recursive: true, force: true }).catch(() => {})
   })
 
+  apply(ctx, { cliPath: executable, timeoutMs: 15000 })
   if (process.platform === 'win32') {
-    apply(ctx, { cliPath: executable, timeoutMs: 15000 })
     const out = []
     for await (const chunk of adapter.stream({ model: 'm1', messages: [{ role: 'user', content: 'hi' }] })) {
       out.push(chunk)

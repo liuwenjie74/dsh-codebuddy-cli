@@ -100,8 +100,15 @@ test('hiding a model filters listModels, keeps one visible model and updates the
   const directory = await temp(t, 'dsh-model-visibility-')
   const stateKey = process.platform === 'win32' ? 'LOCALAPPDATA' : process.platform === 'darwin' ? 'HOME' : 'XDG_STATE_HOME'
   const oldStateRoot = process.env[stateKey]
+  const oldConfigHome = process.env.XDG_CONFIG_HOME
   process.env[stateKey] = directory
-  t.after(() => { if (oldStateRoot === undefined) delete process.env[stateKey]; else process.env[stateKey] = oldStateRoot })
+  if (process.platform !== 'win32' && process.platform !== 'darwin') process.env.XDG_CONFIG_HOME = directory
+  t.after(() => {
+    if (oldStateRoot === undefined) delete process.env[stateKey]; else process.env[stateKey] = oldStateRoot
+    if (process.platform !== 'win32' && process.platform !== 'darwin') {
+      if (oldConfigHome === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = oldConfigHome
+    }
+  })
   const binDirectory = process.platform === 'win32'
     ? path.join(directory, 'node_modules', '@tencent-ai', 'codebuddy-code', 'bin') : directory
   await mkdir(binDirectory, { recursive: true })

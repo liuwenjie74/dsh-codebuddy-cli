@@ -46,17 +46,23 @@ test('probeRegionConnectivity reports ok, timeout, and network failure cleanly',
   assert.equal(failed.target, 'https://www.codebuddy.cn')
   assert.match(failed.message, /ECONNREFUSED/u)
 
-  const timedOut = await probeRegionConnectivity({
-    region: 'intl',
-    timeoutMs: 1000,
-    fetchImpl: async (_url, { signal }) => new Promise((_resolve, reject) => {
-      signal.addEventListener('abort', () => {
-        const err = new Error('aborted')
-        err.name = 'AbortError'
-        reject(err)
-      }, { once: true })
+  const keepAlive = setInterval(() => {}, 50)
+  let timedOut
+  try {
+    timedOut = await probeRegionConnectivity({
+      region: 'intl',
+      timeoutMs: 1000,
+      fetchImpl: async (_url, { signal }) => new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => {
+          const err = new Error('aborted')
+          err.name = 'AbortError'
+          reject(err)
+        }, { once: true })
+      })
     })
-  })
+  } finally {
+    clearInterval(keepAlive)
+  }
   assert.equal(timedOut.ok, false)
   assert.equal(timedOut.code, 'PROBE_TIMEOUT')
 })

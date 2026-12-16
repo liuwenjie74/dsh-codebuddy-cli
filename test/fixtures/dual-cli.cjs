@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 const fs=require('node:fs'),path=require('node:path'),readline=require('node:readline')
 const region=process.env.CODEBUDDY_INTERNET_ENVIRONMENT
 const dir=process.env.CODEBUDDY_CONFIG_DIR

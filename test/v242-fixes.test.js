@@ -82,7 +82,7 @@ test('v2.4.2 #4/#5/#6: 双区并发槽位取消接力、账号移除清理令牌
 test('v2.4.2 #8: accounts 文件锁写入 token 并在释放前校验持有者', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'dsh-v242-acct-'))
   try {
-    const store = createAccountStore({ directory: dir, region: 'cn' })
+    const store = createAccountStore({ directory: dir, region: 'cn', platform: 'win32' })
     const added = await store.add('测试账号')
     assert.ok(added.id)
     const snap = await store.snapshot()

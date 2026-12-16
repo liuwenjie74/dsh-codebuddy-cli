@@ -23,6 +23,7 @@ import { createQuotaController } from '../lib/shared/region-controllers.js'
 import { createRegionPlugin } from '../lib/shared/region-index.js'
 import { createAccountsModule } from '../lib/shared/accounts.js'
 import { createAccountMaintenance } from '../lib/shared/account-maintenance.js'
+import { cliAuthDirectory } from '../lib/shared/cli-credentials.js'
 import { createQuotaStore } from '../lib/shared/quota-store.js'
 import { fetchBilling } from '../lib/shared/quota-client.js'
 import { createUsageStore } from '../lib/shared/usage-store.js'
@@ -395,7 +396,7 @@ test('v3.0.1 B-P1-8 & B-P1-9 & B-P1-10 & B-P2-5 & P3-2: account-maintenance 状�
     let config = { proxyUrl: '', autoCheckin: false, autoTokenKeepalive: true, allowCliCredentialRefresh: true }
 
     const homeDir = path.join(dir, 'default-home')
-    const authDir = path.join(homeDir, 'AppData', 'Local', 'CodeBuddyExtension', 'Data', 'Public', 'auth')
+    const authDir = cliAuthDirectory({ home: homeDir })
     await mkdir(authDir, { recursive: true })
     const infoFile = path.join(authDir, 'cb.info')
     await writeFile(infoFile, JSON.stringify({
@@ -588,6 +589,8 @@ test('v3.0.1 B-P2-1: region-index 卸载后 streamWith 预检失败不再污染�
 })
 
 test('v3.0.1 B-P2-2: upstream-http readBoundedJson 累计总超时、独立拷贝视图与有限 cancel', async () => {
+  const keepAlive = setInterval(() => {}, 50)
+  try {
   // 1. 慢速滴灌：每 25ms 发一块，总超时 55ms -> 必须在 ~60ms 内超时，不能每片重置 55ms
   const dripStream = new ReadableStream({
     async pull(controller) {
@@ -640,6 +643,9 @@ test('v3.0.1 B-P2-2: upstream-http readBoundedJson 累计总超时、独立拷�
   const oversized = await readBoundedJson(new Response(hangingCancelStream, { status: 200 }), 128, { timeoutMs: 2000 })
   assert.equal(oversized.readError, 'response-too-large')
   assert.ok(Date.now() - startCancel < 1800)
+  } finally {
+    clearInterval(keepAlive)
+  }
 })
 
 test('v3.0.1 B-P2-4: local-http 收紧 GET 跨端口 Origin/Sec-Fetch-Site；对齐 readLocalJson；preflight 拦截 UNC 与控制字符', async () => {
