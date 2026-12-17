@@ -538,6 +538,9 @@ test('v3.0.4 #6(disposed) & #4(settings): region-index 卸载后成功路径不�
 })
 
 test('v3.0.4 #5: net.js 跨源重定向 DNS 失败 Fail-Closed、2.5s 超时兜底、信号联动与官方域名白名单', async (t) => {
+  // 保持 Node 22 事件循环活跃，避免 unref 定时器等待期间提前退出
+  const keepAlive = setInterval(() => {}, 50)
+  try {
   // 1. 未知/不可解析域名默认 Fail-Closed 返回 true
   const unknownBlocked = await isPrivateOrDnsReboundHost('evil-unresolvable.example', {
     lookup: async () => { throw Object.assign(new Error('ENOTFOUND'), { code: 'ENOTFOUND' }) }
@@ -608,4 +611,7 @@ test('v3.0.4 #5: net.js 跨源重定向 DNS 失败 Fail-Closed、2.5s 超时兜�
     () => pFetch('http://copilot.codebuddy.cn/start'),
     /blocked cross-origin redirect to private or loopback host/u
   )
+  } finally {
+    clearInterval(keepAlive)
+  }
 })
