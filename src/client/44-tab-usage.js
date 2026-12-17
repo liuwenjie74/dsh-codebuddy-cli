@@ -96,7 +96,8 @@
       const [usageRefreshSeq, setUsageRefreshSeq] = React.useState(0)
       const [hoverBucketIdx, setHoverBucketIdx] = React.useState(-1)
       const todayDate = localDateStr(0)
-      const isStaticHistoryRange = usageRange === 'custom' && Boolean(usageTo) && usageTo < todayDate
+      const effectiveTo = usageFrom && usageTo && usageFrom > usageTo ? usageFrom : usageTo
+      const isStaticHistoryRange = usageRange === 'custom' && Boolean(effectiveTo) && effectiveTo < todayDate
       const liveUsageCalls = isStaticHistoryRange ? null : usage?.calls
 
       React.useEffect(() => {

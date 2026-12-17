@@ -18,6 +18,7 @@
       const [maintBusy, setMaintBusy] = React.useState('')
       const quotaAsked = React.useRef(null)
       const quotaSeq = React.useRef({})
+      const quotaActionSeq = React.useRef({})
 
       const nextQuotaSeq = (key) => {
         const next = (quotaSeq.current[key] || 0) + 1
@@ -25,10 +26,18 @@
         return next
       }
 
+      const nextQuotaActionSeq = (key) => {
+        const next = (quotaActionSeq.current[key] || 0) + 1
+        quotaActionSeq.current[key] = next
+        return next
+      }
+
       const clearAccountUiCache = (id) => {
         if (!id) return
         nextQuotaSeq(id)
+        nextQuotaActionSeq(id)
         quotaAsked.current?.delete(id)
+        setQuotaBusy((cur) => { if (!(id in cur)) return cur; const next = { ...cur }; delete next[id]; return next })
         setBalances((cur) => { if (!(id in cur)) return cur; const next = { ...cur }; delete next[id]; return next })
         setQuotaUrls((cur) => { if (!(id in cur)) return cur; const next = { ...cur }; delete next[id]; return next })
         setQuotaNotes((cur) => { if (!(id in cur)) return cur; const next = { ...cur }; delete next[id]; return next })
@@ -171,7 +180,8 @@
       const quotaAction = async (name, accountId) => {
         const key = accountId || 'legacy'
         if (quotaBusy[key]) return
-        const seq = nextQuotaSeq(key)
+        const seq = nextQuotaActionSeq(key)
+        nextQuotaSeq(key)
         setQuotaBusy((current) => ({ ...current, [key]: true })); clearNotice()
         setQuotaNotes((current) => ({ ...current, [key]: null }))
         try {
@@ -180,7 +190,7 @@
             body: JSON.stringify({ action: name, accountId: accountId ?? null }), cache: 'no-store'
           }, 25000)
           const result = await response.json()
-          if (!mountedRef.current || quotaSeq.current[key] !== seq) return
+          if (!mountedRef.current || quotaActionSeq.current[key] !== seq) return
           if (!result || result.ok !== true) {
             const code = typeof result?.code === 'string' ? result.code : ''
             setQuotaNotes((current) => ({
@@ -205,9 +215,9 @@
             }))
           }
         } catch {
-          if (mountedRef.current && quotaSeq.current[key] === seq) showError(t('quotaFailed'))
+          if (mountedRef.current && quotaActionSeq.current[key] === seq) showError(t('quotaFailed'))
         } finally {
-          if (mountedRef.current && quotaSeq.current[key] === seq) {
+          if (mountedRef.current && quotaActionSeq.current[key] === seq) {
             setQuotaBusy((current) => { const next = { ...current }; delete next[key]; return next })
           }
         }

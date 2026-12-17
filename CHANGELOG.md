@@ -1,5 +1,23 @@
 # 更新记录 / Changelog
 
+## 3.0.6 - 2026-12-17
+
+### 回归修复与边界收口加固
+- **修复跨源重定向源站误用 Fail-Closed 导致的 SSRF 守卫绕过（`lib/shared/net.js`）**：
+  - `isPrivateOrDnsReboundHost(hostname, { signal, timeoutMs = 2500, lookup = dns.lookup, failClosed = true })` 新增 `failClosed` 选项；在非中止异常/超时场景下仅 `failClosed === true` 时对非官方域名默认拦截，源站传 `failClosed: false` 避免 `socks5h://` 或本地 DNS 失败/超时时因 `!true` 短路绕过目标站 `169.254.169.254` / `127.0.0.1` 拦截；
+  - 跨源重定向判断前后检查 `init.signal?.aborted` 并直接抛出 `AbortError`，消除中止信号放行窗口。
+- **修复 `AccountsTab` `quotaBusy` 并发锁永久泄漏（`src/client/43-tab-accounts.js`）**：
+  - 新增独立的 `quotaActionSeq` ref 专供 `quotaAction()` 与 `clearAccountUiCache()` 校验防重入，与后台 `loadBalances()` 的 `quotaSeq` 彻底解耦，防止 `loadBalances` 打断在途 `quotaAction` 导致跳过 `finally` 清理；
+  - `clearAccountUiCache(id)` 同步从 `quotaBusy` 中移除 `id`，避免删号或确认登录后顶栏「刷新额度」按钮永久置灰。
+- **补全多 `Cookie:` / `Set-Cookie:` 请求头与非纯数字裸 `token` 键脱敏（`lib/shared/redact.js`、`lib/client.js`）**：
+  - 在 `KV_SECRET_RE` 前新增 `COOKIE_HEADER_RE`，整行脱敏分号分隔的多项 `Cookie:` 及 `Set-Cookie:` 响应头值；
+  - 新增 `BARE_TOKEN_KV_RE` 覆盖 JSON/转义 JSON/`token=...`/`token: ...` 裸键凭据，并排除 `token: 123` 等纯数字计数及已脱敏占位符，经 `npm run build:client` 单源内联至 `lib/client.js`。
+- **轮询 ETag 同步复位与发布校验加固（`src/client/40-settings-shell.js`、`scripts/release.mjs`、`src/client/44-tab-usage.js`）**：
+  - `applyStatus(next, etag = '')` 内部统一更新 `lastStatusEtagRef.current = etag`，仅 10s 轮询 `200` 回包传入 `payload.nextEtag`，所有非轮询状态更新自动清零 ETag，防止状态回退时命中旧 `304` 停留在陈旧快照；
+  - `scripts/release.mjs --wait-ci` 记录 `waitStartedAt` 并在轮询内按 `sha256:${expectedSha}`（无 digest 时按 `updated_at >= waitStartedAt`）过滤旧资产，防止重发同名 tag 误判；
+  - `UsageTab` 在判定 `isStaticHistoryRange` 前先将反序 `custom` 日期归一化为 `effectiveTo`，与后端 `usage-store.js` 保持语义一致。
+- **回归测试（`test/v306-regression-hardening.test.js`）**：新增 6 组回归用例覆盖上述全部修复项及跨平台 Node 22 行为。
+
 ## 3.0.5 - 2026-12-16
 
 ### 前端交互闭环、无障碍体验、轮询性能与工程门禁加固

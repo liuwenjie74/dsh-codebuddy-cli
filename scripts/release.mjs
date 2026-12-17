@@ -254,6 +254,7 @@ else {
 
 // ---- 8. tag（显式 lease） ----
 const tag = `v${target}`
+const tagPushStartedAt = Date.now()
 step(`打 tag ${tag} 并推送（显式 lease，不使用 -f）`)
 if (dryRun) log(`[dry-run] 会把 ${tag} 指向 HEAD 并推送`)
 else {
@@ -392,6 +393,7 @@ if (dryRun) {
   log('[skip] Release 由 CI 异步构建上传；如需等待并校验资产，可追加 --wait-ci 参数')
 } else if (!localRelease && waitCi) {
   const token = readToken({ optional: true }) || process.env.GITHUB_TOKEN || process.env.GH_TOKEN || ''
+  const waitStartedAt = tagPushStartedAt || Date.now()
   const deadline = Date.now() + 300_000
   const bytes = await readFile(tgzPath)
   const expectedSha = localSha || createHash('sha256').update(bytes).digest('hex')
@@ -403,7 +405,12 @@ if (dryRun) {
     const detail = await api(`https://api.github.com/repos/${owner}/${repo}/releases/tags/${tag}`, {}, token).catch(() => ({ status: 0, json: null }))
     if (detail.status === 200 && detail.json) {
       const assets = detail.json.assets ?? []
-      tgzAsset = assets.find((a) => a.name === tgzName && a.state === 'uploaded')
+      tgzAsset = assets.find((a) => {
+        if (a.name !== tgzName || a.state !== 'uploaded') return false
+        if (typeof a.digest === 'string') return a.digest === `sha256:${expectedSha}`
+        const updatedAt = Date.parse(a.updated_at || '')
+        return Number.isFinite(updatedAt) && updatedAt >= waitStartedAt
+      })
       sumsAsset = assets.find((a) => a.name === sumsName && a.state === 'uploaded')
       if (tgzAsset && sumsAsset) {
         readyRelease = detail.json

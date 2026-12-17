@@ -53,7 +53,7 @@ async function loadFeedbackKit() {
 test('B-13: 前端 useFormSnapshot 稳定回调、/status 摘要去重及大对象 useMemo 缓存', async () => {
   const client = await readFile(path.join(ROOT, 'lib/client.js'), 'utf8')
   assert.match(client, /function useFormSnapshot\(form\) \{\s*\/\/[^\n]*\n\s*const subscribe = React\.useCallback/u)
-  assert.match(client, /const applyStatus = React\.useCallback\(\(next\) => \{/u)
+  assert.match(client, /const applyStatus = React\.useCallback\(\(next, etag = ''\) => \{/u)
   assert.match(client, /lastStatusJsonRef\.current/u)
   assert.match(client, /const logReportJson = React\.useMemo\(/u)
   assert.match(client, /const usageDerived = React\.useMemo\(/u)

@@ -248,9 +248,9 @@ test('v3.0.5 #1: AccountsTab quotaAction 序号守卫防重入释放锁，且 re
     'refreshAll 应精准对齐后端维护口径'
   )
 
-  // 验证 finally 序号守卫：源码包含 quotaSeq.current[key] === seq 才删除 quotaBusy[key]
+  // 验证 finally 序号守卫：源码包含 quotaActionSeq.current[key] === seq 才删除 quotaBusy[key]
   const accountsSrc = await readFile(path.join(ROOT, 'src/client/43-tab-accounts.js'), 'utf8')
-  assert.match(accountsSrc, /if \(mountedRef\.current && quotaSeq\.current\[key\] === seq\) \{\s*setQuotaBusy/u)
+  assert.match(accountsSrc, /if \(mountedRef\.current && quotaActionSeq\.current\[key\] === seq\) \{\s*setQuotaBusy/u)
 
   // 旧请求仍在飞行时模拟 quotaSeq 递增（clearAccountUiCache/confirmLogin 场景）并完成旧请求
   staleGate.resolve({ ok: true, status: 200, json: async () => ({ ok: true, balance: { available: true, remain: 10, total: 100, used: 90 } }) })

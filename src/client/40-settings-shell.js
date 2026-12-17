@@ -50,8 +50,9 @@
       const showInfo = React.useCallback((msg) => setToast((old) => ({ text: msg, tone: 'info', seq: old.seq + 1 })), [])
       const clearNotice = React.useCallback(() => setToast((old) => ({ text: '', tone: 'info', seq: old.seq })), [])
 
-      // 对 /status 轮询与操作回包做摘要去重，内容未变时跳过 setStatus 避免无意义重绘
-      const applyStatus = React.useCallback((next) => {
+      // 对 /status 轮询与操作回包做摘要去重，内容未变时跳过 setStatus 避免无意义重绘；非轮询更新默认清零 ETag
+      const applyStatus = React.useCallback((next, etag = '') => {
+        lastStatusEtagRef.current = typeof etag === 'string' ? etag : ''
         let serialized = ''
         try { serialized = JSON.stringify(next) } catch { serialized = '' }
         if (serialized && serialized === lastStatusJsonRef.current) return
@@ -153,8 +154,7 @@
             .then((payload) => {
               if (!payload) return
               if (!disposed && mountedRef.current && statusSeqRef.current === seq && isStatus(payload.result)) {
-                lastStatusEtagRef.current = payload.nextEtag
-                applyStatus(payload.result)
+                applyStatus(payload.result, payload.nextEtag)
               }
             })
             .catch(() => {})
