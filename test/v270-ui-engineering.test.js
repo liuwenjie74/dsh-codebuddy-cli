@@ -451,6 +451,7 @@ test('scripts/sync-version.mjs 精确更新插件上下文版本且跳过围栏�
   }
   // 写入仅含当前目标版本小节的 CHANGELOG 夹具，避免历史版本里的测试文件链接引发 check-links 缺失误报
   await writeFile(path.join(sandboxRepo, 'CHANGELOG.md'), `# Changelog\n\n## ${PLUGIN_VERSION} - 2026-12-08\n\n- Dry-run release test fixture.\n`, 'utf8')
+  await writeFile(path.join(sandboxRepo, 'docs', 'CHANGELOG-archive.md'), '# Archive Fixture\n', 'utf8')
   await writeFile(path.join(sandboxRepo, '.gitignore'), 'node_modules/\nreleases/\n', 'utf8')
   await symlink(path.join(process.cwd(), 'node_modules'), path.join(sandboxRepo, 'node_modules'), 'junction')
   await writeFile(path.join(sandboxRepo, 'test', 'smoke.test.js'), "import test from 'node:test'\nimport assert from 'node:assert/strict'\ntest('smoke', () => { assert.ok(true) })\n", 'utf8')

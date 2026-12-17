@@ -71,6 +71,7 @@
   "fix_PROBE_TIMEOUT": "Official endpoint connectivity probe timed out. For the International channel, switch to another proxy node or enable TUN mode and retry.",
   "fix_PREFLIGHT_PROXY_URL": "Invalid proxy URL. Enter a full http://, https://, socks5://, or socks5h:// URL (e.g. http://127.0.0.1:7897), or leave it empty to inherit the system environment.",
   "fix_PREFLIGHT_FIRST_BYTE_TIMEOUT": "First-byte timeout must be 0 (disabled) or an integer between 15000 and 600000 ms.",
+  "fix_PREFLIGHT_MAX_CONCURRENCY": "Max concurrent calls must be an integer between 0 and 32 (0 = unlimited). Fix it, then save again.",
   "fix_CLI_REQUEST_FAILED": "CLI upstream request failed. Check the HTTP status and error category in diagnostics, verify network/proxy/account status, and retry.",
   "fix_CLI_STREAM_NOTICE": "CLI returned an error notice frame. Inspect the diagnostic details or attach the diagnostic ID when reporting.",
   "fix_CLI_INSUFFICIENT_BALANCE": "Official account balance is insufficient (402). Check your quota and plan permissions on the official portal before retrying.",

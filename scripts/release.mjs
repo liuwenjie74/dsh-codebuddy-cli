@@ -3,6 +3,7 @@
 //
 // 用法：
 //   node scripts/release.mjs <X.Y.Z>                  正式发布（本地提交并推 tag，Release 由 CI 自动创建上传）
+//   node scripts/release.mjs <X.Y.Z> --wait-ci        正式发布并轮询等待 GitHub Release 与双重资产就绪
 //   node scripts/release.mjs <X.Y.Z> --local-release  强制由本机直传 GitHub Release（仅无 CI 应急场景）
 //   node scripts/release.mjs <X.Y.Z> --dry-run        只演练：不写文件、不打包、不提交、不推送
 //   node scripts/release.mjs <X.Y.Z> --yes            保留开关（本脚本不交互，默认即执行）
@@ -30,6 +31,7 @@ const rel = (p) => path.join(root, p)
 const argv = process.argv.slice(2)
 const dryRun = argv.includes('--dry-run')
 const localRelease = argv.includes('--local-release')
+const waitCi = argv.includes('--wait-ci')
 const target = argv.find((a) => !/^-/u.test(a))
 const GITHUB_API_TIMEOUT_MS = 30000
 const RELEASE_ALLOWED_PATHS = new Set([
@@ -71,7 +73,7 @@ function run(cmd, args, opts = {}) {
 const git = (args, opts) => run('git', ['-c', 'core.quotePath=false', ...args], opts)
 const node = (args, opts) => run(process.execPath, args, opts)
 
-function readToken() {
+function readToken({ optional = false } = {}) {
   const res = spawnSync('git', ['credential', 'fill'], {
     cwd: root,
     encoding: 'utf8',
@@ -79,7 +81,7 @@ function readToken() {
   })
   const line = (res.stdout ?? '').split(/\r?\n/u).find((l) => l.startsWith('password='))
   const token = line ? line.slice('password='.length).trim() : ''
-  if (!token) fail('未能从 git credential 取到 GitHub 凭据；请先确认本机已登录 GitHub（不打印凭据）')
+  if (!token && !optional) fail('未能从 git credential 取到 GitHub 凭据；请先确认本机已登录 GitHub（不打印凭据）')
   return token
 }
 
@@ -96,7 +98,7 @@ async function walkFiles(dir, acc = []) {
 }
 
 if (!target || !/^\d+\.\d+\.\d+$/u.test(target)) {
-  fail('用法：node scripts/release.mjs <X.Y.Z> [--dry-run] [--local-release] [--yes]')
+  fail('用法：node scripts/release.mjs <X.Y.Z> [--dry-run] [--wait-ci] [--local-release] [--yes]')
 }
 
 const pkgPath = rel('package.json')
@@ -303,7 +305,7 @@ async function api(url, init = {}, token = '') {
     signal: init.signal ?? AbortSignal.timeout(GITHUB_API_TIMEOUT_MS),
     headers: {
       accept: 'application/vnd.github+json',
-      authorization: `Bearer ${token}`,
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
       'user-agent': 'dsh-release-script',
       'x-github-api-version': '2022-11-28',
       ...(init.headers ?? {}),
@@ -315,11 +317,14 @@ async function api(url, init = {}, token = '') {
   return { status: res.status, json, text }
 }
 
+const sumsName = `SHA256SUMS-${target}.txt`
 step('创建 GitHub Release 并上传资产')
 if (dryRun) {
   log(localRelease
     ? `[dry-run] --local-release 模式：会以 CHANGELOG 的 ${target} 小节创建 Release 并由本机上传资产`
-    : `[dry-run] 默认模式：推送 tag ${tag} 后交由 .github/workflows/release.yml 自动创建 Release 并上传 ${tgzName}`)
+    : waitCi
+      ? `[dry-run] --wait-ci 模式：推送 tag ${tag} 后由 release.yml 创建 Release，并轮询等待 ${tgzName} 与 ${sumsName} 就绪`
+      : `[dry-run] 默认模式：推送 tag ${tag} 后交由 .github/workflows/release.yml 自动创建 Release 并上传 ${tgzName}`)
 } else if (!localRelease) {
   log(`[ok] tag ${tag} 已推送；GitHub Release 与 ${tgzName} 资产上传交由 CI (.github/workflows/release.yml) 单一链路执行，避免双端竞态。`)
   log(`查看流水线：https://github.com/${owner}/${repo}/actions`)
@@ -348,7 +353,6 @@ if (dryRun) {
     log(`[ok] 复用已有 Release ${release.id} 并同步更新正文（${body.length} 字节）`)
   }
 
-  const sumsName = `SHA256SUMS-${target}.txt`
   for (const asset of release.assets ?? []) {
     if (asset.name !== tgzName && asset.name !== sumsName) continue
     const del = await api(`https://api.github.com/repos/${owner}/${repo}/releases/assets/${asset.id}`, { method: 'DELETE' }, token)
@@ -382,8 +386,44 @@ if (dryRun) {
 
 // ---- 10. 自校验 ----
 step('自校验：以服务端 size + digest 为判定依据')
-if (dryRun || !localRelease) {
-  log(dryRun ? '[dry-run] 跳过远端校验' : '[skip] Release 由 CI 异步构建上传，请在 GitHub Actions 完成后核对 Release 页面资产')
+if (dryRun) {
+  log('[dry-run] 跳过远端校验')
+} else if (!localRelease && !waitCi) {
+  log('[skip] Release 由 CI 异步构建上传；如需等待并校验资产，可追加 --wait-ci 参数')
+} else if (!localRelease && waitCi) {
+  const token = readToken({ optional: true }) || process.env.GITHUB_TOKEN || process.env.GH_TOKEN || ''
+  const deadline = Date.now() + 300_000
+  const bytes = await readFile(tgzPath)
+  const expectedSha = localSha || createHash('sha256').update(bytes).digest('hex')
+  let readyRelease = null
+  let tgzAsset = null
+  let sumsAsset = null
+  log(`[wait] 正在轮询 GitHub Release ${tag}（最多等待 300s）…`)
+  while (Date.now() < deadline) {
+    const detail = await api(`https://api.github.com/repos/${owner}/${repo}/releases/tags/${tag}`, {}, token).catch(() => ({ status: 0, json: null }))
+    if (detail.status === 200 && detail.json) {
+      const assets = detail.json.assets ?? []
+      tgzAsset = assets.find((a) => a.name === tgzName && a.state === 'uploaded')
+      sumsAsset = assets.find((a) => a.name === sumsName && a.state === 'uploaded')
+      if (tgzAsset && sumsAsset) {
+        readyRelease = detail.json
+        break
+      }
+    }
+    await new Promise((r) => setTimeout(r, 5000))
+  }
+  if (!readyRelease || !tgzAsset || !sumsAsset) {
+    fail(`等待 CI Release ${tag} 超时（300s 内未同时检测到 ${tgzName} 与 ${sumsName}）`)
+  }
+  log(`[ok] Release 就绪：${readyRelease.html_url || `https://github.com/${owner}/${repo}/releases/tag/${tag}`}`)
+  log(`服务端 tgz:  size=${tgzAsset.size} digest=${tgzAsset.digest ?? '(none)'}`)
+  log(`服务端 sums: size=${sumsAsset.size} digest=${sumsAsset.digest ?? '(none)'}`)
+  if (tgzAsset.size !== bytes.length) fail(`服务端 ${tgzName} 大小（${tgzAsset.size}）与本地（${bytes.length}）不一致`)
+  if (typeof tgzAsset.digest === 'string' && tgzAsset.digest !== `sha256:${expectedSha}`) {
+    fail(`服务端 ${tgzName} digest（${tgzAsset.digest}）与本地 SHA-256（sha256:${expectedSha}）不一致`)
+  }
+  if (!(sumsAsset.size > 0)) fail(`服务端 ${sumsName} 为空`)
+  log('[ok] CI Release 双资产大小与 SHA-256 校验通过')
 } else {
   const token = readToken()
   const detail = await api(`https://api.github.com/repos/${owner}/${repo}/releases/tags/${tag}`, {}, token)

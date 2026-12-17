@@ -26,6 +26,7 @@
           normalized: details.normalizations?.length ? details.normalizations.join(', ') : t('noNormalization')
         })
       }
+      // @intl-lookup-start
       const intlResponseNote = (details) => {
         const reasons = { valid: 'parseValid', 'plain-text-fallback': 'parsePlainText', 'empty-result': 'parseEmpty', 'empty-content': 'parseEmpty', 'possibly-truncated-json': 'parseIncomplete', 'native-structured-output-missing': 'parseOutputMissing', 'native-final-results': 'parseFinalCount', 'invalid-json': 'parseSyntax', 'ambiguous-json': 'parseAmbiguous', 'invalid-envelope': 'parseEnvelope', 'native-envelope': 'parseEnvelope', 'native-tool-envelope': 'parseCalls', 'invalid-text-field': 'parseText', 'invalid-tool-calls-field': 'parseCalls', 'unknown-tool': 'parseUnknownTool', 'invalid-tool-arguments': 'parseArguments', 'invalid-tool-arguments-json': 'parseArguments', 'native-result': 'parseNativeResult', 'cli-notice': 'parseNotice', 'cli-output-invalid': 'parseOutputInvalid', deadline: 'parseDeadline', 'error-frame': 'parseStreamError', 'permission-frame': 'parsePermissionFrame', 'result-before-init': 'parseResultBeforeInit', 'post-result-sequence': 'parsePostResult' }
         const valueTypes = { missing: 'factMissing', null: 'factNull', object: 'factObject', array: 'factArray', string: 'factString', number: 'factNumber', boolean: 'factBoolean', undefined: 'factUndefined' }
@@ -65,6 +66,7 @@
           closed: t(details.closeObserved ? 'factYes' : 'factNo'), deadline: t(details.deadlineReached ? 'factYes' : 'factNo')
         })
       }
+      // @intl-lookup-end
       return {
         sizeValue,
         budgetNote,
@@ -93,6 +95,13 @@
       const [usageLoading, setUsageLoading] = React.useState(false)
       const [usageRefreshSeq, setUsageRefreshSeq] = React.useState(0)
       const [hoverBucketIdx, setHoverBucketIdx] = React.useState(-1)
+      const todayDate = localDateStr(0)
+      const isStaticHistoryRange = usageRange === 'custom' && Boolean(usageTo) && usageTo < todayDate
+      const liveUsageCalls = isStaticHistoryRange ? null : usage?.calls
+
+      React.useEffect(() => {
+        setHoverBucketIdx(-1)
+      }, [usageRange, usageFrom, usageTo, usageModel, usageQuery?.buckets])
 
       React.useEffect(() => {
         if (!snapshotReady || activeRegion === false || !active) return
@@ -115,7 +124,7 @@
           .catch((err) => { if (!cancelled && (timedOut || err?.name !== 'AbortError')) setUsageError(true) })
           .finally(() => { clearTimeout(timeoutId); if (!cancelled) setUsageLoading(false) })
         return () => { cancelled = true; clearTimeout(timeoutId); controller.abort() }
-      }, [snapshotReady, activeRegion, active, usageUrl, usageRange, usageFrom, usageTo, usageModel, usageRefreshSeq, usage?.calls])
+      }, [snapshotReady, activeRegion, active, usageUrl, usageRange, usageFrom, usageTo, usageModel, usageRefreshSeq, liveUsageCalls])
 
       const bucketVal = React.useCallback((b) => (
         usageChartMode === 'calls' ? (Number(b.calls) || 0) : usageChartMode === 'duration' ? (Number(b.avgDurationMs) || 0) : ((Number(b.inputTokens) || 0) + (Number(b.outputTokens) || 0))
@@ -355,7 +364,15 @@
                         tabIndex: 0,
                         onMouseEnter: () => setHoverBucketIdx(idx),
                         onFocus: () => setHoverBucketIdx(idx),
-                        onBlur: () => setHoverBucketIdx(-1)
+                        onBlur: () => setHoverBucketIdx(-1),
+                        onKeyDown: (e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault()
+                            setHoverBucketIdx((cur) => (cur === idx ? -1 : idx))
+                          } else if (e.key === 'Escape') {
+                            setHoverBucketIdx(-1)
+                          }
+                        }
                       }, h('title', null, tip))
                     }),
                     ...xTicks.map((ti) => h('text', {

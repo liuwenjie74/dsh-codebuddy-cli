@@ -93,8 +93,14 @@ for (const match of clientCode.matchAll(/\btranslate\(\s*t\s*,\s*[^()\n]+?\?\s*(
 // 4. 校验通过 t(map[...]) 查表引用的对象字典（如 44-tab-usage.js 中的诊断原因/阶段/帧类型映射表），消除 ~90 个查表键校验盲区
 const lookupMapNames = new Set()
 for (const match of clientCode.matchAll(/\bt\(\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*\[/gu)) lookupMapNames.add(match[1])
-const intlScopeStart = clientCode.indexOf('const intlResponseNote =')
-const intlScopeEnd = intlScopeStart >= 0 ? clientCode.indexOf('return {\n        sizeValue', intlScopeStart) : -1
+const intlStartMarker = '// @intl-lookup-start'
+const intlEndMarker = '// @intl-lookup-end'
+const intlScopeStart = clientCode.indexOf(intlStartMarker)
+const intlScopeEnd = intlScopeStart >= 0 ? clientCode.indexOf(intlEndMarker, intlScopeStart + intlStartMarker.length) : -1
+if (intlScopeStart < 0 || intlScopeEnd <= intlScopeStart) {
+  console.error('[fail] src/client/44-tab-usage.js 中缺少成对的 // @intl-lookup-start 与 // @intl-lookup-end 边界标记')
+  process.exit(1)
+}
 for (const mapName of lookupMapNames) {
   const declRe = new RegExp(`\\bconst\\s+${mapName}\\s*=\\s*\\{([^{}]+)\\}`, 'gu')
   for (const decl of clientCode.matchAll(declRe)) {

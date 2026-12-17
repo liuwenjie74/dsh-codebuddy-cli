@@ -7,10 +7,12 @@ import { changelogSection } from '../scripts/changelog-section.mjs'
 const ROOT = path.resolve(import.meta.dirname, '..')
 
 test('scripts: changelogSection 精确匹配目标版本且支持 v 前缀，不误匹配子串版本', async () => {
-  const sec241 = await changelogSection('2.4.1')
+  const sec300 = await changelogSection('3.0.0')
+  assert.ok(sec300 && sec300.includes('前端视觉体系与信息架构全面重设计'))
+  const secV300 = await changelogSection('v3.0.0')
+  assert.equal(secV300, sec300)
+  const sec241 = await changelogSection('2.4.1', path.join(ROOT, 'docs/CHANGELOG-archive.md'))
   assert.ok(sec241 && sec241.includes('前端 UI/UX 全面升级'))
-  const secV241 = await changelogSection('v2.4.1')
-  assert.equal(secV241, sec241)
   const missing = await changelogSection('99.99.99')
   assert.equal(missing, '')
 })

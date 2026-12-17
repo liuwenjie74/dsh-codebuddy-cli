@@ -4,6 +4,7 @@
       mountedRef, setAction, clearNotice, postAction, refreshModels, showOk, showError
     }) {
       const [search, setSearch] = React.useState('')
+      const deferredSearch = typeof React.useDeferredValue === 'function' ? React.useDeferredValue(search) : search
       const [selectedIds, setSelectedIds] = React.useState(() => new Set())
       const [sortKey, setSortKey] = React.useState('')
       const [sortDir, setSortDir] = React.useState(1)
@@ -16,7 +17,7 @@
       const memoModels = React.useMemo(() => {
         const models = Array.isArray(catalog?.models) ? catalog.models : []
         const hiddenModels = new Set(Array.isArray(hiddenList) ? hiddenList : [])
-        const q = search.toLowerCase()
+        const q = deferredSearch.toLowerCase()
         const filtered = models.filter((item) => {
           if (modelStateFilter === 'enabled' && hiddenModels.has(item.id)) return false
           if (modelStateFilter === 'disabled' && !hiddenModels.has(item.id)) return false
@@ -45,7 +46,7 @@
         const enabledCount = models.filter((item) => !hiddenModels.has(item.id)).length
         const maxCtxWindow = Math.max(1, ...models.map((m) => Number(m.contextWindow) || 0))
         return { list: models, hidden: hiddenModels, filtered, shown, enabledCount, maxCtxWindow }
-      }, [catalog?.models, hiddenList, modelStateFilter, search, capImages, capReasoning, capLowMult, sortKey, sortDir])
+      }, [catalog?.models, hiddenList, modelStateFilter, deferredSearch, capImages, capReasoning, capLowMult, sortKey, sortDir])
 
       const { list: models, hidden: hiddenModels, shown, enabledCount, maxCtxWindow } = memoModels
       const selectedModels = models.filter((item) => selectedIds.has(item.id))

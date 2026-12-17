@@ -33,6 +33,7 @@
       const [activeSection, setActiveSection] = React.useState('connection')
 
       const lastStatusJsonRef = React.useRef('')
+      const lastStatusEtagRef = React.useRef('')
       const mountedRef = React.useRef(true)
       const abortControllersRef = React.useRef(null)
       if (!abortControllersRef.current) abortControllersRef.current = new Set()
@@ -123,6 +124,7 @@
       // 移除 action 依赖，避免操作启动/结束反复销毁重建轮询定时器或中止在途请求
       const statusSeqRef = React.useRef(0)
       React.useEffect(() => {
+        lastStatusEtagRef.current = ''
         if (!snapshotReady || props.activeRegion === false) return
         let inFlightController = null
         let disposed = false
@@ -140,10 +142,20 @@
           const reqController = typeof AbortController === 'function' ? new AbortController() : null
           inFlightController = reqController
           const reqTimeout = reqController ? setTimeout(() => { try { reqController.abort() } catch {} }, 15000) : null
-          fetch(statusUrl, { ...(reqController ? { signal: reqController.signal } : {}), cache: 'no-store' })
-            .then((response) => response.ok ? response.json() : Promise.reject(new Error('status unavailable')))
-            .then((result) => {
-              if (!disposed && mountedRef.current && statusSeqRef.current === seq && isStatus(result)) applyStatus(result)
+          const reqHeaders = lastStatusEtagRef.current ? { 'If-None-Match': lastStatusEtagRef.current } : undefined
+          fetch(statusUrl, { ...(reqController ? { signal: reqController.signal } : {}), ...(reqHeaders ? { headers: reqHeaders } : {}), cache: 'no-store' })
+            .then((response) => {
+              if (response.status === 304) return null
+              if (!response.ok) return Promise.reject(new Error('status unavailable'))
+              const nextEtag = typeof response.headers?.get === 'function' ? (response.headers.get('etag') || '') : ''
+              return response.json().then((result) => ({ result, nextEtag }))
+            })
+            .then((payload) => {
+              if (!payload) return
+              if (!disposed && mountedRef.current && statusSeqRef.current === seq && isStatus(payload.result)) {
+                lastStatusEtagRef.current = payload.nextEtag
+                applyStatus(payload.result)
+              }
             })
             .catch(() => {})
             .finally(() => {
@@ -279,23 +291,33 @@
             if (Object.hasOwn(changed, 'maxConcurrency')) {
               const mc = Number(String(changed.maxConcurrency).trim() || '0')
               if (!Number.isSafeInteger(mc) || mc < 0 || mc > 32) {
-                showError(translate(t, 'preflightFailed', { item: t('maxConcurrency'), code: 'CLI_ERROR' }))
+                showError(translate(t, 'preflightFailed', { item: t('maxConcurrency'), code: 'PREFLIGHT_MAX_CONCURRENCY' }) + (guidance('PREFLIGHT_MAX_CONCURRENCY') ? ' ' + guidance('PREFLIGHT_MAX_CONCURRENCY') : ''))
                 return
               }
               changed.maxConcurrency = mc
             }
-            const response = await fetchBounded(actionUrl, {
-              method: 'POST', headers: { 'Content-Type': 'application/json', 'X-DSH-CodeBuddy-Action': '1' },
-              body: JSON.stringify({ action: 'preflight', cliPath: draft.cliPath, configDir: draft.configDir, timeoutMs: effTimeout, firstByteTimeoutMs: effFirstByte, proxyUrl: draft.proxyUrl }), cache: 'no-store'
-            }, 15000)
-            if (!response.ok) throw new Error('preflight unavailable')
-            const report = await response.json()
-            if (!mountedRef.current) return
-            if (report && report.ok === false) {
-              const failed = (report.checks || []).find((check) => !check.ok) || {}
-              const itemLabel = failed.key === 'proxyUrl' ? t('proxyUrlLabel') : failed.key === 'firstByteTimeoutMs' ? t('firstByteTimeoutLabel') : t(['timeoutMs', 'cliPath', 'configDir'].includes(failed.key) ? failed.key : 'cliPath')
-              showError(translate(t, 'preflightFailed', { item: itemLabel, code: failed.code || 'CLI_ERROR' }) + (guidance(failed.code) ? ' ' + guidance(failed.code) : ''))
-              return
+            const needsPreflight = ['cliPath', 'configDir', 'timeoutMs', 'firstByteTimeoutMs', 'proxyUrl'].some((key) => Object.hasOwn(changed, key))
+            if (needsPreflight) {
+              const response = await fetchBounded(actionUrl, {
+                method: 'POST', headers: { 'Content-Type': 'application/json', 'X-DSH-CodeBuddy-Action': '1' },
+                body: JSON.stringify({
+                  action: 'preflight',
+                  cliPath: Object.hasOwn(changed, 'cliPath') ? draft.cliPath : '',
+                  configDir: Object.hasOwn(changed, 'configDir') ? draft.configDir : '',
+                  timeoutMs: effTimeout,
+                  firstByteTimeoutMs: effFirstByte,
+                  proxyUrl: Object.hasOwn(changed, 'proxyUrl') ? draft.proxyUrl : ''
+                }), cache: 'no-store'
+              }, 15000)
+              if (!response.ok) throw new Error('preflight unavailable')
+              const report = await response.json()
+              if (!mountedRef.current) return
+              if (report && report.ok === false) {
+                const failed = (report.checks || []).find((check) => !check.ok) || {}
+                const itemLabel = failed.key === 'proxyUrl' ? t('proxyUrlLabel') : failed.key === 'firstByteTimeoutMs' ? t('firstByteTimeoutLabel') : t(['timeoutMs', 'cliPath', 'configDir'].includes(failed.key) ? failed.key : 'cliPath')
+                showError(translate(t, 'preflightFailed', { item: itemLabel, code: failed.code || 'CLI_ERROR' }) + (guidance(failed.code) ? ' ' + guidance(failed.code) : ''))
+                return
+              }
             }
             await commit(changed)
           }

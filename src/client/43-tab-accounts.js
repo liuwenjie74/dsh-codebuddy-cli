@@ -207,7 +207,9 @@
         } catch {
           if (mountedRef.current && quotaSeq.current[key] === seq) showError(t('quotaFailed'))
         } finally {
-          if (mountedRef.current) setQuotaBusy((current) => { const next = { ...current }; delete next[key]; return next })
+          if (mountedRef.current && quotaSeq.current[key] === seq) {
+            setQuotaBusy((current) => { const next = { ...current }; delete next[key]; return next })
+          }
         }
       }
 
@@ -354,8 +356,19 @@
       const refreshAll = async () => {
         const targets = []
         const everyday = accountState.defaultLogin
-        if (region !== 'intl' && everyday?.present && everyday.code === '') targets.push(null)
-        for (const account of accountRows) if (account.credentialsPresent === true) targets.push(account.id)
+        if (region !== 'intl' && (
+          (everyday?.present && (everyday.code === '' || everyday.code === 'CLI_CREDENTIAL_EXPIRED' || everyday.code === 'CLI_CREDENTIAL_ENCRYPTED'))
+          || balances.legacy?.available === true
+        )) targets.push(null)
+        for (const account of accountRows) {
+          if (account.pathError) continue
+          if (
+            account.credentialsPresent === true
+            || account.identityCode === 'CLI_CREDENTIAL_ENCRYPTED'
+            || account.identityCode === 'CLI_CREDENTIAL_EXPIRED'
+            || balances[account.id]?.available === true
+          ) targets.push(account.id)
+        }
         await Promise.all(targets.map((id) => quotaAction('quotaRefresh', id)))
       }
 

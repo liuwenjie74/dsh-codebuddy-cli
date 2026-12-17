@@ -71,6 +71,7 @@
   "fix_PROBE_TIMEOUT": "官方服务连通性探测超时。若为国际版，常见原因为当前代理节点无回包，请切换新加坡/日本/香港节点或开启 TUN 模式后重试。",
   "fix_PREFLIGHT_PROXY_URL": "代理地址格式不合法。请填写完整的 http://、https://、socks5:// 或 socks5h:// 地址（如 http://127.0.0.1:7897），或留空以继承系统环境。",
   "fix_PREFLIGHT_FIRST_BYTE_TIMEOUT": "首包/无响应超时需填 0（关闭）或 15000–600000 毫秒之间的整数。",
+  "fix_PREFLIGHT_MAX_CONCURRENCY": "最大并发调用数须为 0–32 之间的整数（0 表示不限制）。请修正后再保存。",
   "fix_CLI_REQUEST_FAILED": "CLI 请求上游失败。请查看诊断日志中的 HTTP 状态码与错误分类，确认网络、代理和账号状态后重试。",
   "fix_CLI_STREAM_NOTICE": "CLI 返回了错误提示帧。请查看诊断详情中的具体提示信息，或保留诊断 ID 反馈。",
   "fix_CLI_INSUFFICIENT_BALANCE": "官方账户余额或额度不足（402）。请前往官方套餐与用量页面核对可用额度后再试；插件不会自动切换账号或模型。",

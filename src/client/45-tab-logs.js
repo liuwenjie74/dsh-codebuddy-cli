@@ -18,8 +18,12 @@
       const logSeq = React.useRef(0)
 
       React.useEffect(() => {
-        if (!snapshotReady || activeRegion === false) return
-        if (!active || logCollapsed || logReport !== null) return
+        if (!snapshotReady || activeRegion === false || !active || logCollapsed) {
+          // 切页、切区或折叠中断加载时复位忙态，避免工具栏按钮永久置灰
+          setLogBusy(false)
+          return
+        }
+        if (logReport !== null) return
         let cancelled = false
         const seq = ++logSeq.current
         const controller = new AbortController()
@@ -28,7 +32,7 @@
         setLogLoadError(false)
         fetch(diagnosticsUrl, { signal: controller.signal, cache: 'no-store' })
           .then((response) => response.ok ? response.json() : Promise.reject(new Error('logs unavailable')))
-          .then((result) => { if (!cancelled && mountedRef.current && logSeq.current === seq) { setLogReport(result); setLogLoadError(false) } })
+          .then((result) => { if (!cancelled && mountedRef.current && logSeq.current === seq) { setLogReport(result); setLogLoadError(false); setLogBusy(false) } })
           .catch(() => { if (!cancelled && mountedRef.current && logSeq.current === seq) setLogLoadError(true) })
           .finally(() => { clearTimeout(timeoutId); if (!cancelled && mountedRef.current && logSeq.current === seq) setLogBusy(false) })
         return () => { cancelled = true; clearTimeout(timeoutId); controller.abort() }
