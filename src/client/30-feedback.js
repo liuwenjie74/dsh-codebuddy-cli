@@ -44,54 +44,15 @@
         if (!(width > 0 && height > 0) || width * height > 16000000 || Math.max(width, height) > 8192) throw Error('image dimensions or format')
         return { width, height }
       }
-      function redactPemBlocks(text) {
-        if (!text.includes('PRIVATE KEY')) return text
-        const beginRe = /^-----BEGIN [A-Z0-9 ]{0,40}PRIVATE KEY-----/u
-        const endRe = /^-----END [A-Z0-9 ]{0,40}PRIVATE KEY-----/u
-        const parts = []
-        let cursor = 0
-        let replaced = false
-        while (cursor < text.length) {
-          const beginIdx = text.indexOf('-----BEGIN ', cursor)
-          if (beginIdx === -1) { parts.push(text.slice(cursor)); break }
-          const mBegin = beginRe.exec(text.slice(beginIdx, beginIdx + 72))
-          if (!mBegin) { parts.push(text.slice(cursor, beginIdx + 11)); cursor = beginIdx + 11; continue }
-          let searchFrom = beginIdx + mBegin[0].length
-          let matchedEndAfter = -1
-          while (searchFrom < text.length) {
-            const endIdx = text.indexOf('-----END ', searchFrom)
-            if (endIdx === -1) break
-            const mEnd = endRe.exec(text.slice(endIdx, endIdx + 70))
-            if (mEnd) { matchedEndAfter = endIdx + mEnd[0].length; break }
-            searchFrom = endIdx + 9
-          }
-          if (matchedEndAfter === -1) {
-            parts.push(text.slice(cursor, beginIdx), '[REDACTED_TRUNCATED_PRIVATE_KEY]')
-            replaced = true
-            break
-          }
-          parts.push(text.slice(cursor, beginIdx), '[REDACTED_PRIVATE_KEY]')
-          cursor = matchedEndAfter
-          replaced = true
-        }
-        return replaced ? parts.join('') : text
-      }
+      // @redact-block
       function redact(text) {
         if (typeof text !== 'string' || !text) return ''
-        let out = redactPemBlocks(text)
-          // 优先脱敏凭据类头部（允许冒号等前缀分隔符）与转义引号键值
-          .replace(/\b(Bearer\s+)[^\s"'`,;{}()\[\]]+/giu, '$1[REDACTED]')
-          .replace(/\b(Basic\s+)[A-Za-z0-9+/]{8,}={0,2}\b/giu, '$1[REDACTED]')
-          .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/gu, '[REDACTED_JWT]')
-          .replace(/((?:https?|socks5h?|socks4a?|ftp|wss?):\/\/)([^/\s:@]{1,128}):([^/\s@]{1,256})@/giu, '$1[REDACTED]:[REDACTED]@')
-          .replace(/([?&](?:token|access_token|refresh_token|api_key|apikey|key|secret|password|passwd|auth|signature|sig)=)([^&#\s]+)/giu, '$1[REDACTED]')
-          .replace(/((?:\\?["']?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|authorization|cookie|password|secret|token)\\?["']?)\s*[:=]\s*)(?:\\"(?:[^"\\\r\n]|\\(?!").)*\\"|"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*'|[^\s,;}]+)/giu, '$1[REDACTED]')
-          .replace(/\b(?:gh[pousr]_[a-zA-Z0-9_]{16,}|github_pat_[a-zA-Z0-9_]{16,}|sk-[a-zA-Z0-9_-]{16,})\b/gu, '[REDACTED]')
+        let out = redactPemPrivateKeys(text, { allowUnclosed: true, unclosedPlaceholder: '[REDACTED_TRUNCATED_PRIVATE_KEY]' })
+        out = redactCommonSecrets(out, { mode: 'sample' })
         // 脱敏本机用户目录中的操作系统用户名（兼容 JSON 双反斜杠转义路径）
-        out = out
+        return out
           .replace(/([A-Za-z]:\\{1,2}Users\\{1,2})([^\\/\s"'<>|]+)/giu, '$1<user>')
           .replace(/(\/(?:Users|home)\/)([^/\s"'<>|]+)/gu, '$1<user>')
-        return out
       }
       const redactObject = value => typeof value === 'string' ? redact(value) : Array.isArray(value) ? value.map(redactObject) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, redactObject(item)])) : value
       const strings = (obj, keys, max = 128) => Object.fromEntries(keys.filter(k => typeof obj?.[k] === 'string').map(k => [k, clean(obj[k], max)]))

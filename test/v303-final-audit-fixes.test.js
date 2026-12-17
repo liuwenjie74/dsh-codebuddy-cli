@@ -284,8 +284,8 @@ test('v3.0.3 P2-3 & P2-13 & P2-8 & P2-9: usageStore 冷却退避与迁移保护�
     const usageSrc = await readFile(path.join(ROOT, 'lib/shared/usage-store.js'), 'utf8')
     assert.match(usageSrc, /let compactCooldown = 0/u)
     assert.match(usageSrc, /if \(compactCooldown > 0\) compactCooldown -= 1/u)
-    assert.match(usageSrc, /compactCooldown === 0 && \(appendsSinceCompact >= COMPACT_AFTER_APPENDS \|\| needsCompact\)/u)
-    assert.match(usageSrc, /!pendingOversizedArchive && !pendingCorruptArchive && !migratedFromLegacy && err\?\.code !== 'USAGE_UNSAFE_PATH'/u)
+    assert.match(usageSrc, /compactCooldown === 0 && \(pendingOversizedArchive \|\| pendingCorruptArchive \|\| migratedFromLegacy \|\| mustCompactBeforeAppend \|\| appendsSinceCompact >= COMPACT_AFTER_APPENDS \|\| needsCompact\)/u)
+    assert.match(usageSrc, /!pendingOversizedArchive && !pendingCorruptArchive && !migratedFromLegacy && !mustCompactBeforeAppend && err\?\.code !== 'USAGE_UNSAFE_PATH'/u)
 
     const uStore = createUsageStore({ region: 'cn', directory: path.join(dir, 'usage') })
     await uStore.ready

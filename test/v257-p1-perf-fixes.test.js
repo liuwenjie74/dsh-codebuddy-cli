@@ -96,7 +96,7 @@ test('B-15: 前端外链统一经 SafeExternalLink 校验、路径 title 脱敏�
   for (const leak of ['alice:s3cr3tPass', 'tok_xyz987', 'QWxhZGRpbjpvcGVuIHNlc2FtZQ==', 'dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U', 'MIIEpAIBAAKCAQEAtestkeydata', 'AliceSmith', 'bob_dev']) {
     assert.equal(redacted.includes(leak), false, `脱敏结果不应包含明文：${leak}`)
   }
-  assert.ok(redacted.includes('[REDACTED]:[REDACTED]@'))
+  assert.ok(redacted.includes('[REDACTED]@'))
   assert.ok(redacted.includes('[REDACTED_JWT]'))
   assert.ok(redacted.includes('[REDACTED_PRIVATE_KEY]'))
   assert.ok(redacted.includes('C:\\Users\\<user>\\AppData'))

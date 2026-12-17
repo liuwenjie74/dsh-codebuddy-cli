@@ -1,5 +1,26 @@
 # 更新记录 / Changelog
 
+## 3.0.4 - 2026-12-16
+
+### 后端高危安全、并发状态机、用量存储事务与前后端脱敏单源化修复
+- **凭据脱敏补漏与前后端单源化（`lib/shared/redact.js`、`scripts/{client-build-shared,build-client}.mjs`、`src/client/30-feedback.js`、`lib/client.js`）**：
+  - `redactPemPrivateKeys(text, { allowUnclosed = true, unclosedPlaceholder = '[REDACTED_PRIVATE_KEY]' })` 在 `allowUnclosed` 模式下持续消费全部孤立 `-----END ... PRIVATE KEY-----` 尾块，修复拼接多段无头私钥残片时第二段起泄露原文的问题并保持 $O(N)$ 单趟扫描；支持 `unclosedPlaceholder` 供前端沿用 `[REDACTED_TRUNCATED_PRIVATE_KEY]` 契约；
+  - `KV_SECRET_RE` 补齐 `proxy[_-]?authorization`、`cookie`、`set-cookie`、`x-token`、`x-auth-token`；`AUTH_HEADER_KV_RE` 扩展覆盖 `Proxy-Authorization` 及带逗号参数的多段认证方案（如 AWS4 `Credential=..., SignedHeaders=..., Signature=...` 与 `Digest ..., response="..."`）；
+  - 通过 `scripts/client-build-shared.mjs` `renderRedactBlock()` 与 `// @redact-block` 构建期插槽将 `lib/shared/redact.js` 单源内联至 `src/client/30-feedback.js` / `lib/client.js`，消除前后端双套脱敏漂移并同步覆盖无冒号 URL 令牌、孤立 PEM 尾块、Data URI、云密钥与敏感请求头；同步对齐 `test/{v257-p1-perf-fixes,v271-backend-hardening}.test.js` 断言。
+- **用量存储压缩冷却门控与归档事务加固（`lib/shared/usage-store.js`）**：
+  - 将 `compactCooldown === 0` 提升为所有压缩分支（含 `pendingOversizedArchive`、`pendingCorruptArchive`、`migratedFromLegacy`、`mustCompactBeforeAppend`、`needsCompact`、`appendsSinceCompact >= COMPACT_AFTER_APPENDS`）的统一前置门控，消除迁移/归档持续失败击穿冷却导致的写放大；
+  - `compactDisk()` 将 `pendingOversizedArchive` / `pendingCorruptArchive` / `oversizedSourceFile` 的清零推迟至 `renameWithRetry(tmp, file)` 成功之后；若旧文件已归档但 `tmp -> file` 重命名失败则置 `mustCompactBeforeAppend = true`，禁止回退单条 `appendFile` 造成其余内存记录丢失；常规追加分支仅在 `!needsCompact && !mustCompactBeforeAppend` 时清除 `USAGE_WRITE_FAILED`。
+- **切号状态同步、`maxConcurrency` 热唤醒、卸载守卫与跨源重定向防护（`lib/shared/{region-index,region-routes,region-controllers,net}.js`）**：
+  - `invalidateCliCheck()` 同步清空 `runtimeStatus.accountError = ''`（覆盖账号 `select` 与 `remove`），消除切换至健康账号或删除异常账号后的错误残留；
+  - `createConcurrencyGate` 将 `giveSlotToNext` 与 `drainWaiters` 提升至闭包顶层并暴露 `notifyLimitChanged()`，`acquireCallSlot()` 入口若存在旧排队则先按最新上限排空，`region-index.js` 在 `settings/document-updated` 回调调用 `notifyLimitChanged()` 实现 `maxConcurrency` 热调大/改回 `0` 即时唤醒；
+  - `streamWith` 正常成功路径在 `recordCall(...)` 与 `logs.record(...)` 外层补齐 `if (!disposed)` 守卫；`region-index.js` 向 `createRegionRoutes` 传入 `getCliCheckEpoch`，`setup` 安装完成回写 `runtimeStatus.cliCheck` 时校验 `!isDisposed() && getCliCheckEpoch() === setupEpoch` 并附带 `accountId`；
+  - `net.js` `isPrivateOrDnsReboundHost(hostname, { signal, timeoutMs = 2500 })` 为 `dns.lookup` 包装 2.5s 超时（`.unref?.()`）并联动请求 `signal`，`catch` 分支仅对官方域名白名单（`/(?:^|\.)(?:codebuddy|workbuddy)\.(?:cn|ai)$/iu`）放行代理侧远端 DNS 解析（兼容 `socks5h://`），其余不可解析跨源重定向目标默认 Fail-Closed 拦截。
+- **跨平台测试兼容性与账号平台透传修复（`f54c8f8` · `lib/shared/accounts.js`、`test/`）**：
+  - `accounts.js` `failover()` 与 `identityOf()` 向 `inspectCliCredential` 显式透传 `platform`，修复 Windows/非默认平台多账号故障转移与身份判定偏差；
+  - 统一 `test/` 下跨平台文件权限与路径测试兼容及 Node 22 事件循环保活处理，使 GitHub Actions 跨平台 CI 全绿。
+- **回归测试（`test/v304-backend-security-state.test.js`）**：
+  - 新增 6 组回归测试覆盖全部 6 项修复（与 `f54c8f8` 一起构成 `v3.0.4` 完整交付）。
+
 ## 3.0.3 - 2026-12-11
 
 ### 全仓审计收官修复（第六轮全量扫透 · 2 项 P1 + 15 项 P2 清零）

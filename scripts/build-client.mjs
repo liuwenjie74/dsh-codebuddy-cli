@@ -18,6 +18,7 @@ import {
   LOCALE_GROUPS,
   rel,
   renderLocaleGroup,
+  renderRedactBlock,
   renderStyleBlock,
   writeFileAtomic
 } from './client-build-shared.mjs'
@@ -36,6 +37,11 @@ export async function assembleClientBundle() {
     if (text.includes(styleToken)) {
       const renderedStyle = await renderStyleBlock()
       text = text.replace(styleToken, () => renderedStyle)
+    }
+    const redactToken = '      // @redact-block'
+    if (text.includes(redactToken)) {
+      const renderedRedact = await renderRedactBlock()
+      text = text.replace(redactToken, () => renderedRedact)
     }
     for (const groupName of Object.keys(LOCALE_GROUPS)) {
       const token = `    // @locales-blocks:${groupName}`

@@ -49,6 +49,19 @@ export async function renderStyleBlock() {
   return `    // 由 src/client/styles/*.css 生成，请勿手改；改样式请编辑样式模块后运行 npm run build:client\n    const CB_CSS = ${JSON.stringify(combined)}`
 }
 
+/**
+ * 读取 lib/shared/redact.js 单一脱敏真值源，剥离模块导出关键字并按客户端闭包缩进，供 build-client 注入 @redact-block 插槽。
+ */
+export async function renderRedactBlock() {
+  const raw = (await readFile(rel('lib/shared/redact.js'), 'utf8')).replace(/\r\n/gu, '\n').trimEnd()
+  const stripped = raw.replace(/^export (?=(?:function|const|let|class)\b)/gmu, '')
+  const indented = stripped
+    .split('\n')
+    .map((line) => (line ? `      ${line}` : ''))
+    .join('\n')
+  return `      // 由 lib/shared/redact.js 生成，请勿手改；改脱敏规则请编辑该模块后运行 npm run build:client\n${indented}`
+}
+
 // 词表插槽组 -> [客户端内联常量名, JSON 真值路径]
 export const LOCALE_GROUPS = {
   main: [
