@@ -42,15 +42,15 @@ test('one installed package retains two providers, independent requests, cancell
  const consume=async(adapter,text,extra={})=>{const chunks=[];for await(const c of adapter.stream({model:'same-model',messages:[{role:'user',content:text}],...extra}))chunks.push(c);return chunks}
  const [cr,ir]=await Promise.all([consume(ca,'hello'),consume(ia,'hello')])
  assert.equal(cr.find(c=>c.type==='block-end').block.text,'internal synthetic reply')
- assert.equal(ir.find(c=>c.type==='block-end').block.text,'public synthetic reply')
+ assert.equal(ir.find(c=>c.type==='block-end').block.text,'external synthetic reply')
  const image={type:'image',attachment:{attachmentId:'synthetic-only',mediaType:'image/png',bytes:15,width:8,height:8}}
  const [ci,ii]=await Promise.all([consume(ca,'image',{messages:[{role:'user',content:[image]}]}),consume(ia,'image',{messages:[{role:'tool',toolCallId:'synthetic-tool-id',content:[image]}]})])
  assert.equal(ci.find(c=>c.type==='block-end').block.text,'internal synthetic reply')
- assert.equal(ii.find(c=>c.type==='block-end').block.text,'public synthetic reply')
+ assert.equal(ii.find(c=>c.type==='block-end').block.text,'external synthetic reply')
  const tool={name:'read_test',parameters:{type:'object',properties:{target:{type:'string'}}}}
  const proposals=await consume(ia,'TOOL_SYNTHETIC',{tools:[tool]})
  const block=proposals.find(c=>c.type==='block-end').block
- assert.equal(JSON.parse(block.arguments).target,'public.txt')
+ assert.equal(JSON.parse(block.arguments).target,'external.txt')
  const follow=await consume(ia,'hello',{tools:[tool],messages:[{role:'assistant',content:[block]},{role:'tool',toolCallId:block.id,content:'synthetic result'}]})
  assert.equal(follow.at(-1).reason.kind,'stop')
  const abort=new AbortController();const waiting=consume(ia,'HANG_SYNTHETIC',{signal:abort.signal}).catch(e=>e)
@@ -66,7 +66,7 @@ test('one installed package retains two providers, independent requests, cancell
  const [cl,il]=await Promise.all(['cn','intl'].map(r=>fetch(origin+'/plugins/dsh-codebuddy-cli-'+r+'/diagnostics').then(x=>x.json())))
  assert.ok(cl.entries.every(x=>x.model==='same-model'));assert.ok(il.entries.some(x=>x.errorCode==='CLI_AUTH_REQUIRED'))
  assert.ok(!cl.entries.some(x=>x.errorCode==='CLI_AUTH_REQUIRED'))
- for(const [dir,region]of[[cnDir,'internal'],[intlDir,'public']]){
+ for(const [dir,region]of[[cnDir,'internal'],[intlDir,'external']]){
   const records=(await readFile(path.join(dir,'fixture-calls.jsonl'),'utf8')).trim().split('\n').map(JSON.parse)
   assert.ok(records.every(r=>r.region===region))
  }
@@ -75,7 +75,7 @@ test('one installed package retains two providers, independent requests, cancell
 
 test('unified CN default ignores an inherited foreign CLI directory without changing the parent',async()=>{
  const {cliEnv,loginCommand}=await import('../lib/cn/cli-runtime.js')
- const parent={CODEBUDDY_CONFIG_DIR:'foreign-profile',CODEBUDDY_INTERNET_ENVIRONMENT:'public',KEEP:'synthetic'}
+ const parent={CODEBUDDY_CONFIG_DIR:'foreign-profile',CODEBUDDY_INTERNET_ENVIRONMENT:'external',KEEP:'synthetic'}
  const env=cliEnv({},parent)
  assert.equal(env.CODEBUDDY_CONFIG_DIR,undefined);assert.equal(env.CODEBUDDY_INTERNET_ENVIRONMENT,'internal');assert.equal(parent.CODEBUDDY_CONFIG_DIR,'foreign-profile')
  assert.equal(cliEnv({configDir:'explicit-cn'},parent).CODEBUDDY_CONFIG_DIR,'explicit-cn')

@@ -1,5 +1,18 @@
 # 更新记录 / Changelog
 
+## 3.0.7 - 2026-12-18
+
+### CodeBuddy CLI `2.191.3` 全链路适配与版本白名单更新
+- **国际版运行环境枚举对齐 `external`（`lib/intl/cli-runtime.js`、`lib/intl/accounts.js`）**：
+  - 将国际版 `cliEnv`、`isolatedAccountEnv` 与 `loginCommand` 中的 `CODEBUDDY_INTERNET_ENVIRONMENT` 由 `'public'` 对齐为官方 `2.191.3` 枚举 `'external'`，消除 `Failed to load product config for environment="public"` 回退告警，并与 ACP `authMethods` 及会话路由判定保持一致；同步更新 `test/{coexist,intl/*}.test.js` 断言。
+- **更新 `2.191.3` 已核查版本白名单与前端文案（`lib/shared/cli-version.js`、`scripts/sync-version.mjs`、`locales/cn.{zh,en}.json`、`lib/client.js`）**：
+  - 将 `'2.191.3'` 加入 `ACCOUNT_CLI_VERIFIED_VERSIONS` 与 `UNRELATED_VERSIONS`，并同步更新中英文界面已核查 CLI 版本列表及 `npm run build:client` 构建产物与 `test/cli-version.test.js` 断言。
+- **免费模型积分倍率解析兼容（`lib/shared/model-catalog.js`）**：
+  - 完善 `normalizeCatalog` 对独立 `"0 credits"` / `"0.00 credits"` / `"0 积分"` 标签的解析，正确归零为 `multiplier: 0`，同时避免误匹配模型名内数字或像素尺寸文案。
+- **跨区 `local_storage` 排查文档与回归测试（`docs/intl/{多账号使用指南,ACCOUNT_GUIDE.en}.md`、`test/v2191-cli-compat.test.js`）**：
+  - 补充跨区误登录后清理 `<configDir>/local_storage/` 站点预热缓存（`CodeBuddy-Environment-Cache`、`CodeBuddy-Product-Cache*`、`ab_test_snapshot`）的排查指引；
+  - 新增 `test/v2191-cli-compat.test.js`（3 组用例）覆盖 `2.191.3` 版本判定、`external` 环境注入、免费倍率与 `effortOptions` 解析及双区流式 `system/status` 帧兼容。
+
 ## 3.0.6 - 2026-12-17
 
 ### 回归修复与边界收口加固

@@ -58,7 +58,7 @@ test('isolated child env scrubs competing credentials and preserves the parent a
   const env = isolatedAccountEnv(config, parent)
   assert.equal(env.USERPROFILE, config.accountHome)
   assert.equal(env.CODEBUDDY_CONFIG_DIR, config.configDir)
-  assert.equal(env.CODEBUDDY_INTERNET_ENVIRONMENT, 'public')
+  assert.equal(env.CODEBUDDY_INTERNET_ENVIRONMENT, 'external')
   assert.equal(env.HTTPS_PROXY, 'http://proxy')
   assert.equal(JSON.stringify(env).includes('PRIVATE_'), false)
   assert.equal(env.CODEBUDDY_BASE_URL, undefined)

@@ -68,7 +68,7 @@ test('ACP discovery uses initialize and session/new only, with tools disabled', 
     spawnImpl(command, args, options) {
       assert.equal(args.includes('--print'), false)
       assert.equal(args[args.indexOf('--tools') + 1], '')
-      assert.equal(options.env.CODEBUDDY_INTERNET_ENVIRONMENT, 'public')
+      assert.equal(options.env.CODEBUDDY_INTERNET_ENVIRONMENT, 'external')
       child = spawn(process.execPath, [fixture, '--acp'], { ...options, env: { ...options.env, DSH_FIXTURE_DIR: directory } })
       closed = once(child, 'close')
       return child

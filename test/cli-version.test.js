@@ -13,6 +13,7 @@ import {
 // unverified, and anything below the floor stays blocked.
 
 test('every verified build is reported as verified', () => {
+  assert.equal(cliVersionVerdict('2.191.3'), 'verified')
   for (const version of ACCOUNT_CLI_VERIFIED_VERSIONS) assert.equal(cliVersionVerdict(version), 'verified')
 })
 

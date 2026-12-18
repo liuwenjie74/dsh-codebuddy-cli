@@ -74,7 +74,7 @@ test('account API, labelled routing and tool-image continuation keep synthetic p
   assert.ok(loginRecord.accountHome.includes(a.id))
   assert.equal(loginRecord.home, loginRecord.accountHome)
   assert.ok(loginRecord.configDir.includes(a.id))
-  assert.equal(loginRecord.internetEnvironment, 'public')
+  assert.equal(loginRecord.internetEnvironment, 'external')
   assert.deepEqual(loginRecord.loginArgs, ['--tools', '', '--setting-sources', '', '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}'])
   const futureVersion = spawnSync(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe'), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(accountRoot, a.id, 'login.ps1')], {
     env: { ...process.env, DSH_FIXTURE_LOGIN_PROBE: '1', DSH_FIXTURE_CLI_VERSION: '2.174.0' }, windowsHide: true, encoding: 'utf8', timeout: 10000
