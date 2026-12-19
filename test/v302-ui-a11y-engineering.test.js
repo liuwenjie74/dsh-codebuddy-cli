@@ -412,9 +412,12 @@ test('v3.0.2 F-P2-4 (LogsTab): 首屏加载失败显式告警重试，且收起�
 
 test('v3.0.2 F-P2-2 & P3-2/P3-3 (Feedback & CSV): 截断 PEM 私钥脱敏、CSV 换行/空白公式中和与多行查表/工程校验', async (t) => {
   // F-P2-2: redactPemBlocks 脱敏截断无闭合 END 的私钥
+  const pathStart = clientSource.indexOf('function redactUserPath(')
+  const pathEnd = clientSource.indexOf('async function copyText(', pathStart)
+  assert.ok(pathStart > 0 && pathEnd > pathStart, '应能定位 redactUserPath')
   const kitStart = clientSource.indexOf('function createFeedbackKit()')
   const kitEnd = clientSource.indexOf('let cachedFeedbackKit = null')
-  const kitFn = new Function(`${clientSource.slice(kitStart, kitEnd)}; return createFeedbackKit()`)
+  const kitFn = new Function(`${clientSource.slice(pathStart, pathEnd)}\n${clientSource.slice(kitStart, kitEnd)}; return createFeedbackKit()`)
   const kit = kitFn()
   const truncatedPem = 'before\n-----BEGIN RSA PRIVATE KEY-----\nMIIEpAIBAAKCAQEAsecretpartwithoutend'
   const masked = kit.redact(truncatedPem)

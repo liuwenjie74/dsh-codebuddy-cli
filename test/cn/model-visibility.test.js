@@ -229,8 +229,8 @@ test('hiding a model filters listModels, keeps one visible model and updates the
   const good = await post({ action: 'preflight', cliPath: executable, configDir: directory, timeoutMs: 180000 })
   assert.equal(good.status, 200)
   assert.equal(good.body.ok, true)
-  // Optional firstByteTimeoutMs and proxyUrl checks join preflight (5 checks total).
-  assert.deepEqual(good.body.checks.map((check) => check.ok), [true, true, true, true, true])
+  // Optional firstByteTimeoutMs, maxConcurrency and proxyUrl checks join preflight (6 checks total).
+  assert.deepEqual(good.body.checks.map((check) => check.ok), [true, true, true, true, true, true])
 
   // Empty cliPath/configDir are skipped, not failed.
   const skipped = await post({ action: 'preflight', cliPath: '', configDir: '', timeoutMs: 180000 })

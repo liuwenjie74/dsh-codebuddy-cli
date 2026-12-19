@@ -49,10 +49,8 @@
         if (typeof text !== 'string' || !text) return ''
         let out = redactPemPrivateKeys(text, { allowUnclosed: true, unclosedPlaceholder: '[REDACTED_TRUNCATED_PRIVATE_KEY]' })
         out = redactCommonSecrets(out, { mode: 'sample' })
-        // 脱敏本机用户目录中的操作系统用户名（兼容 JSON 双反斜杠转义路径）
-        return out
-          .replace(/([A-Za-z]:\\{1,2}Users\\{1,2})([^\\/\s"'<>|]+)/giu, '$1<user>')
-          .replace(/(\/(?:Users|home)\/)([^/\s"'<>|]+)/gu, '$1<user>')
+        // 复用 10-helpers.js 的 redactUserPath() 单一实现，脱敏本机用户目录中的操作系统用户名
+        return redactUserPath(out)
       }
       const redactObject = value => typeof value === 'string' ? redact(value) : Array.isArray(value) ? value.map(redactObject) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, redactObject(item)])) : value
       const strings = (obj, keys, max = 128) => Object.fromEntries(keys.filter(k => typeof obj?.[k] === 'string').map(k => [k, clean(obj[k], max)]))

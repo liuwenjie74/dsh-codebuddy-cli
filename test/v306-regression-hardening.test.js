@@ -37,10 +37,13 @@ function deferred() {
 }
 
 function loadClientFeedbackKit() {
+  const pathStart = clientSource.indexOf('function redactUserPath(')
+  const pathEnd = clientSource.indexOf('async function copyText(', pathStart)
+  assert.ok(pathStart > 0 && pathEnd > pathStart, '应在 lib/client.js 中定位 redactUserPath')
   const start = clientSource.indexOf('function createFeedbackKit(')
   const end = clientSource.indexOf('function IssueFeedback(', start)
   assert.ok(start > 0 && end > start, '应在 lib/client.js 中定位 createFeedbackKit')
-  const fnSrc = clientSource.slice(start, end)
+  const fnSrc = `${clientSource.slice(pathStart, pathEnd)}\n${clientSource.slice(start, end)}`
   const sandbox = vm.createContext({
     TextEncoder,
     DataView,

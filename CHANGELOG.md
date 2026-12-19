@@ -1,5 +1,25 @@
 # 更新记录 / Changelog
 
+## 3.0.8 - 2026-12-19
+
+### 边界缺陷修复与单源收口
+- **加固 `scripts/release.mjs --wait-ci` 的 `SHA256SUMS` 资产新鲜度与校验**：
+  - 在 `--wait-ci` 轮询前按 `${expectedSha}  ${tgzName}\n` 计算预期 `expectedSumsSha` 与 `expectedSumsSize`；
+  - 为 `sumsAsset` 增加新鲜度校验（有 `digest` 匹配 `sha256:${expectedSumsSha}`，否则按整秒向下取整比较 `updated_at >= Math.floor(waitStartedAt / 1000) * 1000`），同步将 `tgzAsset` 无 `digest` 时间比较改为整秒向下取整避免 GitHub API 秒级截断误拒；
+  - 轮询完成后校验 `sumsAsset.size === expectedSumsSize` 与 `sumsAsset.digest`（若存在）一致。
+- **修正 `lib/shared/redact.js` 裸 `token` 状态字面量误伤与转义 JSON 引号格式**：
+  - `BARE_TOKEN_KV_RE` 放行无引号的常见状态字面量（`null`、`true`、`false`、`undefined`、`none`、`missing`、`expired`、`invalid`、`empty`），同时保持真实凭据脱敏与 `mode === 'audit'` 既有契约不变；
+  - `AUTH_HEADER_KV_RE`、`COOKIE_HEADER_RE`、`KV_SECRET_RE`、`BARE_TOKEN_KV_RE` 在原始值以 `\"` 开头时输出 `\"[REDACTED]\"`，并补齐负向先行断言覆盖转义引号，保持外层转义 JSON 合法且二次脱敏幂等；经 `npm run build:client` 单源同步至 `lib/client.js`。
+- **补全 `lib/shared/account-maintenance.js` 签到 CLI 401 回落二次刷新**：
+  - 在 `checkinAccount()` 的 `resolved.source === 'cli'` 401 回落分支记录 `usedCachedDeviceToken`；若复用缓存设备令牌重试签到仍返回 `CHECKIN_UNAUTHORIZED` 且未中止、`epoch` 未变化，则最多再持锁调用一次 `refreshDeviceTokenForCheckin` 换取新令牌并重试签到。
+- **补齐 `lib/shared/region-routes.js` `preflight` `maxConcurrency` 校验与 500 诊断收口**：
+  - `POST /actions` 的 `preflight` 分支读取可选 `body.maxConcurrency`（未传取 `current.maxConcurrency ?? 0`），严格校验 `0–32` 安全整数（拒绝空串、布尔、`null` 等隐式转换值），不合法返回 `PREFLIGHT_MAX_CONCURRENCY`；
+  - `GET /status` 与 `GET /usage` 的 `catch` 分支补充仅含区域、接口名与受控脱敏错误名/错误码的轻量诊断输出，不泄露凭据或路径且不改变 500 JSON 响应结构。
+- **清理单源冗余并补齐回归测试**：
+  - 移除 `scripts/sync-version.mjs` `UNRELATED_VERSIONS` 中在 `...ACCOUNT_CLI_VERIFIED_VERSIONS` 后重复手写的 `'2.191.3'`；
+  - 让 `src/client/30-feedback.js` 的 `redact()` 直接复用 `src/client/10-helpers.js` 的 `redactUserPath()`，同步兼容 `test/{v257,v271,v302,v304,v306}-*.test.js` 的独立提取测试与双区 `model-visibility.test.js` 的 6 项 `preflight` 断言；
+  - 新增 `test/v308-edge-hardening.test.js`（5 组用例）覆盖上述全部 5 项修复。
+
 ## 3.0.7 - 2026-12-18
 
 ### CodeBuddy CLI `2.191.3` 全链路适配与版本白名单更新

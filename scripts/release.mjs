@@ -397,6 +397,9 @@ if (dryRun) {
   const deadline = Date.now() + 300_000
   const bytes = await readFile(tgzPath)
   const expectedSha = localSha || createHash('sha256').update(bytes).digest('hex')
+  const expectedSumsBytes = Buffer.from(`${expectedSha}  ${tgzName}\n`, 'utf8')
+  const expectedSumsSha = createHash('sha256').update(expectedSumsBytes).digest('hex')
+  const expectedSumsSize = expectedSumsBytes.length
   let readyRelease = null
   let tgzAsset = null
   let sumsAsset = null
@@ -409,9 +412,15 @@ if (dryRun) {
         if (a.name !== tgzName || a.state !== 'uploaded') return false
         if (typeof a.digest === 'string') return a.digest === `sha256:${expectedSha}`
         const updatedAt = Date.parse(a.updated_at || '')
-        return Number.isFinite(updatedAt) && updatedAt >= waitStartedAt
+        // GitHub API updated_at 仅精确到秒，向下取整避免同秒资产被毫秒位误拒
+        return Number.isFinite(updatedAt) && updatedAt >= Math.floor(waitStartedAt / 1000) * 1000
       })
-      sumsAsset = assets.find((a) => a.name === sumsName && a.state === 'uploaded')
+      sumsAsset = assets.find((a) => {
+        if (a.name !== sumsName || a.state !== 'uploaded') return false
+        if (typeof a.digest === 'string') return a.digest === `sha256:${expectedSumsSha}`
+        const updatedAt = Date.parse(a.updated_at || '')
+        return Number.isFinite(updatedAt) && updatedAt >= Math.floor(waitStartedAt / 1000) * 1000
+      })
       if (tgzAsset && sumsAsset) {
         readyRelease = detail.json
         break
@@ -429,7 +438,12 @@ if (dryRun) {
   if (typeof tgzAsset.digest === 'string' && tgzAsset.digest !== `sha256:${expectedSha}`) {
     fail(`服务端 ${tgzName} digest（${tgzAsset.digest}）与本地 SHA-256（sha256:${expectedSha}）不一致`)
   }
-  if (!(sumsAsset.size > 0)) fail(`服务端 ${sumsName} 为空`)
+  if (sumsAsset.size !== expectedSumsSize) {
+    fail(`服务端 ${sumsName} 大小（${sumsAsset.size}）与预期（${expectedSumsSize}）不一致`)
+  }
+  if (typeof sumsAsset.digest === 'string' && sumsAsset.digest !== `sha256:${expectedSumsSha}`) {
+    fail(`服务端 ${sumsName} digest（${sumsAsset.digest}）与预期 SHA-256（sha256:${expectedSumsSha}）不一致`)
+  }
   log('[ok] CI Release 双资产大小与 SHA-256 校验通过')
 } else {
   const token = readToken()

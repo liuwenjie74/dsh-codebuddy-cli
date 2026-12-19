@@ -142,8 +142,6 @@ const docTargets = ['README.md', 'README.en.md', 'docs/安装与迁移.md', 'doc
 // 从公共常量动态导入官方 CLI 核查版本，避免手工同步漂移；并保留上游协议 UA 版本白名单。
 const UNRELATED_VERSIONS = new Set([
   ...ACCOUNT_CLI_VERIFIED_VERSIONS,
-  // 显式保留已核查官方 CLI 2.191.3 版本号，防止发版扫描误报残留
-  '2.191.3',
   // shared/quota-client.js 的设备授权 UA：这是冒充的官方客户端版本号，属协议数据；
   // 改掉会让授权与计费请求的指纹偏离官方客户端，可能直接被上游拒绝。
   '2.63.2'

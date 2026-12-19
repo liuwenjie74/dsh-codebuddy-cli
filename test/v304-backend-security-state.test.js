@@ -25,6 +25,9 @@ async function withTempDir(t, fn) {
 
 async function loadClientFeedbackKit() {
   const src = await readFile(path.join(ROOT, 'lib/client.js'), 'utf8')
+  const pathStart = src.indexOf('function redactUserPath(')
+  const pathEnd = src.indexOf('async function copyText(', pathStart)
+  assert.ok(pathStart > 0 && pathEnd > pathStart, '应能定位 redactUserPath')
   const start = src.indexOf('function createFeedbackKit(')
   const end = src.indexOf('function IssueFeedback(', start)
   assert.ok(start > 0 && end > start, '应能从 lib/client.js 提取 createFeedbackKit')
@@ -49,7 +52,7 @@ async function loadClientFeedbackKit() {
     Error
   }
   vm.createContext(sandbox)
-  return vm.runInContext(`(() => { ${src.slice(start, end)}; return createFeedbackKit() })()`, sandbox)
+  return vm.runInContext(`(() => { ${src.slice(pathStart, pathEnd)}\n${src.slice(start, end)}; return createFeedbackKit() })()`, sandbox)
 }
 
 function deferred() {

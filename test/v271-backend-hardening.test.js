@@ -77,9 +77,12 @@ test('P1: 三端 PEM 脱敏严格 O(N) 防 ReDoS，且补齐单引号转义、KV
 
   // 前端 lib/client.js 产物中的 redact() 覆盖 Windows JSON 双反斜杠、含冒号 Bearer 与转义引号
   const src = await readFile(path.resolve('lib/client.js'), 'utf8')
+  const pathStart = src.indexOf('function redactUserPath(')
+  const pathEnd = src.indexOf('async function copyText(', pathStart)
+  assert.ok(pathStart > 0 && pathEnd > pathStart, '应在 lib/client.js 中定位 redactUserPath')
   const fnStart = src.indexOf('function redactPemPrivateKeys(')
   const fnEnd = src.indexOf('const redactObject =', fnStart)
-  const fnBody = `const PEM_BEGIN_RE = /^-----BEGIN [A-Z0-9 ]{0,40}PRIVATE KEY-----/u\nconst PEM_END_RE = /^-----END [A-Z0-9 ]{0,40}PRIVATE KEY-----/u\n${src.slice(fnStart, fnEnd)}`
+  const fnBody = `const PEM_BEGIN_RE = /^-----BEGIN [A-Z0-9 ]{0,40}PRIVATE KEY-----/u\nconst PEM_END_RE = /^-----END [A-Z0-9 ]{0,40}PRIVATE KEY-----/u\n${src.slice(pathStart, pathEnd)}\n${src.slice(fnStart, fnEnd)}`
   const redactFn = new Function(`${fnBody}; return redact;`)()
   const uiStart = performance.now()
   assert.equal(redactFn(hostile), '[REDACTED_TRUNCATED_PRIVATE_KEY]', '前端无 END 时 O(N) 截断脱敏不卡死且不泄露截断私钥')

@@ -20,12 +20,15 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url))
 // 提取前端 client.js 中的 createFeedbackKit() 便于直接单元测试脱敏引擎
 async function loadFeedbackKit() {
   const src = await readFile(path.join(ROOT, 'lib/client.js'), 'utf8')
+  const pathStart = src.indexOf('function redactUserPath(')
+  const pathEnd = src.indexOf('async function copyText(', pathStart)
+  assert.ok(pathStart > 0 && pathEnd > pathStart, '应能定位 redactUserPath')
   const start = src.indexOf('function createFeedbackKit(')
   assert.ok(start > 0, '应能定位 createFeedbackKit')
   // 截取到紧邻的 IssueFeedback 组件定义之前
   const end = src.indexOf('function IssueFeedback(', start)
   assert.ok(end > start, '应能定位 IssueFeedback 边界')
-  const fnSrc = src.slice(start, end)
+  const fnSrc = `${src.slice(pathStart, pathEnd)}\n${src.slice(start, end)}`
   const sandbox = {
     TextEncoder,
     Uint8Array,
