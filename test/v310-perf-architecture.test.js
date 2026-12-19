@@ -23,7 +23,7 @@ async function withTempDir(t, fn) {
 
 test('v3.1.0 #1: accounts.snapshot() 短 TTL 缓存减负、防调用方污染、实时叠加与全路径主动失效', async (t) => {
   await withTempDir(t, async (dir) => {
-    let fakeNow = 1_000_000
+    let fakeNow = Date.now()
     const accMod = createAccountsModule({
       region: 'cn',
       prefix: 'dshcb-account:',
@@ -44,7 +44,7 @@ test('v3.1.0 #1: accounts.snapshot() 短 TTL 缓存减负、防调用方污染�
     })
 
     const added = await store.add('主号')
-    const authDir = cliAuthDirectory({ home: path.join(dir, added.id, 'home') })
+    const authDir = cliAuthDirectory({ home: path.join(dir, added.id, 'home'), platform: 'win32' })
     await mkdir(authDir, { recursive: true })
 
     // 1. 首次快照建立缓存
