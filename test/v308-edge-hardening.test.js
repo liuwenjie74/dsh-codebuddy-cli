@@ -486,9 +486,9 @@ test('v3.0.8 #5: sync-version.mjs 与 30-feedback.js 单源冗余清理且路径
   assert.equal(unrelatedMatch[1].includes("'2.191.3'"), false, 'UNRELATED_VERSIONS 不得再重复手写 2.191.3')
   assert.equal(ACCOUNT_CLI_VERIFIED_VERSIONS.includes('2.191.3'), true)
 
-  const feedbackSrc = await readFile(path.join(ROOT, 'src/client/30-feedback.js'), 'utf8')
+  const feedbackSrc = await readFile(path.join(ROOT, 'src/client/25-feedback-kit.js'), 'utf8')
   const redactFnMatch = feedbackSrc.match(/function redact\(text\) \{([\s\S]*?)\n      \}/u)
-  assert.ok(redactFnMatch, '应找到 30-feedback.js redact 函数')
+  assert.ok(redactFnMatch, '应找到 25-feedback-kit.js redact 函数')
   assert.match(redactFnMatch[1], /return redactUserPath\(out\)/u)
   assert.equal(redactFnMatch[1].includes('Users|home'), false, 'redact() 不得重复编写用户名路径正则')
 

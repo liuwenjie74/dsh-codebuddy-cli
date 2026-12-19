@@ -52,6 +52,9 @@ const CLIENT_CROSS_FRAGMENT_SYMBOLS = [
   'ConnectionTab',
   'ModelsTab',
   'AccountsTab',
+  'UsageTrendChart',
+  'UsageModelBreakdown',
+  'UsageCacheHitRing',
   'UsageTab',
   'LogsTab'
 ]

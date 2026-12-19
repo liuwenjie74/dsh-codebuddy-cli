@@ -17,10 +17,12 @@ export const CLIENT_PARTS = [
   'src/client/00-header.js',
   'src/client/10-helpers.js',
   'src/client/20-primitives.js',
+  'src/client/25-feedback-kit.js',
   'src/client/30-feedback.js',
   'src/client/41-tab-connection.js',
   'src/client/42-tab-models.js',
   'src/client/43-tab-accounts.js',
+  'src/client/43b-usage-charts.js',
   'src/client/44-tab-usage.js',
   'src/client/45-tab-logs.js',
   'src/client/40-settings-shell.js',
@@ -36,13 +38,66 @@ export const CLIENT_STYLE_PARTS = [
 ]
 
 /**
- * 读取并拼接全部模块化 CSS，裁剪纯块注释并序列化为 JS 字符串常量，供 build-client 注入 @styles-block 插槽。
+ * 对 CSS 执行安全的空白与注释压缩：仅裁剪注释、缩进、空行与重复连续空白，
+ * 原样保留引号字符串、calc(...) 运算符空格、:is(...)、@media/@container 语法及规则顺序。
+ */
+export function compactCss(raw) {
+  const input = String(raw ?? '').replace(/\r\n/gu, '\n')
+  const lines = []
+  let line = ''
+  let i = 0
+  const appendCode = (text) => {
+    line += text.replace(/[ \t]{2,}/gu, ' ')
+  }
+  const pushLine = () => {
+    const trimmed = line.trim()
+    if (trimmed) lines.push(trimmed)
+    line = ''
+  }
+  while (i < input.length) {
+    const ch = input[i]
+    if (ch === '"' || ch === "'") {
+      let j = i + 1
+      while (j < input.length) {
+        if (input[j] === '\\') { j += 2; continue }
+        if (input[j] === ch) { j += 1; break }
+        j += 1
+      }
+      line += input.slice(i, j)
+      i = j
+      continue
+    }
+    if (ch === '/' && input[i + 1] === '*') {
+      const end = input.indexOf('*/', i + 2)
+      i = end === -1 ? input.length : end + 2
+      continue
+    }
+    if (ch === '\n') {
+      pushLine()
+      i += 1
+      continue
+    }
+    let next = i + 1
+    while (next < input.length) {
+      const c = input[next]
+      if (c === '"' || c === "'" || c === '\n' || (c === '/' && input[next + 1] === '*')) break
+      next += 1
+    }
+    appendCode(input.slice(i, next))
+    i = next
+  }
+  pushLine()
+  return lines.join('\n')
+}
+
+/**
+ * 读取并拼接全部模块化 CSS，执行安全空白与注释压缩并序列化为 JS 字符串常量，供 build-client 注入 @styles-block 插槽。
  */
 export async function renderStyleBlock() {
   const parts = []
   for (const stylePath of CLIENT_STYLE_PARTS) {
-    const raw = (await readFile(rel(stylePath), 'utf8')).replace(/\r\n/gu, '\n')
-    const cleaned = raw.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/\n{3,}/gu, '\n\n').trim()
+    const raw = await readFile(rel(stylePath), 'utf8')
+    const cleaned = compactCss(raw)
     if (cleaned) parts.push(cleaned)
   }
   const combined = parts.join('\n')

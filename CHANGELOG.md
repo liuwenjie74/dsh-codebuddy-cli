@@ -1,5 +1,19 @@
 # 更新记录 / Changelog
 
+## 3.1.0 - 2026-12-19
+
+### 轮询缓存减负、超大模块拆解与双区响应收敛
+- **`GET /status` 账号快照短 TTL 缓存减负（`lib/shared/{accounts,region-routes,region-index}.js`）**：
+  - `createAccountStore` 新增可参数化 `snapshotTtlMs`（默认 `4000ms`）与 `now` 时钟注入，基于 `snapshotEpoch` 缓存磁盘账号扫描结果，每次返回浅拷贝并实时叠加 `activeCalls`、`exhaustedUntil` 与 `cliVerdict`（避免调用方写入 `usage`/`lastUsedAt` 污染缓存）；
+  - 所有显式写操作（`add`/`select`/`remove`/`rename`/`setRotation`/`prepareLogin`）、`invalidateCliCheck()`、`settings/document-updated`、`GET /status?checkCli=1` 与 `POST /accounts` 均主动失效缓存，确保强一致性与 `ETag`/`304` 短路正常。
+- **前端超大模块拆解与 `CB_CSS` 安全压缩（`src/client/{25-feedback-kit,30-feedback,43b-usage-charts,44-tab-usage}.js`、`scripts/client-build-shared.mjs`、`eslint.config.js`、`lib/client.js`）**：
+  - 将 `createFeedbackKit` 及其打包/校验/脱敏逻辑拆出为 `src/client/25-feedback-kit.js`（保留 `// @redact-block` 与全部既有测试提取边界），将 SVG 趋势柱图、分模型堆叠条与缓存命中率环形图拆出为 `src/client/43b-usage-charts.js`（保留 `// @intl-lookup-start` / `// @intl-lookup-end` 与全部 ARIA/键盘/Tooltip 交互）；
+  - 在 `scripts/client-build-shared.mjs` 新增 `compactCss()` 并在 `renderStyleBlock()` 中对 `CB_CSS` 做安全空白与注释压缩（原样保留引号字符串、`calc(...)` 空格、`:is(...)`、`@media`/`@container` 与规则顺序），`lib/client.js` 原始体积由 `418,622` 字节降至 `414,665` 字节（gzip 由 `110,902` 降至 `110,531` 字节）。
+- **双区 `cli-response.js` 深度收敛（`lib/{shared,cn,intl}/cli-response.js`）**：
+  - 在 `lib/shared/cli-response.js` 新增 `isErrorResultFrame()` 与参数化 `buildCliFrameError()`，收口双区错误帧识别、主文案分类、`stderr` 二次分类回落与 `usage`/`modelUsage` 透传流程，严格保留双区差异化 `noticeClass`、`noticeSource` 与 `responseDiagnostics` 字段。
+- **回归测试（`test/v310-perf-architecture.test.js`、`test/v308-edge-hardening.test.js`）**：
+  - 新增 3 组回归用例覆盖快照短 TTL 缓存与主动失效、前端模块拆分与 `CB_CSS` 保真及双区错误帧收敛一致性，同步将 `v308` 源码契约检查指向 `src/client/25-feedback-kit.js`。
+
 ## 3.0.9 - 2026-12-19
 
 ### 阶段二工程化升级：公共 UI 测试基座、CLI 版本单源与静态 Lint 门禁

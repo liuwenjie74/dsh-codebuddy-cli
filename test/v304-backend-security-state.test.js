@@ -356,7 +356,7 @@ test('v3.0.4 #3 & #6(setup): 切号/删号同步清零 accountError，且 setup 
 
   // 3. 验证 region-index.js invalidateCliCheck 本身同步清空 runtimeStatus.accountError
   const idxSrc = await readFile(path.join(ROOT, 'lib/shared/region-index.js'), 'utf8')
-  assert.match(idxSrc, /const invalidateCliCheck = \(\) => \{\s*cliCheckEpoch \+= 1\s*runtimeStatus\.cliCheck = \{ state: 'not-checked' \}\s*runtimeStatus\.accountError = ''\s*\}/u)
+  assert.match(idxSrc, /const invalidateCliCheck = \(\) => \{\s*cliCheckEpoch \+= 1\s*runtimeStatus\.cliCheck = \{ state: 'not-checked' \}\s*runtimeStatus\.accountError = ''(?:\s*accounts\.invalidateSnapshot\?\.\(\))?\s*\}/u)
 })
 
 test('v3.0.4 #4: createConcurrencyGate 热调大 maxConcurrency（1 -> 3 与 1 -> 0）即时唤醒队列且新请求不被旧队列阻塞', async () => {
