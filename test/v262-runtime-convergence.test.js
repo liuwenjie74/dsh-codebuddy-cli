@@ -99,7 +99,7 @@ test('CLI 环境保留合理局部 NO_PROXY 并剥离全局通配 *，UNC 路径
     { cliPath: '', configDir: 'C:\\iso-cfg', accountHome: 'C:\\iso-home', accountId: 'acc-1' },
     {
       findNpm: async () => 'npm',
-      inspect: async (cfg) => {
+      inspect: async (_cfg) => {
         inspectedCalls += 1
         if (inspectedCalls === 1) throw new TestErr('CLI_NOT_FOUND', 'missing')
         return { path: 'C:\\global\\codebuddy.cmd', version: '2.190.0', checkedAt: Date.now() }
@@ -260,7 +260,7 @@ test('model-catalog 兼容无尾部换行输出及前后缀倍率，model-respon
   const noNewlineResult = await queryModelCatalog(
     { cliPath: process.execPath },
     {
-      spawnImpl: (cmd, args, opts) => {
+      spawnImpl: (_cmd, _args, _opts) => {
         const child = new EventEmitter()
         child.stdout = new EventEmitter()
         child.stderr = new EventEmitter()
@@ -324,8 +324,8 @@ test('quota-client 翻页合并礼包，upstream-http timedFetch 自动清理长
       const reqBody = JSON.parse(init.body)
       pages.push(reqBody.PageNumber)
       const list = reqBody.PageNumber === 1
-        ? Array.from({ length: 100 }, (_, i) => ({ PackageName: 'Gift', CycleCapacitySize: 10, CycleCapacityRemain: 5 }))
-        : Array.from({ length: 12 }, (_, i) => ({ PackageName: 'Gift', CycleCapacitySize: 10, CycleCapacityRemain: 5 }))
+        ? Array.from({ length: 100 }, () => ({ PackageName: 'Gift', CycleCapacitySize: 10, CycleCapacityRemain: 5 }))
+        : Array.from({ length: 12 }, () => ({ PackageName: 'Gift', CycleCapacitySize: 10, CycleCapacityRemain: 5 }))
       return new Response(JSON.stringify({
         code: 0,
         data: { Response: { Data: { TotalCount: 112, Accounts: list } } }
@@ -434,7 +434,7 @@ setTimeout(() => {}, 30000);
 
   apply(ctx1, { cliPath: executable, timeoutMs: 15000 })
   const pending1 = (async () => {
-    for await (const _chunk of ctx1.adapter.stream({ model: 'm1', messages: [{ role: 'user', content: 'hang' }] })) {}
+    for await (const _chunk of ctx1.adapter.stream({ model: 'm1', messages: [{ role: 'user', content: 'hang' }] })) { void _chunk }
   })()
 
   // 等待实例 1 真正进入到 activeCalls === 1
@@ -449,7 +449,7 @@ setTimeout(() => {}, 30000);
   ctx2 = makeCtx()
   apply(ctx2, { cliPath: executable, timeoutMs: 15000 })
   const pending2 = (async () => {
-    for await (const _chunk of ctx2.adapter.stream({ model: 'm1', messages: [{ role: 'user', content: 'hang2' }] })) {}
+    for await (const _chunk of ctx2.adapter.stream({ model: 'm1', messages: [{ role: 'user', content: 'hang2' }] })) { void _chunk }
   })()
   for (let i = 0; i < 60; i += 1) {
     const st2 = await ctx2.getStatus()

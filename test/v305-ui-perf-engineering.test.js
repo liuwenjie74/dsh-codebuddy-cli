@@ -1,186 +1,23 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import vm from 'node:vm'
-import { cp, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { webcrypto } from 'node:crypto'
 import React from 'react'
 import renderer, { act } from 'react-test-renderer'
 import { PLUGIN_VERSION } from '../lib/shared/version.js'
 import { createRegionRoutes } from '../lib/shared/region-routes.js'
 import { createCliRuntimeModule } from '../lib/shared/cli-runtime.js'
 import { CodeBuddyCliError } from '../lib/cn/cli-response.js'
+import { createUiHarness, deferred, makeStatus, nodeText } from './helpers/ui-harness.js'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
-const clientSource = await readFile(path.join(ROOT, 'lib/client.js'), 'utf8')
-
-function nodeText(node) {
-  if (node == null || typeof node === 'boolean') return ''
-  if (typeof node === 'string' || typeof node === 'number') return String(node)
-  if (Array.isArray(node)) return node.map(nodeText).join(' ')
-  if (Array.isArray(node.children)) return node.children.map(nodeText).join(' ')
-  return ''
-}
-
-function deferred() {
-  let resolve
-  let reject
-  const promise = new Promise((res, rej) => {
-    resolve = res
-    reject = rej
-  })
-  return { promise, resolve, reject }
-}
-
-function createHarness(fetchHandler, { timers = null } = {}) {
-  let api = null
-  const dictionaries = {}
-  const forms = Object.fromEntries(['cn', 'intl'].map((region) => {
-    let snapshot = {
-      status: 'ready',
-      writable: true,
-      revision: 1,
-      value: {
-        cliPath: '',
-        configDir: `${region}-profile`,
-        model: 'alpha-model',
-        effort: 'high',
-        timeoutMs: 180000,
-        firstByteTimeoutMs: 0,
-        maxConcurrency: 0,
-        proxyUrl: '',
-        rewriteClientNames: true,
-        autoAccountRotation: true
-      }
-    }
-    const listeners = new Set()
-    return [region, {
-      getSnapshot: () => snapshot,
-      subscribe: (fn) => { listeners.add(fn); return () => listeners.delete(fn) },
-      mutateCalls: [],
-      async mutate(ops, revision) {
-        this.mutateCalls.push(ops)
-        snapshot = { ...snapshot, value: { ...snapshot.value }, revision: revision + 1 }
-        for (const op of ops) snapshot.value[op.path[0]] = op.value
-        listeners.forEach((fn) => fn())
-      }
-    }]
-  }))
-
-  let page = null
-  let props = null
-  let nextTimerId = 1
-  const sandbox = vm.createContext({
-    React,
-    TextEncoder,
-    TextDecoder,
-    URLSearchParams,
-    Blob,
-    crypto: webcrypto,
-    Intl,
-    AbortController,
-    setInterval: () => 1,
-    clearInterval() {},
-    setTimeout: timers
-      ? (fn, ms) => { const id = nextTimerId++; timers.set(id, { fn, ms }); return id }
-      : () => 1,
-    clearTimeout: timers ? (id) => { timers.delete(id) } : () => {},
-    navigator: { clipboard: { writeText: async () => {} } },
-    URL: { createObjectURL: () => 'blob:v305', revokeObjectURL() {} },
-    document: {
-      head: { appendChild() {} },
-      body: { appendChild() {} },
-      getElementById: () => null,
-      querySelector: () => null,
-      createElement: () => ({ style: {}, setAttribute() {}, click() {}, remove() {} }),
-      addEventListener() {},
-      removeEventListener() {}
-    },
-    window: {
-      __ModuleLoader__: { load(m) { api = m.factory(() => React) } },
-      addEventListener() {},
-      removeEventListener() {}
-    },
-    fetch: fetchHandler
-  })
-
-  vm.runInContext(clientSource, sandbox)
-
-  const ctx = {
-    effect: (fn) => fn(),
-    locale: {
-      register: (ns, v) => { dictionaries[ns] = v; return () => {} },
-      bind: (ns) => (key) => dictionaries[ns]?.zh?.[key] ?? key
-    },
-    configForms: {
-      get: (ns) => forms[ns.endsWith('intl') ? 'intl' : 'cn'],
-      whileServed: (_ns, fn) => fn()
-    },
-    layout: {
-      selectPanel() {},
-      panelInfo: { getSnapshot: () => ({ activePanelId: null }) }
-    },
-    slots: {
-      inject: (_name, fn) => fn(),
-      register(options, component) {
-        if (options.name === 'main') {
-          page = component
-          props = options.inject()
-        }
-        return () => {}
-      }
-    }
-  }
-  api.apply(ctx)
-  return { page, props, forms, dictionaries }
-}
-
-function makeStatus(region, overrides = {}) {
-  const now = Date.now()
-  return {
-    status: 'ready',
-    provider: `codebuddy-cli-${region}`,
-    pluginVersion: PLUGIN_VERSION,
-    timeoutMs: 180000,
-    firstByteTimeoutMs: 0,
-    activeCalls: 0,
-    cliCheck: { state: 'available', version: '2.190.0', path: '/usr/local/bin/codebuddy', checkedAt: now },
-    setup: { state: 'idle' },
-    usage: {
-      calls: 4,
-      inputTokens: 4000,
-      cacheReadTokens: 2000,
-      outputTokens: 1000,
-      recentFailures: [],
-      perModel: [{ model: 'alpha-model', calls: 4, inputTokens: 4000, cacheReadTokens: 2000, outputTokens: 1000 }]
-    },
-    catalog: {
-      state: 'ready',
-      fetchedAt: now,
-      models: [
-        { id: 'alpha-model', name: 'Alpha', multiplier: 1, efforts: [], supportsImages: true, supportsReasoning: false, contextWindow: 128000 },
-        { id: 'beta-model', name: 'Beta', multiplier: 2, efforts: [], supportsImages: false, supportsReasoning: true, contextWindow: 64000 }
-      ]
-    },
-    modelPreferences: { hidden: [] },
-    logs: { entries: 1, failures: 0, samples: 0, requestSamples: 0, captureArmed: false },
-    accounts: {
-      supported: true,
-      selectedId: null,
-      defaultLogin: { present: true, code: '', nickname: 'DefaultUser', uid: 'u-default' },
-      accounts: []
-    },
-    maintenance: { checkin: {}, keepalive: {} },
-    network: { proxy: '', caFile: '', nodeMajor: 22, verdict: 'absent' },
-    ...overrides
-  }
-}
 
 test('v3.0.5 #1: AccountsTab quotaAction 序号守卫防重入释放锁，且 refreshAll 覆盖纯设备授权/加密凭据/过期默认账号', async () => {
   const refreshTargets = []
   const staleGate = deferred()
+  const secondGate = deferred()
   const statusPayload = makeStatus('cn', {
     accounts: {
       supported: true,
@@ -196,8 +33,7 @@ test('v3.0.5 #1: AccountsTab quotaAction 序号守卫防重入释放锁，且 re
     }
   })
 
-  let removeGate = null
-  const harness = createHarness(async (url, init = {}) => {
+  const harness = createUiHarness(async (url, init = {}) => {
     const u = String(url)
     if (u.endsWith('/status')) return { ok: true, status: 200, json: async () => statusPayload }
     if (u.endsWith('/actions')) {
@@ -210,8 +46,10 @@ test('v3.0.5 #1: AccountsTab quotaAction 序号守卫防重入释放锁，且 re
       }
       if (body.action === 'quotaRefresh') {
         refreshTargets.push(body.accountId)
-        if (body.accountId === 'acc-signed' && refreshTargets.filter((x) => x === 'acc-signed').length === 1) {
-          return staleGate.promise
+        if (body.accountId === 'acc-enc') {
+          const hit = refreshTargets.filter((x) => x === 'acc-enc').length
+          if (hit === 1) return staleGate.promise
+          if (hit === 2) return secondGate.promise
         }
         return { ok: true, status: 200, json: async () => ({ ok: true, balance: { available: true, source: 'device', remain: 88, total: 100, used: 12 } }) }
       }
@@ -219,8 +57,7 @@ test('v3.0.5 #1: AccountsTab quotaAction 序号守卫防重入释放锁，且 re
     if (u.endsWith('/accounts')) {
       const body = JSON.parse(init.body)
       if (body.action === 'remove') {
-        removeGate = deferred()
-        await removeGate.promise
+        // 故意保留 acc-enc 以在黑盒下复现“清缓存重置序号后重发请求，旧请求晚到不得解锁新请求”
         return { ok: true, status: 200, json: async () => statusPayload }
       }
     }
@@ -248,20 +85,37 @@ test('v3.0.5 #1: AccountsTab quotaAction 序号守卫防重入释放锁，且 re
     'refreshAll 应精准对齐后端维护口径'
   )
 
-  // 验证 finally 序号守卫：源码包含 quotaActionSeq.current[key] === seq 才删除 quotaBusy[key]
-  const accountsSrc = await readFile(path.join(ROOT, 'src/client/43-tab-accounts.js'), 'utf8')
-  assert.match(accountsSrc, /if \(mountedRef\.current && quotaActionSeq\.current\[key\] === seq\) \{\s*setQuotaBusy/u)
+  // 黑盒验证序号守卫：在旧 quotaRefresh 未完成时移除 acc-enc 触发清锁与序号递增，
+  // 再发起新一轮刷新（挂起在 secondGate）；此时旧请求先完成不得提前释放新请求的禁用锁
+  const encRowRemove = accountsPanel().findAllByType('button').find((b) => nodeText(b).trim() === '移出列表')
+  assert.ok(encRowRemove)
+  await act(async () => { encRowRemove.props.onClick() })
+  await act(async () => {})
+  const confirmRemove = accountsPanel().findAllByType('button').find((b) => nodeText(b).includes('确认移出'))
+  assert.ok(confirmRemove)
+  await act(async () => { await confirmRemove.props.onClick() })
+  await act(async () => {})
 
-  // 旧请求仍在飞行时模拟 quotaSeq 递增（clearAccountUiCache/confirmLogin 场景）并完成旧请求
+  const refreshAllBtn = () => accountsPanel().findAllByType('button').find((b) => String(b.props.title || '').includes('刷新所有账号的额度'))
+  assert.equal(refreshAllBtn().props.disabled, false, '移除/清缓存后刷新额度按钮应立即恢复可用')
+
+  await act(async () => { refreshAllBtn().props.onClick() })
+  await act(async () => {})
+  assert.equal(refreshAllBtn().props.disabled, true, '新一轮刷新在途时按钮应保持禁用')
+
   staleGate.resolve({ ok: true, status: 200, json: async () => ({ ok: true, balance: { available: true, remain: 10, total: 100, used: 90 } }) })
   await act(async () => {})
-  assert.equal(accountsPanel().findAllByType('button').some((b) => nodeText(b).includes('刷新额度') && b.props.disabled === false), true)
+  assert.equal(refreshAllBtn().props.disabled, true, '旧序号请求先完成不得提前解除新请求的禁用锁')
+
+  secondGate.resolve({ ok: true, status: 200, json: async () => ({ ok: true, balance: { available: true, remain: 80, total: 100, used: 20 } }) })
+  await act(async () => {})
+  assert.equal(refreshAllBtn().props.disabled, false, '当前序号请求完成后按钮应恢复可用')
 })
 
 test('v3.0.5 #2: LogsTab 加载中途切页/切区中断时立即复位 logBusy，防止工具栏按钮永久置灰', async () => {
   let diagCall = 0
   const pendingRefresh = deferred()
-  const harness = createHarness(async (url) => {
+  const harness = createUiHarness(async (url) => {
     const u = String(url)
     if (u.endsWith('/status')) return { ok: true, status: 200, json: async () => makeStatus('cn') }
     if (u.endsWith('/diagnostics')) {
@@ -365,7 +219,7 @@ test('v3.0.5 #3 & #5: PREFLIGHT_MAX_CONCURRENCY 校验、增量 preflight 与 /s
   let statusPolls = 0
   let jsonCalledOn304 = false
   const timers = new Map()
-  const harness = createHarness(async (url, init = {}) => {
+  const harness = createUiHarness(async (url, init = {}) => {
     const u = String(url)
     if (u.includes('dsh-codebuddy-cli-intl/status')) {
       return { ok: false, status: 404, json: async () => ({}) }
@@ -447,7 +301,7 @@ test('v3.0.5 #4 & #7: UsageTab 柱条键盘交互/筛选复位/历史区间免�
   let usageFetches = 0
   let currentCalls = 4
   const timers = new Map()
-  const harness = createHarness(async (url) => {
+  const harness = createUiHarness(async (url) => {
     const u = String(url)
     if (u.endsWith('/status')) return { ok: true, status: 200, json: async () => makeStatus('cn', { usage: { calls: currentCalls, inputTokens: 4000, cacheReadTokens: 2000, outputTokens: 1000, recentFailures: [], perModel: [] } }) }
     if (u.includes('/usage')) {

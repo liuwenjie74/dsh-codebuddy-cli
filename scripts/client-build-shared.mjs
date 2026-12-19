@@ -54,7 +54,13 @@ export async function renderStyleBlock() {
  */
 export async function renderRedactBlock() {
   const raw = (await readFile(rel('lib/shared/redact.js'), 'utf8')).replace(/\r\n/gu, '\n').trimEnd()
-  const stripped = raw.replace(/^export (?=(?:function|const|let|class)\b)/gmu, '')
+  // 与 renderStyleBlock() 一致：裁剪生成产物中的独立注释行（源码注释仍保留在 lib/shared/redact.js）
+  const stripped = raw
+    .split('\n')
+    .filter((line) => !/^\s*(?:\/\/|\/\*|\*(?:\/|\s|$))/u.test(line))
+    .join('\n')
+    .replace(/\n{2,}/gu, '\n')
+    .replace(/^export (?=(?:function|const|let|class)\b)/gmu, '')
   const indented = stripped
     .split('\n')
     .map((line) => (line ? `      ${line}` : ''))

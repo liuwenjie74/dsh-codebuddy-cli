@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { EventEmitter } from 'node:events'
 import { spawnSync } from 'node:child_process'
-import { mkdtemp, mkdir, readFile, rm, symlink, writeFile, chmod } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 
 import { createProxyFetch } from '../lib/shared/net.js'
 import { readBoundedJson } from '../lib/shared/upstream-http.js'
@@ -255,14 +255,12 @@ test('v3.0.1 B-P1-5 & B-P2-3: 401 重试遇瞬态网络错误不计数不删授�
     })
 
     let pollReadResolve
-    let readCount = 0
     const ctrl = createQuotaController({
       region: 'cn',
       createQuotaStore: () => store,
       createProxyFetch: () => async () => { throw new Error('unexpected real fetch') },
       inspectCliCredential: async () => ({ present: false, code: 'CLI_CREDENTIAL_MISSING' }),
       readQuota: async ({ accessToken }) => {
-        readCount += 1
         if (accessToken === 'at-poll') {
           await new Promise((resolve) => { pollReadResolve = resolve })
           return { ok: true, used: 1, total: 100, resetsAt: null, packages: [] }
@@ -331,7 +329,7 @@ test('v3.0.1 B-P1-6 & B-P1-7 & B-P2-6: quotePs Base64 括号、首次 add 回滚
     // 我们可用 snapshot() 验证 index.json 不存在时首次 add 失败回滚：
     // 实际上可通过预先把 .staging-<id> 无法测，但可以用另一方式：创建文件占用 root? 不行。
     // 直接验证源码级 + 行为级：在 accounts.js mutate() 正常走通 add -> remove 后，再用带 ’ 的账号验证 quotePs 输出！
-    const added = await store.add('测试号')
+    await store.add('测试号')
     const snapBeforeLogin = await store.snapshot({})
     assert.equal(snapBeforeLogin.accounts.length, 1)
 
@@ -500,7 +498,7 @@ test('v3.0.1 B-P1-8 & B-P1-9 & B-P1-10 & B-P2-5 & P3-2: account-maintenance 状�
 })
 
 test('v3.0.1 B-P2-1: region-index 卸载后 streamWith 预检失败不再污染状态或落盘日志', async (t) => {
-  await withTempDir(t, async (dir) => {
+  await withTempDir(t, async (_dir) => {
     const handlers = {}
     let logRecords = 0
     const ctx = {
@@ -786,7 +784,7 @@ test('v3.0.1 B-P2-9 & P3-1: usage-store 压缩先写 tmp 后归档及失败回�
   })
 })
 
-test('v3.0.1 B-P2-10b & P3-5 & P3-6 & P3-7: prompt-rewrite、model-catalog、cli-runtime、cli-process 与 intl/request', async (t) => {
+test('v3.0.1 B-P2-10b & P3-5 & P3-6 & P3-7: prompt-rewrite、model-catalog、cli-runtime、cli-process 与 intl/request', async (_t) => {
   // B-P2-10b: prompt-rewrite
   assert.equal(rewriteClientNames('You are Claude Code.').text, 'You are WorkBuddy.')
   assert.equal(rewriteClientNames('Claude Codebase').text, 'Claude Codebase', 'ASCII 词边界不得误改 Claude Codebase')

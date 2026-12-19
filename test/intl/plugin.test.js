@@ -69,9 +69,9 @@ test('DSH integration discovers all models, forwards selected IDs and efforts, s
   assert.equal(chunks.find((chunk) => chunk.type === 'block-end').block.name, 'read_test')
   assert.equal(chunks.some((chunk) => chunk.type.endsWith('-delta')), false, 'complete JSON responses must not generate artificial timing deltas')
   assert.deepEqual(chunks.find((chunk) => chunk.type === 'usage').usage, { inputTokens: 4, outputTokens: 7, cacheReadTokens: 3, cacheWriteTokens: 4, totalTokens: 18 })
-  for await (const chunk of adapter.stream({ model: 'new-free-model', reasoningEffort: 'high', messages: [{ role: 'user', content: 'hello' }] })) {}
-  for await (const chunk of adapter.stream({ model: 'manual-future-id', messages: [{ role: 'user', content: 'hello' }] })) {}
-  for await (const chunk of adapter.stream({ messages: [{ role: 'user', content: 'hello' }] })) {}
+  for await (const chunk of adapter.stream({ model: 'new-free-model', reasoningEffort: 'high', messages: [{ role: 'user', content: 'hello' }] })) { void chunk }
+  for await (const chunk of adapter.stream({ model: 'manual-future-id', messages: [{ role: 'user', content: 'hello' }] })) { void chunk }
+  for await (const chunk of adapter.stream({ messages: [{ role: 'user', content: 'hello' }] })) { void chunk }
   const completed = []
   for await (const chunk of adapter.stream({ model: 'future-alpha', messages: [
     { role: 'user', content: 'tool-round' },
@@ -202,7 +202,7 @@ test('DSH integration discovers all models, forwards selected IDs and efforts, s
   }
   const afterFailures = (await readFile(path.join(binDirectory, 'requests.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse).filter(x => x.args).length
   assert.equal(afterFailures - beforeFailures, 6, 'one CLI invocation per request, no paid repair or retry')
-  for await (const chunk of adapter.stream({ model: 'future-alpha', messages: [{ role: 'user', content: 'normal reply after failure' }] })) {}
+  for await (const chunk of adapter.stream({ model: 'future-alpha', messages: [{ role: 'user', content: 'normal reply after failure' }] })) { void chunk }
   const history = await (await fetch(`${origin}/plugins/dsh-codebuddy-cli-intl/status`)).json()
   assert.equal(history.usage.lastCall.state, 'success')
   assert.equal(history.usage.lastCall.responseDiagnostics.reason, 'valid')
@@ -247,7 +247,7 @@ test('DSH integration discovers all models, forwards selected IDs and efforts, s
   }
   assert.equal(await requestCount() - beforeProcessFailures, 4, 'network failures do not add CLI retries')
   await assert.rejects(async () => {
-    for await (const _chunk of adapter.stream({ model: 'future-alpha', messages: [{ role: 'user', content: 'response-case:non-json' }] })) {}
+    for await (const _chunk of adapter.stream({ model: 'future-alpha', messages: [{ role: 'user', content: 'response-case:non-json' }] })) { void _chunk }
   }, error => {
     assert.equal(error.code, 'CLI_OUTPUT_INVALID')
     assert.ok(error.processDiagnostics.stdoutBytes > 0)
@@ -278,7 +278,7 @@ test('DSH integration discovers all models, forwards selected IDs and efforts, s
   const beforeSizeRefusal = await requestCount()
   const privateOversizeMarker = 'PRIVATE_OVERSIZE_PROMPT_MARKER'
   await assert.rejects(async () => {
-    for await (const _chunk of adapter.stream({ model: 'future-alpha', messages: [{ role: 'user', content: `${'A'.repeat(13 * 1024 * 1024)}${privateOversizeMarker}` }] })) {}
+    for await (const _chunk of adapter.stream({ model: 'future-alpha', messages: [{ role: 'user', content: `${'A'.repeat(13 * 1024 * 1024)}${privateOversizeMarker}` }] })) { void _chunk }
   }, error => {
     assert.equal(error.code, 'REQUEST_TOO_LARGE')
     assert.equal(error.requestDiagnostics.requestLimitStage, 'envelope')

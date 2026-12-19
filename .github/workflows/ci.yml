@@ -38,7 +38,7 @@ jobs:
       - name: Tests (strict, cn / intl / root)
         run: npm run test:strict
 
-      - name: Version, locales, and link consistency
+      - name: Version, locales, links, and lint consistency
         run: npm run check:all
 
       - name: Pack dry-run check

@@ -61,8 +61,6 @@
     // 优先绑定 DSH 宿主主题 Token，并用低透明中性灰做安全回退，保证亮/暗模式一致清晰。
     const T_TEXT = 'var(--dsw-alias-label-primary, inherit)'
     const T_MUTED = 'var(--dsw-alias-label-secondary, #71717a)'
-    const T_LINE = 'var(--dsw-alias-border-primary, rgba(128,128,128,.22))'
-    const T_LINE_STRONG = 'var(--dsw-alias-border-primary, rgba(128,128,128,.34))'
     const T_OK = 'var(--dsw-alias-status-success, #16a34a)'
     const T_WARN = 'var(--dsw-alias-status-warning, #d97706)'
     const T_DANGER = 'var(--dsw-alias-status-danger, #dc2626)'

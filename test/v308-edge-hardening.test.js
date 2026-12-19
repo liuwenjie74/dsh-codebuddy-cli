@@ -5,7 +5,6 @@ import { spawnSync } from 'node:child_process'
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import vm from 'node:vm'
 import { fileURLToPath } from 'node:url'
 
 import { redactCommonSecrets } from '../lib/shared/redact.js'
@@ -17,6 +16,7 @@ import { createRegionRoutes } from '../lib/shared/region-routes.js'
 import { CodeBuddyCliError } from '../lib/shared/cli-response.js'
 import { ACCOUNT_CLI_VERIFIED_VERSIONS } from '../lib/shared/cli-version.js'
 import { PLUGIN_VERSION } from '../lib/shared/version.js'
+import { loadClientFeedbackKit } from './helpers/ui-harness.js'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 
@@ -24,38 +24,6 @@ async function withTempDir(t, fn) {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'dsh-v308-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   return fn(dir)
-}
-
-async function loadClientFeedbackKit() {
-  const src = await readFile(path.join(ROOT, 'lib/client.js'), 'utf8')
-  const pathStart = src.indexOf('function redactUserPath(')
-  const pathEnd = src.indexOf('async function copyText(', pathStart)
-  assert.ok(pathStart > 0 && pathEnd > pathStart, '应在 lib/client.js 中定位 redactUserPath')
-  const start = src.indexOf('function createFeedbackKit(')
-  const end = src.indexOf('function IssueFeedback(', start)
-  assert.ok(start > 0 && end > start, '应在 lib/client.js 中定位 createFeedbackKit')
-  const sandbox = vm.createContext({
-    TextEncoder,
-    DataView,
-    Uint8Array,
-    ArrayBuffer,
-    crypto: globalThis.crypto,
-    URL,
-    Blob,
-    JSON,
-    Math,
-    Date,
-    Promise,
-    Set,
-    Map,
-    Object,
-    Array,
-    Number,
-    String,
-    RegExp,
-    Error
-  })
-  return vm.runInContext(`(() => { ${src.slice(pathStart, pathEnd)}\n${src.slice(start, end)}; return createFeedbackKit() })()`, sandbox)
 }
 
 function makeWaitCiRunner(releaseSrc) {
@@ -187,7 +155,7 @@ test('v3.0.8 #1: release.mjs --wait-ci 校验 SHA256SUMS 新鲜度、大小、di
 })
 
 test('v3.0.8 #2: redact.js 与 lib/client.js 放行无引号裸 token 状态值并保持转义 JSON 引号合法与幂等', async () => {
-  const kit = await loadClientFeedbackKit()
+  const kit = loadClientFeedbackKit()
   const safeLiterals = ['null', 'true', 'false', 'undefined', 'none', 'missing', 'expired', 'invalid', 'empty']
   const statusSample = [
     ...safeLiterals.map((lit) => `{"token":${lit}}`),
@@ -524,7 +492,7 @@ test('v3.0.8 #5: sync-version.mjs 与 30-feedback.js 单源冗余清理且路径
   assert.match(redactFnMatch[1], /return redactUserPath\(out\)/u)
   assert.equal(redactFnMatch[1].includes('Users|home'), false, 'redact() 不得重复编写用户名路径正则')
 
-  const kit = await loadClientFeedbackKit()
+  const kit = loadClientFeedbackKit()
   const masked = kit.redact('win=C:\\Users\\Alice\\a mac=/Users/Bob/b linux=/home/carol/c')
   assert.equal(masked, 'win=C:\\Users\\<user>\\a mac=/Users/<user>/b linux=/home/<user>/c')
 })

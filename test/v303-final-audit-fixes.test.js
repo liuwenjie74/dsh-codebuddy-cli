@@ -2,14 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import os from 'node:os'
 import path from 'node:path'
-import vm from 'node:vm'
 import { spawnSync } from 'node:child_process'
 import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
-import { webcrypto } from 'node:crypto'
 import React from 'react'
 import renderer, { act } from 'react-test-renderer'
 
-import { PLUGIN_VERSION } from '../lib/shared/version.js'
+import { CLIENT_SOURCE, createUiHarness, makeStatus, nodeText } from './helpers/ui-harness.js'
+
 import { redactCommonSecrets, redactPemPrivateKeys } from '../lib/shared/redact.js'
 import { createAccountsModule } from '../lib/shared/accounts.js'
 import { createQuotaController } from '../lib/shared/region-controllers.js'
@@ -21,133 +20,11 @@ import { createDiagnosticsModule } from '../lib/shared/diagnostics.js'
 import { createUsageStore } from '../lib/shared/usage-store.js'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
-const clientSource = await readFile(path.join(ROOT, 'lib/client.js'), 'utf8')
 
 async function withTempDir(t, fn) {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'dsh-v303-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   return fn(dir)
-}
-
-function nodeText(node) {
-  if (node == null || typeof node === 'boolean') return ''
-  if (typeof node === 'string' || typeof node === 'number') return String(node)
-  if (Array.isArray(node)) return node.map(nodeText).join(' ')
-  if (Array.isArray(node.children)) return node.children.map(nodeText).join(' ')
-  return ''
-}
-
-function createUiHarness(fetchHandler) {
-  let api = null
-  const dictionaries = {}
-  const forms = Object.fromEntries(['cn', 'intl'].map((region) => {
-    const snapshot = {
-      status: 'ready',
-      writable: true,
-      revision: 1,
-      value: {
-        cliPath: '',
-        configDir: `${region}-profile`,
-        model: 'alpha-model',
-        effort: 'high',
-        timeoutMs: 180000,
-        rewriteClientNames: true,
-        autoAccountRotation: true
-      }
-    }
-    return [region, { getSnapshot: () => snapshot, subscribe: () => () => {}, async mutate() {} }]
-  }))
-
-  let page = null
-  let props = null
-  const sandbox = vm.createContext({
-    React,
-    TextEncoder,
-    TextDecoder,
-    URLSearchParams,
-    Blob,
-    crypto: webcrypto,
-    Intl,
-    AbortController,
-    setInterval: () => 1,
-    clearInterval() {},
-    setTimeout: () => 1,
-    clearTimeout() {},
-    navigator: { clipboard: { writeText: async () => {} } },
-    URL: { createObjectURL: () => 'blob:v303', revokeObjectURL() {} },
-    document: {
-      head: { appendChild() {} },
-      body: { appendChild() {} },
-      getElementById: () => null,
-      createElement: () => ({ style: {}, dataset: {}, setAttribute() {}, focus() {}, select() {}, click() {}, remove() {} }),
-      execCommand: () => true,
-      addEventListener() {},
-      removeEventListener() {}
-    },
-    window: {
-      __ModuleLoader__: { load(m) { api = m.factory(() => React) } },
-      addEventListener() {},
-      removeEventListener() {}
-    },
-    fetch: fetchHandler
-  })
-
-  vm.runInContext(clientSource, sandbox)
-  const ctx = {
-    effect: (fn) => fn(),
-    locale: {
-      register: (ns, v) => { dictionaries[ns] = v; return () => {} },
-      bind: (ns) => (key) => dictionaries[ns]?.zh?.[key] ?? key
-    },
-    configForms: {
-      get: (ns) => forms[ns.endsWith('intl') ? 'intl' : 'cn'],
-      whileServed: (_ns, fn) => fn()
-    },
-    layout: { selectPanel() {}, panelInfo: { getSnapshot: () => ({ activePanelId: null }) } },
-    slots: {
-      inject: (_name, fn) => fn(),
-      register(options, component) {
-        if (options.name === 'main') {
-          page = component
-          props = options.inject()
-        }
-        return () => {}
-      }
-    }
-  }
-  api.apply(ctx)
-  return { page, props }
-}
-
-function makeBaseStatus(region, overrides = {}) {
-  const now = Date.now()
-  return {
-    status: 'ready',
-    provider: `codebuddy-cli-${region}`,
-    pluginVersion: PLUGIN_VERSION,
-    timeoutMs: 180000,
-    activeCalls: 0,
-    cliCheck: { state: 'available', version: '2.190.0', path: 'C:\\Users\\AliceSecret\\bin\\cb.exe', checkedAt: now },
-    setup: { state: 'idle' },
-    network: { caFile: 'C:\\Users\\AliceSecret\\certs\\corp-ca.pem', nodeMajor: 24 },
-    usage: {
-      calls: 4,
-      inputTokens: 4000,
-      cacheReadTokens: 2000,
-      outputTokens: 1000,
-      recentFailures: [],
-      perModel: [{ model: 'alpha-model', calls: 4, inputTokens: 4000, cacheReadTokens: 2000, outputTokens: 1000 }]
-    },
-    catalog: {
-      state: 'ready',
-      fetchedAt: now,
-      models: [{ id: 'alpha-model', name: 'Alpha', multiplier: 1, efforts: [], supportsImages: true, supportsReasoning: false, contextWindow: 128000 }]
-    },
-    modelPreferences: { hidden: [] },
-    accounts: { supported: true, selectedId: null, accounts: [] },
-    logs: { entries: 1, failures: 0, samples: 0, requestSamples: 0, captureArmed: false },
-    ...overrides
-  }
 }
 
 test('v3.0.3 P1-1 & P2-7: 文本以孤立 PEM 尾块结束必脱敏，KV 截断引号边界覆盖换行', () => {
@@ -324,10 +201,10 @@ test('v3.0.3 P2-3 & P2-13 & P2-8 & P2-9: usageStore 冷却退避与迁移保护�
 
 test('v3.0.3 P2-5/P2-6/P2-10/P2-11/P2-12/P2-15: Logs 重试链路、Accounts 骨架面板、caFile 脱敏、趋势图 ARIA 与 CSS 优先级', async (t) => {
   // P2-12 & P2-15: CSS Forced Colors 覆盖 intl 且 @container 在 .cb-table 基础规则之后
-  const forcedMatch = clientSource.match(/@media \(forced-colors: active\) \{[\s\S]*?\}\s*\}/u)
+  const forcedMatch = CLIENT_SOURCE.match(/@media \(forced-colors: active\) \{[\s\S]*?\}\s*\}/u)
   assert.ok(forcedMatch && /data-region=\\?"intl\\?"/u.test(forcedMatch[0]), 'forced-colors 必须显式覆盖国际版选择器')
-  const baseTableIdx = clientSource.indexOf('.cb-ui .cb-table tbody tr.cb-row-disabled td:not(.cb-td-action)')
-  const containerQueryIdx = clientSource.indexOf('@container (max-width: 720px)')
+  const baseTableIdx = CLIENT_SOURCE.indexOf('.cb-ui .cb-table tbody tr.cb-row-disabled td:not(.cb-td-action)')
+  const containerQueryIdx = CLIENT_SOURCE.indexOf('@container (max-width: 720px)')
   assert.ok(baseTableIdx > 0 && containerQueryIdx > baseTableIdx, '@container (max-width: 720px) 必须位于 .cb-table 基础规则之后')
 
   // P2-6: accountState 缺失时不返回 null，仍保持 role="tabpanel" 骨架挂载
@@ -366,7 +243,13 @@ test('v3.0.3 P2-5/P2-6/P2-10/P2-11/P2-12/P2-15: Logs 重试链路、Accounts 骨
       if (diagMode === 'fail') return { ok: false, status: 500, json: async () => ({}) }
       return { ok: true, json: async () => ({ entries: [{ id: 'e1', model: 'm', state: 'ok', at: Date.now() }] }) }
     }
-    return { ok: true, json: async () => makeBaseStatus(region) }
+    return {
+      ok: true,
+      json: async () => makeStatus(region, {
+        cliCheck: { state: 'available', version: '2.190.0', path: 'C:\\Users\\AliceSecret\\bin\\cb.exe', checkedAt: Date.now() },
+        network: { caFile: 'C:\\Users\\AliceSecret\\certs\\corp-ca.pem', nodeMajor: 24 }
+      })
+    }
   })
 
   let tree

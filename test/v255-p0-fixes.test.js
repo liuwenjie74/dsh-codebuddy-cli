@@ -6,7 +6,6 @@ import { createHash } from 'node:crypto'
 import { mkdtemp, mkdir, writeFile, readFile, readdir, rm, chmod } from 'node:fs/promises'
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
-import { fileURLToPath } from 'node:url'
 
 import { queryModelCatalog } from '../lib/cn/model-catalog.js'
 import { createAccountStore } from '../lib/cn/accounts.js'

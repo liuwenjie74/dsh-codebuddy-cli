@@ -1,5 +1,18 @@
 # 更新记录 / Changelog
 
+## 3.0.9 - 2026-12-19
+
+### 阶段二工程化升级：公共 UI 测试基座、CLI 版本单源与静态 Lint 门禁
+- **抽离公共 UI 测试基座并替换脆弱断言（`test/helpers/ui-harness.js`）**：
+  - 统一收口 `CLIENT_SOURCE`、`nodeText`、`deferred`、`loadClientFeedbackKit`、`createUiHarness` 与 `makeStatus`，迁移 `test/{v303-final-audit-fixes,v305-ui-perf-engineering,v306-regression-hardening,v308-edge-hardening}.test.js` 删除约 469 行重复夹具代码；
+  - 将 `v305 #1`（`quotaActionSeq`）与 `v306 #2`（`clearAccountUiCache`）锁死内部变量名的正则断言替换为等价黑盒 UI 并发行为断言，保留安全边界、脚本契约与 CSS 顺序断言。
+- **官方 CLI 已核查版本列表单源派生（`scripts/{build-client,client-build-shared}.mjs`、`locales/cn.{zh,en}.json`、`src/client/{00-header,43-tab-accounts}.js`、`lib/client.js`）**：
+  - `locales/cn.{zh,en}.json` 的 `accountValidation` 文案改用 `{versions}` 占位符，由 `scripts/build-client.mjs` 新增 `// @cli-version-block` 插槽从 `lib/shared/cli-version.js` 单源注入 `ACCOUNT_CLI_VERSION`；`AccountsTab` 优先展示 `accountState.requiredCliVersion || ACCOUNT_CLI_VERSION`；
+  - `renderRedactBlock()` 与 `renderStyleBlock()` 对齐裁剪生成产物中的独立注释行（源码注释仍保留在 `lib/shared/redact.js`），使发布包 `.tgz` 较 `3.0.8` 减小 1,194 字节；同步更新 `test/{hint,cli-version}.test.js` 覆盖中英双语渲染与运行时覆写。
+- **引入零运行时依赖 ESLint 静态门禁并清零 40 项历史告警（`eslint.config.js`、`package.json`、`package-lock.json`、`.github/workflows/{ci,release}.yml`）**：
+  - 仅在 `devDependencies` 新增 `eslint` 与 `globals`（发布包清单 79 个文件不含测试、脚本与 Lint 配置），配置覆盖 `lib/`（排除 `lib/client.js`）、`src/client/`（含轻量片段处理器与顶层跨片段声明豁免）、`scripts/`、`test/`，串联进 `npm run check:all` 并同步 CI/Release 工作流说明；
+  - 修复 `lib/shared/cli-image-process.js`、`lib/shared/model-catalog.js`、`src/client/10-helpers.js`（清理死常量 `T_LINE` / `T_LINE_STRONG`）及多个测试文件中的全部 40 项未使用变量与空块告警。
+
 ## 3.0.8 - 2026-12-19
 
 ### 边界缺陷修复与单源收口

@@ -535,7 +535,7 @@
           h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
             h('span', { className: 'cb-card-hd-icon' }, h(Icon, { kind: 'accounts', size: 14 })),
             h('h2', { style: { margin: 0, fontSize: 15, fontWeight: 650, color: T_TEXT } }, t('accountsTitle')),
-            h(Hint, { label: t('hintShow') }, [t('accountValidation'), t('accountPrivacy')].join(' '))),
+            h(Hint, { label: t('hintShow') }, [translate(t, 'accountValidation', { versions: accountState.requiredCliVersion || ACCOUNT_CLI_VERSION }), t('accountPrivacy')].join(' '))),
           h('p', { style: { margin: 0, fontSize: 12.5, color: T_MUTED, lineHeight: 1.5, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' } },
             h('span', null, t('accountNote')),
             cliRuntime === 'native' ? h(Hint, { label: t('hintShow') }, t('accountNativeNotice')) : null)),

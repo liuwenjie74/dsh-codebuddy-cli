@@ -22,6 +22,7 @@ import {
   renderStyleBlock,
   writeFileAtomic
 } from './client-build-shared.mjs'
+import { ACCOUNT_CLI_VERSION } from '../lib/shared/cli-version.js'
 
 export { CLIENT_PARTS, CLIENT_STYLE_PARTS }
 
@@ -37,6 +38,11 @@ export async function assembleClientBundle() {
     if (text.includes(styleToken)) {
       const renderedStyle = await renderStyleBlock()
       text = text.replace(styleToken, () => renderedStyle)
+    }
+    const cliVersionToken = '    // @cli-version-block'
+    if (text.includes(cliVersionToken)) {
+      // 由 lib/shared/cli-version.js 单源派生，避免重复注释增大产物与漂移
+      text = text.replace(cliVersionToken, () => `    const ACCOUNT_CLI_VERSION = ${JSON.stringify(ACCOUNT_CLI_VERSION)}`)
     }
     const redactToken = '      // @redact-block'
     if (text.includes(redactToken)) {

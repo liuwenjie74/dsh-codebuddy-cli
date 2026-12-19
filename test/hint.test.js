@@ -27,7 +27,8 @@ const COLLAPSED = [
 const ALWAYS_VISIBLE = ['saveFirst', 'feedbackReadOnly', 'accountUnsupported', 'toolNote', 'creditsNote', 'accountNote']
 
 const lines = client.split('\n')
-const rowsWith = (key) => lines.filter((line) => line.includes(`t('${key}')`))
+const hasLocaleCall = (row, key) => row.includes(`t('${key}')`) || row.includes(`translate(t, '${key}'`)
+const rowsWith = (key) => lines.filter((line) => hasLocaleCall(line, key))
 // A plain-text summary slot renders the intro without any glyph, so it is not a
 // collapsed explanation and must not be judged as one.
 const isSummarySlot = (row) => /return t\('intro'\)/u.test(row)
@@ -64,7 +65,7 @@ test('no explanation glyph is left alone on its own line', () => {
   }
   for (const key of COLLAPSED) {
     for (const [index, row] of lines.entries()) {
-      if (!row.includes(`t('${key}')`) || isSummarySlot(row)) continue
+      if (!hasLocaleCall(row, key) || isSummarySlot(row)) continue
       const calls = (row.match(/h\(/gu) || []).length
       const glyphs = (row.match(/h\(Hint/gu) || []).length
       if (calls - glyphs >= 1) continue

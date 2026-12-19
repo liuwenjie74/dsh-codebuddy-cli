@@ -56,7 +56,7 @@
   "accountUnsupported": "当前系统未验证多账号隔离，请继续使用默认 CLI 登录。",
   "accountUsage": "本进程记录：请求 {calls} 次 · 输入 {input} / 输出 {output} Token；不代表官方扣费或余额。",
   "accountUse": "使用此账号",
-  "accountValidation": "多账号要求 Windows / 官方 CLI 2.174.0 及以上（npm 版 codebuddy.cmd 或官方安装包里的 codebuddy.exe；已实测 2.174.0 / 2.177.0 / 2.185.0 / 2.191.3，更高版本带警告放行）。路径隔离与自动测试已验证。",
+  "accountValidation": "多账号要求 Windows / 官方 CLI 2.174.0 及以上（npm 版 codebuddy.cmd 或官方安装包里的 codebuddy.exe；已实测 {versions}，更高版本带警告放行）。路径隔离与自动测试已验证。",
   "actionFailed": "操作未完成，请检查网络后重试。",
   "active": "当前正在处理 {count} 个请求",
   "armCapture": "采集下一次失败回复",

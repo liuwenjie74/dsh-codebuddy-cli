@@ -56,7 +56,7 @@
   "accountUnsupported": "Multiple-account isolation is unverified on this platform. Continue using the default CLI sign-in.",
   "accountUsage": "This process: {calls} requests · input {input} / output {output} tokens; not official billing or remaining credits.",
   "accountUse": "Use this account",
-  "accountValidation": "Multi-account mode requires Windows and official CLI 2.174.0 or newer (npm codebuddy.cmd or installer codebuddy.exe; verified on 2.174.0 / 2.177.0 / 2.185.0 / 2.191.3, newer versions pass with a warning). Path isolation and automated tests are verified.",
+  "accountValidation": "Multi-account mode requires Windows and official CLI 2.174.0 or newer (npm codebuddy.cmd or installer codebuddy.exe; verified on {versions}, newer versions pass with a warning). Path isolation and automated tests are verified.",
   "actionFailed": "The action failed. Check your network and retry.",
   "active": "{count} request(s) active",
   "armCapture": "Capture next failed reply",
