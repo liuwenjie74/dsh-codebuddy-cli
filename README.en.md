@@ -1,8 +1,8 @@
 # CodeBuddy CLI — China and International
 
-[简体中文](README.md)
+[简体中文](README.md) · [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 
-**3.1.0 supports DSH >=0.2.1-rc.2 <0.5.0-0 (including 0.2.2-rc.1 / rc.2 / rc.3).**
+**3.1.0 supports DSH >=0.2.1-rc.2 <0.4.0-0 (including 0.2.2-rc.1 / rc.2 / rc.3, DSH 0.3.0-rc.1 ~ rc.5, and verified CodeBuddy CLI 2.191.3).**
 
 [Download v3.1.0](https://github.com/liuwenjie74/dsh-codebuddy-cli/releases/download/v3.1.0/dsh-codebuddy-cli-3.1.0.tgz) · [Changelog](CHANGELOG.md) · [Installation & Migration](docs/MIGRATION.en.md)
 
@@ -21,3 +21,12 @@ One package and one unified **CodeBuddy** sidebar settings page containing two i
 - China and International channels keep separate child-process environments, model catalogs, usage counters, diagnostic logs, and cancellation states. Switching regions in settings only changes the active settings view.
 - Envelope budget is 12 MiB; both China and International channels support a 20 MiB plaintext input budget and a 24 MiB `image-jsonl` image-stream budget.
 - Sign-in and billing are handled exclusively by the official CLI and official sites; this plugin provides no relay server, shared accounts, or credit resale.
+
+## License
+
+Source code and documentation in this repository are licensed under the **[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)** (Source-Available, SPDX: `LicenseRef-MITNC-1.0`):
+
+- Grants MIT-style rights to use, modify, distribute, and commercialize to everyone **except** Excluded Parties (Anthropic, PBC, its affiliates, crawlers, training/evaluation pipelines, and Claude-family products/services);
+- Expressly reserves all rights against Excluded Parties, including an opt-out from text and data mining (including under Article 4(3) of EU Directive 2019/790);
+- Independent third-party users remain free to use the Work for their own non-Anthropic purposes, without granting Anthropic, PBC or its affiliates any right to retain, train on, evaluate on, or distill from the Work;
+- All first-party source files in this repository are original; third-party npm dependencies (such as `cross-spawn`) remain under their respective original licenses.

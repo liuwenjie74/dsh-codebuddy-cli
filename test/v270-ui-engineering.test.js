@@ -446,7 +446,7 @@ test('scripts/sync-version.mjs 精确更新插件上下文版本且跳过围栏�
   await mkdir(path.join(sandboxRepo, 'lib', 'shared'), { recursive: true })
   await mkdir(path.join(sandboxRepo, 'test'), { recursive: true })
 
-  for (const relFile of ['package.json', 'README.md', 'README.en.md', 'lib/client.js', 'lib/shared/version.js', 'lib/shared/cli-version.js', 'lib/shared/atomic-fs.js', 'lib/shared/redact.js']) {
+  for (const relFile of ['package.json', 'LICENSE', 'README.md', 'README.en.md', 'lib/client.js', 'lib/shared/version.js', 'lib/shared/cli-version.js', 'lib/shared/atomic-fs.js', 'lib/shared/redact.js']) {
     await cp(path.join(process.cwd(), relFile), path.join(sandboxRepo, relFile))
   }
   // 写入仅含当前目标版本小节的 CHANGELOG 夹具，避免历史版本里的测试文件链接引发 check-links 缺失误报

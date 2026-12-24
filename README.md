@@ -1,8 +1,8 @@
 # CodeBuddy CLI（国内／国际）
 
-[English](README.en.md)
+[English](README.en.md) · [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 
-**3.1.0，支持 DSH >=0.2.1-rc.2 <0.5.0-0（含 0.2.2-rc.1 / rc.2 / rc.3）。**
+**3.1.0，支持 DSH >=0.2.1-rc.2 <0.4.0-0（含 0.2.2-rc.1 / rc.2 / rc.3、DSH 0.3.0-rc.1 ~ rc.5 及已核查 CodeBuddy CLI 2.191.3）。**
 
 [下载最新版](https://github.com/liuwenjie74/dsh-codebuddy-cli/releases/download/v3.1.0/dsh-codebuddy-cli-3.1.0.tgz) · [完整更新记录](CHANGELOG.md) · [安装与迁移](docs/安装与迁移.md)
 
@@ -21,3 +21,12 @@
 - 国内版与国际版分别维护独立的子进程环境、模型目录、用量统计、诊断日志与取消状态，页面顶部切换区域仅改变当前配置视图，不影响会话内选定的提供方。
 - 文本请求封装上限 12 MiB，双区均支持 20 MiB 纯文本最终输入与 24 MiB `image-jsonl` 图片流输入上限。
 - 登录与额度由官方 CLI 与官方站点处理；本插件不提供共享账号、转发服务器或额度转售。
+
+## 许可证
+
+本项目源码与文档采用 **[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)**（Source-Available，SPDX：`LicenseRef-MITNC-1.0`）：
+
+- 除 Excluded Party（Anthropic, PBC 及其关联实体、爬虫、训练与评估管线、Claude 系列模型与服务等）外，授予接近 MIT 的使用、修改、分发与商用权利；
+- 显式保留针对 Excluded Party 的一切权利，包括文本与数据挖掘（TDM）退出声明（含 EU Directive 2019/790 Art. 4(3)）；
+- 独立第三方用户仍可在自身非 Anthropic 目的下使用本软件，但这不向 Anthropic, PBC 及其关联方授予任何保留、训练、评估或蒸馏本作品的许可；
+- 本仓库源码全部为原创实现（运行依赖如 `cross-spawn` 等第三方 npm 包保留各自原有许可证）。

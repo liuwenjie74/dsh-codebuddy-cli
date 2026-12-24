@@ -1,5 +1,24 @@
 # 更新记录 / Changelog
 
+## 3.1.1 - 2026-12-24
+
+### DSH 门禁收紧、MITNC-1.0 许可证与缓存/preflight/脱敏边界加固
+- **收紧 DSH 兼容门禁上限并放宽 React 19 peer（`package.json`、`package-lock.json`、`README.md`、`README.en.md`）**：
+  - 将 `engines.dsh` 与 7 个 `@deepseek-ai/dsh-*` `peerDependencies` 统一收紧为 `>=0.2.1-rc.2 <0.4.0-0`，避免 `includePrerelease: true` 门禁误放行含破坏性变更的 `0.4.0-alpha.1+`；
+  - 将 `peerDependencies.react` 放宽为 `"^18.2.0 || ^19.0.0"`，兼容 DSH `0.3.0-rc.1+` React 19 宿主；同步更新中英文 README 兼容范围表述（标注 `DSH 0.3.0-rc.1 ~ rc.5` 及已核查 `CodeBuddy CLI 2.191.3`）。
+- **引入 `MIT + NO CLAUDE License (MITNC-1.0)` 许可证（`LICENSE`、`package.json`、`package-lock.json`、`README.md`、`README.en.md`）**：
+  - 新增根目录 `LICENSE`，完整写入 `the-shop/mitnc` 官方 88 行 `MITNC-1.0` 文本（`SPDX-License-Identifier: LicenseRef-MITNC-1.0`，版权声明 `Copyright (c) 2026 liuwenjie74`）；
+  - `package.json` 声明 `"license": "SEE LICENSE IN LICENSE"` 并将 `"LICENSE"` 纳入 `"files"` 发布白名单；中英文 README 顶部补充 `License: MITNC-1.0` 徽章，文末新增许可证说明小节。
+- **加固 `accounts.snapshot()` 短 TTL 缓存与全链路主动失效（`lib/shared/{accounts,region-routes}.js`）**：
+  - `lib/shared/accounts.js`：仅在 `!baseValue.storageError` 时写入 `snapshotCache`；引入绑定 `snapshotEpoch` 的 `snapshotInFlight` 合并并发冷/过期读盘；`materialize()` 同步对 `base.defaultLogin` 与每个 `account.identity` 做浅拷贝防污染；
+  - `lib/shared/region-routes.js`：在 `keepalive`、`checkin`（含单号与批量、`finally` 兜底）及 `setup` 完成/失败路径补齐 `accounts.invalidateSnapshot?.()`。
+- **补齐前端 `preflight` `maxConcurrency` 标签映射与增量透传（`src/client/40-settings-shell.js`、`lib/client.js`）**：
+  - `itemLabel` 补齐 `failed.key === 'maxConcurrency' ? t('maxConcurrency')` 避免误显示 `cliPath`；触发服务端 `preflight` 且 `Object.hasOwn(changed, 'maxConcurrency')` 时透传 `maxConcurrency: changed.maxConcurrency`，未改动时省略由后端按当前配置校验。
+- **收口 `lib/shared/redact.js` 脱敏边界并单源同步前端（`lib/shared/redact.js`、`lib/client.js`）**：
+  - 将 `COOKIE_HEADER_RE` 无引号分支收口为 `[^\s\r\n}][^\r\n}]*`，避免在内联日志对象中越过同行 `}` 吞掉非敏感字段；在 `KV_SECRET_RE` 补充 `auth[_-]?token`、`csrf[_-]?token`、`x-csrf-token`。
+- **CI Node 24 矩阵与回归测试（`.github/workflows/ci.yml`、`test/v311-compat-cache-license.test.js`）**：
+  - `.github/workflows/ci.yml` 补充 `node-version: ['22', '24']` 测试矩阵；新增 `test/v311-compat-cache-license.test.js` 覆盖门禁、许可证、快照缓存、路由失效、前端 `preflight` 与脱敏单源同步。
+
 ## 3.1.0 - 2026-12-19
 
 ### 轮询缓存减负、超大模块拆解与双区响应收敛

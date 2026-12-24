@@ -3,6 +3,7 @@
   "displayName": "CodeBuddy CLI",
   "description": "一个配置入口，两条独立的官方CLI区域通道；账号、模型目录和诊断按区域隔离。",
   "version": "3.1.0",
+  "license": "SEE LICENSE IN LICENSE",
   "repository": {
     "type": "git",
     "url": "https://github.com/liuwenjie74/dsh-codebuddy-cli.git"
@@ -39,6 +40,7 @@
     "cordis.patch.yml",
     "README.md",
     "README.en.md",
+    "LICENSE",
     "docs/安装与迁移.md",
     "docs/MIGRATION.en.md",
     "docs/cn",
@@ -46,22 +48,22 @@
   ],
   "engines": {
     "node": ">=22.19.0",
-    "dsh": ">=0.2.1-rc.2 <0.5.0-0"
+    "dsh": ">=0.2.1-rc.2 <0.4.0-0"
   },
   "dependencies": {
     "cross-spawn": "^7.0.6"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.5",
-    "@deepseek-ai/dsh-attachment": ">=0.2.1-rc.2 <0.5.0-0",
-    "@deepseek-ai/dsh-client-locale": ">=0.2.1-rc.2 <0.5.0-0",
-    "@deepseek-ai/dsh-client-ui-layout": ">=0.2.1-rc.2 <0.5.0-0",
-    "@deepseek-ai/dsh-client-ui-plugin-manager": ">=0.2.1-rc.2 <0.5.0-0",
-    "@deepseek-ai/dsh-client-ui-renderer": ">=0.2.1-rc.2 <0.5.0-0",
-    "@deepseek-ai/dsh-client-ui-settings": ">=0.2.1-rc.2 <0.5.0-0",
-    "@deepseek-ai/dsh-llm": ">=0.2.1-rc.2 <0.5.0-0",
+    "@deepseek-ai/dsh-attachment": ">=0.2.1-rc.2 <0.4.0-0",
+    "@deepseek-ai/dsh-client-locale": ">=0.2.1-rc.2 <0.4.0-0",
+    "@deepseek-ai/dsh-client-ui-layout": ">=0.2.1-rc.2 <0.4.0-0",
+    "@deepseek-ai/dsh-client-ui-plugin-manager": ">=0.2.1-rc.2 <0.4.0-0",
+    "@deepseek-ai/dsh-client-ui-renderer": ">=0.2.1-rc.2 <0.4.0-0",
+    "@deepseek-ai/dsh-client-ui-settings": ">=0.2.1-rc.2 <0.4.0-0",
+    "@deepseek-ai/dsh-llm": ">=0.2.1-rc.2 <0.4.0-0",
     "@deepseek-ai/schemastery": "^3.18.5",
-    "react": "^18.2.0"
+    "react": "^18.2.0 || ^19.0.0"
   },
   "dsh": {
     "bundle": {

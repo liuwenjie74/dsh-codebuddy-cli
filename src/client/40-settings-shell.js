@@ -306,6 +306,7 @@
                   configDir: Object.hasOwn(changed, 'configDir') ? draft.configDir : '',
                   timeoutMs: effTimeout,
                   firstByteTimeoutMs: effFirstByte,
+                  ...(Object.hasOwn(changed, 'maxConcurrency') ? { maxConcurrency: changed.maxConcurrency } : {}),
                   proxyUrl: Object.hasOwn(changed, 'proxyUrl') ? draft.proxyUrl : ''
                 }), cache: 'no-store'
               }, 15000)
@@ -314,7 +315,13 @@
               if (!mountedRef.current) return
               if (report && report.ok === false) {
                 const failed = (report.checks || []).find((check) => !check.ok) || {}
-                const itemLabel = failed.key === 'proxyUrl' ? t('proxyUrlLabel') : failed.key === 'firstByteTimeoutMs' ? t('firstByteTimeoutLabel') : t(['timeoutMs', 'cliPath', 'configDir'].includes(failed.key) ? failed.key : 'cliPath')
+                const itemLabel = failed.key === 'proxyUrl'
+                  ? t('proxyUrlLabel')
+                  : failed.key === 'firstByteTimeoutMs'
+                    ? t('firstByteTimeoutLabel')
+                    : failed.key === 'maxConcurrency'
+                      ? t('maxConcurrency')
+                      : t(['timeoutMs', 'cliPath', 'configDir'].includes(failed.key) ? failed.key : 'cliPath')
                 showError(translate(t, 'preflightFailed', { item: itemLabel, code: failed.code || 'CLI_ERROR' }) + (guidance(failed.code) ? ' ' + guidance(failed.code) : ''))
                 return
               }
