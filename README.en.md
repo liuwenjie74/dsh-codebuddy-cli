@@ -2,9 +2,9 @@
 
 [简体中文](README.md) · [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 
-**3.1.0 supports DSH >=0.2.1-rc.2 <0.4.0-0 (including 0.2.2-rc.1 / rc.2 / rc.3, DSH 0.3.0-rc.1 ~ rc.5, and verified CodeBuddy CLI 2.191.3).**
+**3.1.1 supports DSH >=0.2.1-rc.2 <0.4.0-0 (including 0.2.2-rc.1 / rc.2 / rc.3, DSH 0.3.0-rc.1 ~ rc.5, and verified CodeBuddy CLI 2.191.3).**
 
-[Download v3.1.0](https://github.com/liuwenjie74/dsh-codebuddy-cli/releases/download/v3.1.0/dsh-codebuddy-cli-3.1.0.tgz) · [Changelog](CHANGELOG.md) · [Installation & Migration](docs/MIGRATION.en.md)
+[Download v3.1.1](https://github.com/liuwenjie74/dsh-codebuddy-cli/releases/download/v3.1.1/dsh-codebuddy-cli-3.1.1.tgz) · [Changelog](CHANGELOG.md) · [Installation & Migration](docs/MIGRATION.en.md)
 
 One package and one unified **CodeBuddy** sidebar settings page containing two isolated official CLI providers: **China (`codebuddy-cli-cn`)** and **International (`codebuddy-cli-intl`)**. DSH retains full conversation and business-tool control while this plugin bridges local official CLI execution and catalog sync.
 
