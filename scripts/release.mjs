@@ -120,7 +120,7 @@ if (!dryRun) {
 }
 
 // ---- 0. 只读前置门禁（不修改工作区，避免失败后遗留脏 package.json） ----
-step('只读前置门禁（语法检查 / 构建与词表一致性 / 打包演练）')
+step('只读前置门禁（语法检查 / 构建与词表一致性 / Lint / 打包演练）')
 const preCheckFiles = [
   ...(await walkFiles(rel('lib'))),
   ...(await walkFiles(rel('scripts'))),
@@ -131,6 +131,7 @@ node(['scripts/build-client.mjs', '--check'])
 node(['scripts/build-client-locales.mjs', '--check'])
 node(['scripts/check-locales.mjs'])
 node(['scripts/check-links.mjs'])
+run('npm', ['run', 'lint'], { useCrossSpawn: true })
 run('npm', ['pack', '--dry-run'], { useCrossSpawn: true })
 log(`[ok] 只读前置门禁通过（${preCheckFiles.length} 个源码文件）`)
 

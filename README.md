@@ -2,7 +2,7 @@
 
 [English](README.en.md) · [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 
-**3.1.1，支持 DSH >=0.2.1-rc.2 <0.4.0-0（含 0.2.2-rc.1 / rc.2 / rc.3、DSH 0.3.0-rc.1 ~ rc.5 及已核查 CodeBuddy CLI 2.191.3）。**
+**3.1.1，支持 DSH >=0.2.1-rc.2 <0.3.0-0 || >=0.3.0-0 <0.4.0-0 || >=0.4.0-0 <0.5.0-0（含 0.2.2-rc.1 / rc.2 / rc.3、DSH 0.3.0-rc.1 ~ rc.5、0.4.0-rc.1 及后续 0.4.x，及已核查 CodeBuddy CLI 2.191.3）。**
 
 [下载最新版](https://github.com/liuwenjie74/dsh-codebuddy-cli/releases/download/v3.1.1/dsh-codebuddy-cli-3.1.1.tgz) · [完整更新记录](CHANGELOG.md) · [安装与迁移](docs/安装与迁移.md)
 

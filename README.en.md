@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 
-**3.1.1 supports DSH >=0.2.1-rc.2 <0.4.0-0 (including 0.2.2-rc.1 / rc.2 / rc.3, DSH 0.3.0-rc.1 ~ rc.5, and verified CodeBuddy CLI 2.191.3).**
+**3.1.1 supports DSH >=0.2.1-rc.2 <0.3.0-0 || >=0.3.0-0 <0.4.0-0 || >=0.4.0-0 <0.5.0-0 (including 0.2.2-rc.1 / rc.2 / rc.3, DSH 0.3.0-rc.1 ~ rc.5, 0.4.0-rc.1 and subsequent 0.4.x, and verified CodeBuddy CLI 2.191.3).**
 
 [Download v3.1.1](https://github.com/liuwenjie74/dsh-codebuddy-cli/releases/download/v3.1.1/dsh-codebuddy-cli-3.1.1.tgz) · [Changelog](CHANGELOG.md) · [Installation & Migration](docs/MIGRATION.en.md)
 

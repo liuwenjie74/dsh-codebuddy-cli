@@ -47,7 +47,8 @@ export function compactCss(raw) {
   let line = ''
   let i = 0
   const appendCode = (text) => {
-    line += text.replace(/[ \t]{2,}/gu, ' ')
+    const collapsed = text.replace(/[ \t]{2,}/gu, ' ')
+    line += (line && /[ \t]$/u.test(line)) ? collapsed.replace(/^[ \t]+/u, '') : collapsed
   }
   const pushLine = () => {
     const trimmed = line.trim()
@@ -69,6 +70,8 @@ export function compactCss(raw) {
     }
     if (ch === '/' && input[i + 1] === '*') {
       const end = input.indexOf('*/', i + 2)
+      // 补入单个分隔空格，防止行内块注释移除后相邻 CSS token 粘连（如 1px/*c*/solid）
+      if (line && !/[ \t]$/u.test(line)) line += ' '
       i = end === -1 ? input.length : end + 2
       continue
     }

@@ -169,12 +169,24 @@ export default [
     ]
   },
   {
-    files: ['lib/**/*.js', 'scripts/**/*.{js,mjs}', 'test/**/*.{js,mjs,cjs}', 'eslint.config.js'],
+    files: ['lib/**/*.js', 'scripts/**/*.{js,mjs}', 'test/**/*.{js,mjs}', 'eslint.config.js'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',
       globals: {
         ...globals.node
+      }
+    },
+    rules: CORE_RULES
+  },
+  {
+    files: ['test/**/*.cjs'],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'commonjs',
+      globals: {
+        ...globals.node,
+        ...globals.commonjs
       }
     },
     rules: CORE_RULES

@@ -14,7 +14,7 @@ import { redactCommonSecrets } from '../lib/shared/redact.js'
 import { createUiHarness, deferred, loadClientFeedbackKit, makeStatus, nodeText } from './helpers/ui-harness.js'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
-const DSH_RANGE = '>=0.2.1-rc.2 <0.4.0-0'
+const DSH_RANGE = '>=0.2.1-rc.2 <0.3.0-0 || >=0.3.0-0 <0.4.0-0 || >=0.4.0-0 <0.5.0-0'
 const DSH_PEERS = [
   '@deepseek-ai/dsh-attachment',
   '@deepseek-ai/dsh-client-locale',
@@ -35,7 +35,7 @@ async function withTempDir(t, fn) {
   return fn(dir)
 }
 
-test('v3.1.1 #1: DSH 门禁收紧 <0.4.0-0、React 19 peer、MITNC-1.0 许可证与 CI Node 24 矩阵', async () => {
+test('v3.1.1 #1: DSH 门禁覆盖 0.4.x、React 19 peer、MITNC-1.0 许可证与 CI Node 24 矩阵', async () => {
   const pkg = JSON.parse(await readRepo('package.json'))
   const lock = JSON.parse(await readRepo('package-lock.json'))
 

@@ -1,5 +1,21 @@
 # 更新记录 / Changelog
 
+## 3.1.2 - 2026-12-28
+
+### 放行 DSH `0.4.x` 全系列兼容与 3 处 P2/P3 工程细节收口
+- **放行 DSH `0.4.0-rc.1`、`0.4.0` 与 `0.4.x` 全系列（`package.json`、`package-lock.json`、`README.md`、`README.en.md`、`test/v311-compat-cache-license.test.js`）**：
+  - 将 `engines.dsh` 与 7 个 `@deepseek-ai/dsh-*` `peerDependencies` 调整为 `>=0.2.1-rc.2 <0.3.0-0 || >=0.3.0-0 <0.4.0-0 || >=0.4.0-0 <0.5.0-0`：在严格 `node-semver`（不开启 `includePrerelease`）下同时放行 `0.2.1-rc.2`、`0.3.0-rc.1 ~ rc.5`、`0.4.0-rc.1`、`0.4.0` 与 `0.4.x`，在 DSH `includePrerelease: true` 预检下继续兼容 `0.2.2-rc.*`，并严格拒绝 `0.5.0-0` 及以上版本；
+  - 只读核查确认 `lib/` 与 `src/client/` 无 `ctx.on`/`ctx.once` 布尔简写、无 `.` 分隔服务键、无 `timer` 服务依赖。
+- **调优 `accounts.snapshot()` 默认缓存 TTL（`lib/shared/accounts.js`）**：
+  - 将 `createAccountStore` 默认 `snapshotTtlMs` 由 `4000` 调整至 `15000`（15 秒），匹配前端 `40-settings-shell.js` 每 10 秒稳态 `/status` 轮询；全部写操作、维护动作（`checkin`/`keepalive`/`setup`）与 `?checkCli=1` 仍立即失效缓存，`storageError` 不缓存、`snapshotInFlight` 去重与浅拷贝隔离保持不变。
+- **前置门禁补齐 Lint（`scripts/release.mjs`、`test/v270-ui-engineering.test.js`）**：
+  - 在 `scripts/release.mjs` 步骤 0 只读前置门禁补入 `run('npm', ['run', 'lint'], { useCrossSpawn: true })`，与远端 CI `check:all` 对齐；同步在 `test/v270-ui-engineering.test.js` 隔离沙箱复制列表补入 `eslint.config.js`。
+- **ESLint `.cjs` 与 `compactCss()` 块注释边界收口（`eslint.config.js`、`scripts/client-build-shared.mjs`）**：
+  - `eslint.config.js` 拆出 `test/**/*.cjs` 并配置 `sourceType: 'commonjs'`（显式包含 `globals.node` 与 `globals.commonjs`），`test/**/*.{js,mjs}` 保持 `sourceType: 'module'`；
+  - `compactCss()` 跳过 `/* ... */` 块注释时仅在行尾非空白处补入单个分隔空格，并在 `appendCode()` 合并处去重跨段空白，避免 `1px/*c*/solid` 粘连且不破坏引号字符串与 `calc(...)` 空格。
+- **回归测试（`test/v312-dsh04-polish.test.js`）**：
+  - 新增 5 组回归用例覆盖 DSH `0.4.x` SemVer 范围、15s 默认快照 TTL 与失效链路、`release.mjs` 步骤 0 Lint、`eslint.config.js` `.cjs` 配置及 `compactCss()` 块注释分隔与保真。
+
 ## 3.1.1 - 2026-12-24
 
 ### DSH 门禁收紧、MITNC-1.0 许可证与缓存/preflight/脱敏边界加固
