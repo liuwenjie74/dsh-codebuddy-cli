@@ -105,10 +105,23 @@
           accounts: { independentAccountSelected: !!status?.accounts?.selectedId, count: Array.isArray(status?.accounts?.accounts) ? status.accounts.accounts.length : null, supported: status?.accounts?.supported === true },
           catalog: { ...strings(status?.catalog, ['state']), modelCount: Array.isArray(status?.catalog?.models) ? status.catalog.models.length : null } }
       }
+      const CRC32_TABLE = (() => {
+        const table = new Uint32Array(256)
+        for (let i = 0; i < 256; i += 1) {
+          let c = i
+          for (let j = 0; j < 8; j += 1) c = (c >>> 1) ^ (c & 1 ? 0xedb88320 : 0)
+          table[i] = c >>> 0
+        }
+        return table
+      })()
       async function archive(files) {
         const chunks = [], central = []
         let offset = 0, centralBytes = 0
-        const crc = bytes => { let n = 0xffffffff; for (const b of bytes) { n ^= b; for (let j = 0; j < 8; j++) n = (n >>> 1) ^ (n & 1 ? 0xedb88320 : 0) } return (n ^ 0xffffffff) >>> 0 }
+        const crc = (bytes) => {
+          let n = 0xffffffff
+          for (let i = 0; i < bytes.length; i += 1) n = (n >>> 8) ^ CRC32_TABLE[(n ^ bytes[i]) & 0xff]
+          return (n ^ 0xffffffff) >>> 0
+        }
         for (const file of files) {
           if (!/^[a-zA-Z0-9_./-]+$/u.test(file.name) || file.name.includes('..') || file.name.startsWith('/')) throw Error('unsafe archive path')
           const name = encoder.encode(file.name), bytes = typeof file.data === 'string' ? encoder.encode(file.data) : file.data

@@ -6,12 +6,25 @@
         actual: sizeValue(details.requestBytes),
         limit: sizeValue(details.requestLimitBytes)
       }) : null
-      const streamNote = (details) => translate(t, 'streamDetail', {
-        reason: details.streamReason ?? t('unknown'), phase: details.streamPhase ?? t('unknown'), index: details.frameIndex ?? t('unknown'),
-        total: details.totalFrames ?? t('unknown'), bytes: details.frameBytes ?? t('unknown'), init: details.initCount ?? t('unknown'),
-        final: details.finalResultCount ?? t('unknown'), last: details.lastFrameClass ?? t('unknown'), origin: details.terminationInitiator ?? t('unknown'),
-        closed: details.closeObserved ?? t('unknown'), deadline: details.deadlineReached ?? t('unknown')
-      })
+      const streamNote = (details) => {
+        const cnStreamReasons = {
+          none: 'streamReasonNone', 'json-parse': 'streamReasonJson', 'partial-tail': 'streamReasonPartialTail',
+          'frame-shape': 'streamReasonShape', 'duplicate-init': 'streamReasonDuplicateInit', 'missing-init': 'streamReasonMissingInit',
+          'post-result-sequence': 'streamReasonPostResult', 'multiple-results': 'streamReasonMultiple',
+          'error-frame': 'streamReasonError', 'permission-frame': 'streamReasonPermission',
+          'native-tool-protocol': 'streamReasonNativeTool', 'output-limit': 'streamReasonTooLarge',
+          'spawn-failed': 'streamReasonSpawn', 'no-final-result': 'streamReasonMissingResult',
+          'nonzero-exit': 'streamReasonExit', deadline: 'streamReasonDeadline',
+          'first-byte-timeout': 'streamReasonFirstByte', cancelled: 'streamReasonCancelled'
+        }
+        return translate(t, 'streamDetail', {
+          reason: details.streamReason ? (cnStreamReasons[details.streamReason] ? t(cnStreamReasons[details.streamReason]) : details.streamReason) : t('unknown'),
+          phase: details.streamPhase ?? t('unknown'), index: details.frameIndex ?? t('unknown'),
+          total: details.totalFrames ?? t('unknown'), bytes: details.frameBytes ?? t('unknown'), init: details.initCount ?? t('unknown'),
+          final: details.finalResultCount ?? t('unknown'), last: details.lastFrameClass ?? t('unknown'), origin: details.terminationInitiator ?? t('unknown'),
+          closed: details.closeObserved ?? t('unknown'), deadline: details.deadlineReached ?? t('unknown')
+        })
+      }
       const nativeNote = (details) => translate(t, 'nativeDetail', {
         present: details.hasStructuredOutput ?? t('unknown'),
         type: details.structuredOutputType ?? t('unknown'),
@@ -295,7 +308,7 @@
             h('span', null, translate(t, 'usageTotals', { calls: totals.calls ?? 0, input: inTok, output: outTok, read: cacheTok })),
             activeCalls > 0 ? h(Chip, { tone: 'ok', dot: true }, translate(t, 'active', { count: activeCalls })) : null,
             u.modelFallback ? h(Chip, { tone: 'warn' }, translate(t, 'modelFallbackNotice', { requested: u.modelFallback.requested, used: u.modelFallback.used })) : null),
-          region === 'intl' && usage ? h('div', { style: { fontSize: 11.5, color: T_MUTED } }, translate(t, 'outcomeTotals', { cancelled: u.cancelledRequests ?? 0, offloads: u.imageOffloadRequests ?? 0, images: u.offloadImagesRequested ?? 0, history: u.historyOffloadedImages ?? 0 })) : null),
+          usage ? h('div', { style: { fontSize: 11.5, color: T_MUTED } }, translate(t, 'outcomeTotals', { cancelled: u.cancelledRequests ?? 0, offloads: u.imageOffloadRequests ?? 0, images: u.offloadImagesRequested ?? 0, history: u.historyOffloadedImages ?? 0 })) : null),
         h('div', { className: 'cb-split-asymmetric' },
           h('div', { style: { display: 'grid', gap: 16, minWidth: 0 } },
             buckets.length ? h(UsageTrendChart, {
@@ -339,7 +352,7 @@
             guidance(lastCall.errorCode ?? 'CLI_ERROR') ? h(Notice, null, guidance(lastCall.errorCode ?? 'CLI_ERROR')) : null,
             lastCall?.id ? h(Notice, null, translate(t, 'diagnosticId', { id: lastCall.id })) : null,
             lastCall?.processDiagnostics ? h(Notice, null, translate(t, 'timeoutDetail', { seconds: Number.isFinite(lastCall.processDiagnostics.elapsedMs) ? (lastCall.processDiagnostics.elapsedMs / 1000).toFixed(2) : t('sizeUnknown'), stdout: sizeValue(lastCall.processDiagnostics.stdoutBytes), stderr: sizeValue(lastCall.processDiagnostics.stderrBytes) })) : null,
-            (lastCall?.processDiagnostics?.channel === 'image-jsonl' || region === 'intl' && lastCall?.processDiagnostics?.streamReason) ? h(Notice, null, regionProcessNote(lastCall.processDiagnostics)) : null,
+            (lastCall?.processDiagnostics?.channel === 'image-jsonl' || Boolean(lastCall?.processDiagnostics?.streamReason)) ? h(Notice, null, regionProcessNote(lastCall.processDiagnostics)) : null,
             lastCall?.responseDiagnostics ? h(Notice, null, responseNote(lastCall.responseDiagnostics)) : null,
             budgetNote(lastCall?.diagnostics) ? h(Notice, null, budgetNote(lastCall.diagnostics)) : null) : null,
           u.recentFailures?.length ? h('details', { className: 'cb-details-card', style: { marginTop: 4 } },
@@ -352,7 +365,7 @@
                 const techLines = [
                   failure.id ? translate(t, 'diagnosticId', { id: failure.id }) : null,
                   budgetNote(failure.diagnostics),
-                  (failure.processDiagnostics?.channel === 'image-jsonl' || (region === 'intl' && failure.processDiagnostics?.streamReason)) ? regionProcessNote(failure.processDiagnostics) : null,
+                  (failure.processDiagnostics?.channel === 'image-jsonl' || Boolean(failure.processDiagnostics?.streamReason)) ? regionProcessNote(failure.processDiagnostics) : null,
                   failure.responseDiagnostics?.structuredOutputType ? nativeNote(failure.responseDiagnostics) : null,
                   failure.responseDiagnostics ? responseNote(failure.responseDiagnostics) : null
                 ].filter(Boolean)

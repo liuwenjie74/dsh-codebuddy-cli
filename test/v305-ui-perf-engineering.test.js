@@ -278,11 +278,13 @@ test('v3.0.5 #3 & #5: PREFLIGHT_MAX_CONCURRENCY 校验、增量 preflight 与 /s
   assert.ok(nodeText(toastNode).includes('0–32'))
   assert.equal(preflightPayloads.length, 0)
 
-  // 仅修改 maxConcurrency 为合法值 4 -> 不触发服务端 preflight，直接 commit
+  // 仅修改 maxConcurrency 为合法值 4 -> F-31 要求纳入 needsPreflight 并发起增量 preflight 后再 commit
   await act(async () => { mcInput.props.onChange({ target: { value: '4' } }) })
   await act(async () => { saveBtn().props.onClick() })
   await act(async () => {})
-  assert.equal(preflightPayloads.length, 0, '仅改 maxConcurrency 时不应请求服务端 preflight')
+  assert.equal(preflightPayloads.length, 1, '仅改 maxConcurrency 时应发起增量 preflight 校验')
+  assert.equal(preflightPayloads[0].maxConcurrency, 4)
+  assert.equal(preflightPayloads[0].configDir, '', '未改动 configDir 时增量 preflight 必须传空跳过目录检查')
   assert.equal(harness.forms.cn.mutateCalls.at(-1)?.[0]?.path?.[0], 'maxConcurrency')
 
   // 修改 timeoutMs=120000 -> 发起增量 preflight，不得传出未改动的 configDir: 'cn-profile'
@@ -291,10 +293,10 @@ test('v3.0.5 #3 & #5: PREFLIGHT_MAX_CONCURRENCY 校验、增量 preflight 与 /s
   await act(async () => { timeoutInput.props.onChange({ target: { value: '120000' } }) })
   await act(async () => { saveBtn().props.onClick() })
   await act(async () => {})
-  assert.equal(preflightPayloads.length, 1)
-  assert.equal(preflightPayloads[0].configDir, '', '未改动 configDir 时增量 preflight 必须传空跳过目录检查')
-  assert.equal(preflightPayloads[0].cliPath, '')
-  assert.equal(preflightPayloads[0].timeoutMs, 120000)
+  assert.equal(preflightPayloads.length, 2)
+  assert.equal(preflightPayloads[1].configDir, '', '未改动 configDir 时增量 preflight 必须传空跳过目录检查')
+  assert.equal(preflightPayloads[1].cliPath, '')
+  assert.equal(preflightPayloads[1].timeoutMs, 120000)
 })
 
 test('v3.0.5 #4 & #7: UsageTab 柱条键盘交互/筛选复位/历史区间免重查，ModelsTab 延迟搜索过滤', async () => {

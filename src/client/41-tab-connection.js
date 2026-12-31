@@ -94,7 +94,8 @@
               h(Hint, { label: t('hintShow') }, t('networkHint'))),
             h(SafeExternalLink, { href: guideUrl }, `${t('installationGuide')} ↗`)),
           status?.inheritedCliAuthEnv === true ? h(Notice, null, t('inheritedCliAuthEnvWarning')) : null,
-          region !== 'intl' ? h('details', { className: 'cb-details-card', open: catalog?.errorCode === 'CLI_LOGIN_REQUIRED' || lastCall?.errorCode === 'CLI_AUTH_REQUIRED' || undefined },
+          // 国际版在非 Windows 单账号模式或已生成默认/选中账号登录命令时同样展示登录命令折叠块
+          (region !== 'intl' || status?.accounts?.supported === false || Boolean(status?.loginCommand)) ? h('details', { className: 'cb-details-card', open: catalog?.errorCode === 'CLI_LOGIN_REQUIRED' || lastCall?.errorCode === 'CLI_AUTH_REQUIRED' || undefined },
             h('summary', { className: 'cb-details-summary' },
               t('loginTitle'),
               h('span', { style: { marginLeft: 'auto' } }, h(Chevron, { size: 13 }))),

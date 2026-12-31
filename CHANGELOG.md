@@ -1,5 +1,28 @@
 # 更新记录 / Changelog
 
+## 3.2.2 - 2026-12-31
+
+### 跨平台账号维护、双端一致与诊断体验补齐（F-01–F-04 / F-13 / F-15 / F-16 / F-23 / F-24 / F-30–F-33 / F-35 / F-36）
+- **前端跨平台、表单校验与诊断体验（`src/client/{25-feedback-kit,40-settings-shell,41-tab-connection,42-tab-models,43-tab-accounts,44-tab-usage}.js`、`locales/{cn,guidance}.{zh,en}.json`、`lib/client.js`）**：
+  - 非 Windows 平台（`accountState.supported === false`）保留顶部多账号不支持提示与默认账号维护卡片（查额度、刷新、签到、保活），仅隐藏多账号隔离专属区块；INTL 端在非 Windows 单账号模式或存在 `loginCommand` 时展示登录命令折叠块（`F-30`）；
+  - 对齐 `firstByteTimeoutMs` 与 `maxConcurrency` 空值语义（清空输入框不再静默写入 `'0'`），并将 `'maxConcurrency'` 纳入 `needsPreflight`（`F-31`）；
+  - 补齐 CN 全部 18 项 `streamReason*` 中英文映射，放开 CN 端 `outcomeTotals` 与 `textStreamMode` 下的 `regionProcessNote` 展示（`F-32`）；
+  - 新增中英文 `fix_LOG_INVALID_SHAPE` 错误处置指引（`F-33`）；
+  - `ModelsTab` 隐藏数按当前有效模型列表过滤已下线陈旧 ID；`AccountsTab` 移除渲染期直接调用 `Date.now()`，改为状态时间快照满足 React 19 纯渲染约束（`F-35`）；
+  - 反馈包 ZIP `crc32` 升级为 256 项 `Uint32Array` 查表实现（`F-36`）。
+- **后端配置、代理、首字节超时与性能一致性（`lib/shared/{cli-process,cli-image-process,net-ssrf,net-proxy-fetch,net,region-routes,region-index}.js`）**：
+  - 非文件流模式与 JSONL 流模式均在收到首个有效字节/帧时幂等记录 `firstByteMs` 并清理首字节定时器，超时回调二次校验已收包标记，消除空分片误清与临界竞态误杀（`F-13`）；
+  - 统一非法 `proxyUrl` 拒绝策略：`createProxyFetch`（含自定义 `fallbackFetch`）、`probeRegionConnectivity` 及主模型请求 `streamWith` 均显式返回/抛出 `PROXY_URL_INVALID` 而非静默回退直连（`F-15`）；
+  - 导出 `isPrivateOrLoopbackHost`，为 `isPrivateOrDnsReboundHost` 补充 `remoteProxy` 参数与远程代理 DNS 重绑定信任边界说明（`F-16`）；
+  - `/status?checkCli=1` 选中隔离账号时复用 `accounts.assertReady` 的 CLI 探测结果，单次请求不再重复拉起 `--version` 子进程（`F-23`）；
+  - 统一 `configOf` 与 `preflight` 全部 6 项整数配置为严格安全整数校验，排除空串/布尔/数组等宽松 `Number()` 强转边界（`F-24`）。
+- **CN / INTL 双端对齐（`lib/{shared,cn,intl}/cli-response.js`、`lib/{cn,intl}/cli-image-process.js`、`lib/cn/diagnostics.js`）**：
+  - 抽取双端共享的 `stripAnsi` 与 `extractFrameErrorNotice`，对齐 `cliOutputError` 签名、`classifyPrimary` 主错误帧优先分类与非对象 JSON 诊断字段（`F-01`）；
+  - 双端 `runImageProcess` 统一透传 `firstByteMs` 并复用共享错误帧提取逻辑（`F-02`）；
+  - `lib/cn/diagnostics.js` 对齐 `lib/intl/diagnostics.js`，统一复用共享 `sanitizeRequestDiagnostics` 清洗请求体积诊断（`F-04`）。
+- **回归测试（`test/v322-cross-platform-parity.test.js`）**：
+  - 新增 6 组端到端与黑盒 UI 回归测试全面覆盖 16 项修复，并同步更新 `test/v305-ui-perf-engineering.test.js` 的 `maxConcurrency` preflight 断言。
+
 ## 3.2.1 - 2026-12-31
 
 ### 高危安全与核心稳定性加固（F-11 / F-12 / F-14 / F-17 / F-21 / F-22 / F-25 / F-26 / F-34）

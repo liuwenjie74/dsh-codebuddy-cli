@@ -44,11 +44,12 @@
           return byState
         })
         const enabledCount = models.filter((item) => !hiddenModels.has(item.id)).length
+        const hiddenCount = models.length - enabledCount
         const maxCtxWindow = Math.max(1, ...models.map((m) => Number(m.contextWindow) || 0))
-        return { list: models, hidden: hiddenModels, filtered, shown, enabledCount, maxCtxWindow }
+        return { list: models, hidden: hiddenModels, hiddenCount, filtered, shown, enabledCount, maxCtxWindow }
       }, [catalog?.models, hiddenList, modelStateFilter, deferredSearch, capImages, capReasoning, capLowMult, sortKey, sortDir])
 
-      const { list: models, hidden: hiddenModels, shown, enabledCount, maxCtxWindow } = memoModels
+      const { list: models, hidden: hiddenModels, hiddenCount, shown, enabledCount, maxCtxWindow } = memoModels
       const selectedModels = models.filter((item) => selectedIds.has(item.id))
 
       const toggleModelBatch = async (ids, enabled, record = true) => {
@@ -182,6 +183,6 @@
                 onAction: () => { setSearch(''); setModelStateFilter('all'); setCapImages(false); setCapReasoning(false); setCapLowMult(false) }
               }))) : null)))) : null,
         h('div', { style: { ...rowStyle, justifyContent: 'space-between', alignItems: 'center', gap: 12 } },
-          h('span', { style: { fontSize: 12.5, color: T_MUTED } }, translate(t, 'modelsSelectionStatus', { total: models.length, selected: selectedModels.length, hidden: hiddenModels.size })),
+          h('span', { style: { fontSize: 12.5, color: T_MUTED } }, translate(t, 'modelsSelectionStatus', { total: models.length, selected: selectedModels.length, hidden: hiddenCount })),
           h('span', { style: { fontSize: 12, color: T_MUTED, textAlign: 'right' } }, t('creditsNote'))))
     })

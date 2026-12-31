@@ -16,6 +16,8 @@
       const [renamingId, setRenamingId] = React.useState('')
       const [renameDraft, setRenameDraft] = React.useState('')
       const [maintBusy, setMaintBusy] = React.useState('')
+      // 用状态时间快照代替渲染函数内直接调用 Date.now()，保持 React 19 纯渲染约束
+      const [nowMs, setNowMs] = React.useState(() => Date.now())
       const quotaAsked = React.useRef(null)
       const quotaSeq = React.useRef({})
       const quotaActionSeq = React.useRef({})
@@ -71,11 +73,16 @@
       }, [actionUrl, region])
 
       React.useEffect(() => {
+        setNowMs(Date.now())
+      }, [balances])
+
+      React.useEffect(() => {
         if (!snapshotReady || activeRegion === false) return
         if (!active || !accountState) return
         if (!quotaAsked.current) quotaAsked.current = new Map()
         const defaultSigned = Boolean(accountState.defaultLogin?.present && accountState.defaultLogin?.code === '')
-        const rows = (region === 'intl' ? [] : [{ id: null, pathError: false, signedIn: defaultSigned }])
+        const includeDefault = region !== 'intl' || accountState.supported === false
+        const rows = (includeDefault ? [{ id: null, pathError: false, signedIn: defaultSigned }] : [])
           .concat((accountState.accounts || []).map((account) => ({ id: account.id, pathError: account.pathError === true, signedIn: account.credentialsPresent === true })))
         // 凭据状态由未登录变为已登录后自动失效缓存并重新查询额度，避免卡在“无凭据”
         const pending = rows.filter((row) => !row.pathError && (!quotaAsked.current.has(row.id || 'legacy') || quotaAsked.current.get(row.id || 'legacy') !== row.signedIn))
@@ -246,7 +253,7 @@
               const pRemain = Math.max(0, Number(item.remain) || 0)
               const pPct = pTotal > 0 ? Math.min(100, Math.round((pRemain / pTotal) * 100)) : 0
               const expMs = item.expireAt ? (typeof item.expireAt === 'number' ? item.expireAt : Date.parse(item.expireAt)) : NaN
-              const daysLeft = Number.isFinite(expMs) ? Math.ceil((expMs - Date.now()) / 86400000) : null
+              const daysLeft = Number.isFinite(expMs) ? Math.ceil((expMs - nowMs) / 86400000) : null
               const expUrgent = daysLeft !== null && daysLeft <= 7
               return h('div', { key: (item.name || 'pkg') + index, style: { display: 'grid', gap: 4, fontSize: 12, color: T_MUTED } },
                 h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' } },
@@ -322,14 +329,17 @@
       }
 
       const accountRows = Array.isArray(accountState.accounts) ? accountState.accounts : []
-      const currentAccount = accountRows.find((item) => item.id === (accountState.selectedId ?? null)) ?? null
+      const multiSupported = accountState.supported === true
+      const includeDefault = region !== 'intl' || !multiSupported
+      const currentAccount = multiSupported ? (accountRows.find((item) => item.id === (accountState.selectedId ?? null)) ?? null) : null
       const currentSignedIn = currentAccount ? currentAccount.credentialsPresent === true : false
       const currentKey = currentAccount ? currentAccount.id : 'legacy'
-      const currentLabel = currentAccount ? (currentAccount.identity?.nickname || currentAccount.label) : (region === 'intl' ? '—' : t('accountDefaultAccount'))
+      const currentLabel = currentAccount ? (currentAccount.identity?.nickname || currentAccount.label) : (includeDefault ? t('accountDefaultAccount') : '—')
       const currentIdentity = currentAccount ? currentAccount.identity : accountState.defaultLogin
       const currentIdentityCode = currentAccount ? currentAccount.identityCode : accountState.defaultLogin?.code
-      const signedInCount = (region === 'intl' ? 0 : (accountState.defaultLogin?.present && accountState.defaultLogin?.code === '' ? 1 : 0)) + accountRows.filter((item) => item.credentialsPresent).length
-      const noDefaultHere = region === 'intl' && !currentAccount
+      const signedInCount = (includeDefault ? (accountState.defaultLogin?.present && accountState.defaultLogin?.code === '' ? 1 : 0) : 0) + (multiSupported ? accountRows.filter((item) => item.credentialsPresent).length : 0)
+      const totalAccountSlots = (multiSupported ? accountRows.length : 0) + (includeDefault ? 1 : 0)
+      const noDefaultHere = !includeDefault && !currentAccount
       const currentBalance = balances[currentKey]
       const pendingRow = pendingAdd ? accountRows.find((item) => item.id === pendingAdd) ?? null : null
       const addCommand = pendingRow?.loginCommand || ''
@@ -337,7 +347,7 @@
 
       const summaryCells = [
         ['cb-account-current', 'accountSummaryCurrent', currentLabel, true],
-        ['cb-account-list', 'accountSummarySigned', `${signedInCount} / ${accountRows.length + (region === 'intl' ? 0 : 1)}`, true],
+        ['cb-account-list', 'accountSummarySigned', `${signedInCount} / ${totalAccountSlots}`, true],
         ['cb-account-current', 'quotaRemain', !noDefaultHere && currentBalance?.available ? translate(t, 'accountCreditsLeft', { credits: currentBalance.remain ?? 0 }) : '—', !noDefaultHere && Boolean(currentBalance?.available)],
         ['cb-rewrite', 'accountSummaryRotation', rotationOn ? t('accountOn') : t('accountOff'), rotationOn]
       ]
@@ -372,11 +382,12 @@
       const refreshAll = async () => {
         const targets = []
         const everyday = accountState.defaultLogin
-        if (region !== 'intl' && (
+        if (includeDefault && (
           (everyday?.present && (everyday.code === '' || everyday.code === 'CLI_CREDENTIAL_EXPIRED' || everyday.code === 'CLI_CREDENTIAL_ENCRYPTED'))
           || balances.legacy?.available === true
         )) targets.push(null)
         for (const account of accountRows) {
+          if (!multiSupported) break
           if (account.pathError) continue
           if (
             account.credentialsPresent === true
@@ -550,7 +561,8 @@
         accountError ? h('div', { role: 'alert', style: { padding: '10px 14px', borderRadius: 8, border: '1px solid var(--cb-danger-border)', background: 'var(--cb-danger-soft)', fontSize: 12.5, color: T_TEXT, display: 'grid', gap: 4 } },
           h('strong', null, translate(t, 'accountErrorTitle', { code: accountError })),
           guidance(accountError) ? h('span', { style: { color: T_MUTED } }, guidance(accountError)) : null) : null,
-        !accountState.supported ? h(Notice, null, t('accountUnsupported')) : h(React.Fragment, null,
+        !multiSupported ? h(Notice, null, t('accountUnsupported')) : null,
+        h(React.Fragment, null,
           h('div', { className: 'cb-metric-strip' },
             ...summaryCells.map(([target, labelKey, val, tone], index) => h('button', {
               key: labelKey + index,
@@ -628,8 +640,8 @@
                 h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', paddingTop: 10, borderTop: '1px solid var(--cb-border-subtle)', fontSize: 12, color: T_MUTED } },
                   usageLine(currentAccount || { usage: accountState.defaultUsage || usageSummary }),
                   currentAccount ? lastUsedLine(currentAccount) : null))),
-          otherRows.length ? h('div', { id: `cb-account-list-${region}`, className: 'cb-acct-list-card' }, otherRows) : null,
-          h('div', { id: `cb-account-add-${region}`, className: 'cb-acct-card' },
+          multiSupported && otherRows.length ? h('div', { id: `cb-account-list-${region}`, className: 'cb-acct-list-card' }, otherRows) : null,
+          multiSupported ? h('div', { id: `cb-account-add-${region}`, className: 'cb-acct-card' },
             h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' } },
               h('strong', { style: { fontSize: 13.5, fontWeight: 600, color: T_TEXT } }, t('accountAddTitle')),
               addStep ? null : h('button', { type: 'button', className: 'cb-btn cb-btn-primary cb-btn-sm', disabled: !!action || dirty || readOnly || !!accountState.storageError, onClick: addAccount }, t('accountAdd'))),
@@ -639,12 +651,12 @@
               h('div', { style: rowStyle },
                 addCommand ? h('button', { type: 'button', className: 'cb-btn cb-btn-sm', onClick: () => copyLoginCommand(addCommand) }, t('copyLogin')) : null,
                 h('button', { type: 'button', className: 'cb-btn cb-btn-primary cb-btn-sm', disabled: !!action || readOnly || !pendingAdd || !addCommand, onClick: confirmAccountLogin }, t('accountLoginDone')),
-                h('button', { type: 'button', className: 'cb-btn cb-btn-ghost cb-btn-sm', disabled: !!action || readOnly, onClick: cancelAdd }, t('accountLoginCancel')))) : null),
-          h('details', { className: 'cb-details-card' },
+                h('button', { type: 'button', className: 'cb-btn cb-btn-ghost cb-btn-sm', disabled: !!action || readOnly, onClick: cancelAdd }, t('accountLoginCancel')))) : null) : null,
+          multiSupported ? h('details', { className: 'cb-details-card' },
             h('summary', { className: 'cb-details-summary' },
               t('accountGuide'),
               h(Hint, { label: t('hintShow') }, [t('accountGuideSteps'), t('accountGuideErrors')].join(' ')),
               h('span', { style: { marginLeft: 'auto' } }, h(Chevron, { size: 13 }))),
             h('div', { className: 'cb-details-body', style: { paddingTop: 10 } },
-              /^https:\/\//iu.test(t('accountGuideUrl')) ? h(SafeExternalLink, { href: t('accountGuideUrl'), style: { fontSize: 12.5, justifySelf: 'start' } }, `${t('accountGuideLink')} ↗`) : null))))
+              /^https:\/\//iu.test(t('accountGuideUrl')) ? h(SafeExternalLink, { href: t('accountGuideUrl'), style: { fontSize: 12.5, justifySelf: 'start' } }, `${t('accountGuideLink')} ↗`) : null)) : null))
     })

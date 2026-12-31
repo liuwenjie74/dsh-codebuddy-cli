@@ -275,7 +275,8 @@
               }
               changed.timeoutMs = effTimeout
             }
-            const effFirstByte = Object.hasOwn(changed, 'firstByteTimeoutMs') ? Number(String(changed.firstByteTimeoutMs).trim() || '0') : Number(value.firstByteTimeoutMs ?? 0)
+            const rawFb = Object.hasOwn(changed, 'firstByteTimeoutMs') ? String(changed.firstByteTimeoutMs).trim() : null
+            const effFirstByte = Object.hasOwn(changed, 'firstByteTimeoutMs') ? (rawFb === '' ? Number.NaN : Number(rawFb)) : Number(value.firstByteTimeoutMs ?? 0)
             if (Object.hasOwn(changed, 'firstByteTimeoutMs')) {
               if (!Number.isSafeInteger(effFirstByte) || (effFirstByte !== 0 && (effFirstByte < 15000 || effFirstByte > 600000))) {
                 const labelFb = t('firstByteTimeoutLabel')
@@ -289,7 +290,8 @@
               return
             }
             if (Object.hasOwn(changed, 'maxConcurrency')) {
-              const mc = Number(String(changed.maxConcurrency).trim() || '0')
+              const rawMc = String(changed.maxConcurrency).trim()
+              const mc = rawMc === '' ? Number.NaN : Number(rawMc)
               if (!Number.isSafeInteger(mc) || mc < 0 || mc > 32) {
                 showError(translate(t, 'preflightFailed', { item: t('maxConcurrency'), code: 'PREFLIGHT_MAX_CONCURRENCY' }) + (guidance('PREFLIGHT_MAX_CONCURRENCY') ? ' ' + guidance('PREFLIGHT_MAX_CONCURRENCY') : ''))
                 return
@@ -323,7 +325,7 @@
               }
               changed.maxToolResultChars = mtrc
             }
-            const needsPreflight = ['cliPath', 'configDir', 'timeoutMs', 'firstByteTimeoutMs', 'proxyUrl', 'maxContextWindow', 'keepRecentTrim', 'maxToolResultChars'].some((key) => Object.hasOwn(changed, key))
+            const needsPreflight = ['cliPath', 'configDir', 'timeoutMs', 'firstByteTimeoutMs', 'maxConcurrency', 'proxyUrl', 'maxContextWindow', 'keepRecentTrim', 'maxToolResultChars'].some((key) => Object.hasOwn(changed, key))
             if (needsPreflight) {
               const response = await fetchBounded(actionUrl, {
                 method: 'POST', headers: { 'Content-Type': 'application/json', 'X-DSH-CodeBuddy-Action': '1' },
