@@ -26,18 +26,107 @@ class MiniEventTarget {
   dispatchEvent(event) {
     if (!event) return true
     event.target ??= this
+    if (typeof event.stopPropagation !== 'function') {
+      event.stopPropagation = function () { this.cancelBubble = true }
+    }
+    if (typeof event.stopImmediatePropagation !== 'function') {
+      event.stopImmediatePropagation = function () { this.cancelBubble = true; this._immediatePropagationStopped = true }
+    }
     let cur = this
     while (cur) {
       event.currentTarget = cur
       const set = cur._listeners?.get(event.type)
       if (set) {
-        for (const fn of [...set]) fn.call(cur, event)
+        for (const fn of [...set]) {
+          fn.call(cur, event)
+          if (event._immediatePropagationStopped) break
+        }
       }
-      if (!event.bubbles) break
+      if (!event.bubbles || event.cancelBubble) break
       cur = cur.parentNode
     }
-    return true
+    return !event.defaultPrevented
   }
+}
+
+function matchesSimpleSelector(el, token) {
+  if (!el || el.nodeType !== 1 || !token) return false
+  let rest = token.trim()
+  if (!rest || rest === '*') return true
+  const tagMatch = /^[a-zA-Z][a-zA-Z0-9_-]*/u.exec(rest)
+  if (tagMatch) {
+    if (String(el.tagName || el.nodeName || '').toLowerCase() !== tagMatch[0].toLowerCase()) return false
+    rest = rest.slice(tagMatch[0].length)
+  }
+  while (rest.length > 0) {
+    if (rest.startsWith('#')) {
+      const m = /^#([a-zA-Z0-9_-]+)/u.exec(rest)
+      if (!m || el.id !== m[1]) return false
+      rest = rest.slice(m[0].length)
+      continue
+    }
+    if (rest.startsWith('.')) {
+      const m = /^\.([a-zA-Z0-9_-]+)/u.exec(rest)
+      const classes = String(el.className || '').split(/\s+/u).filter(Boolean)
+      if (!m || !classes.includes(m[1])) return false
+      rest = rest.slice(m[0].length)
+      continue
+    }
+    if (rest.startsWith('[')) {
+      const m = /^\[([a-zA-Z0-9_:-]+)(?:=(?:"([^"]*)"|'([^']*)'|([^\]]*)))?\]/u.exec(rest)
+      if (!m) return false
+      const attrVal = el.getAttribute(m[1])
+      if (attrVal === null) return false
+      const expected = m[2] ?? m[3] ?? m[4]
+      if (expected !== undefined && attrVal !== expected) return false
+      rest = rest.slice(m[0].length)
+      continue
+    }
+    return false
+  }
+  return true
+}
+
+function matchesChain(el, parts, root) {
+  if (!parts.length || !matchesSimpleSelector(el, parts[parts.length - 1])) return false
+  let cur = el.parentElement
+  for (let i = parts.length - 2; i >= 0; i -= 1) {
+    let matched = false
+    while (cur && cur !== root) {
+      if (matchesSimpleSelector(cur, parts[i])) {
+        matched = true
+        cur = cur.parentElement
+        break
+      }
+      cur = cur.parentElement
+    }
+    if (!matched) return false
+  }
+  return true
+}
+
+function querySubtree(root, selector, firstOnly = false) {
+  const groups = String(selector ?? '')
+    .split(',')
+    .map((s) => s.trim().split(/\s+/u).filter(Boolean))
+    .filter((parts) => parts.length > 0)
+  if (!groups.length) return firstOnly ? null : []
+  const matches = []
+  const walk = (node) => {
+    for (const child of node.childNodes) {
+      if (child.nodeType === 1) {
+        if (groups.some((parts) => matchesChain(child, parts, root))) {
+          if (firstOnly) return child
+          matches.push(child)
+        }
+        const hit = walk(child)
+        if (firstOnly && hit) return hit
+      }
+    }
+    return null
+  }
+  const hit = walk(root)
+  return firstOnly ? hit : matches
 }
 
 class MiniNode extends MiniEventTarget {
@@ -310,14 +399,23 @@ class MiniElement extends MiniNode {
   }
 
   click() {
-    this.dispatchEvent({ type: 'click', bubbles: true, cancelable: true, defaultPrevented: false, preventDefault() { this.defaultPrevented = true }, stopPropagation() {} })
+    this.dispatchEvent({
+      type: 'click',
+      bubbles: true,
+      cancelable: true,
+      defaultPrevented: false,
+      cancelBubble: false,
+      preventDefault() { this.defaultPrevented = true },
+      stopPropagation() { this.cancelBubble = true },
+      stopImmediatePropagation() { this.cancelBubble = true; this._immediatePropagationStopped = true }
+    })
   }
 
   select() {}
   setSelectionRange() {}
   getBoundingClientRect() { return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0 } }
-  querySelector() { return null }
-  querySelectorAll() { return [] }
+  querySelector(selector) { return querySubtree(this, selector, true) }
+  querySelectorAll(selector) { return querySubtree(this, selector, false) }
 }
 
 class MiniHTMLElement extends MiniElement {}
@@ -365,13 +463,15 @@ class MiniDocument extends MiniNode {
       bubbles: true,
       cancelable: true,
       defaultPrevented: false,
+      cancelBubble: false,
       initEvent(type, bubbles = true, cancelable = true) {
         this.type = type
         this.bubbles = bubbles
         this.cancelable = cancelable
       },
       preventDefault() { this.defaultPrevented = true },
-      stopPropagation() {}
+      stopPropagation() { this.cancelBubble = true },
+      stopImmediatePropagation() { this.cancelBubble = true; this._immediatePropagationStopped = true }
     }
   }
 
@@ -389,8 +489,8 @@ class MiniDocument extends MiniNode {
     return walk(this.documentElement)
   }
 
-  querySelector() { return null }
-  querySelectorAll() { return [] }
+  querySelector(selector) { return querySubtree(this.documentElement, selector, true) }
+  querySelectorAll(selector) { return querySubtree(this.documentElement, selector, false) }
 }
 
 let installedDom = null

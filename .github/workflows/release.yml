@@ -77,4 +77,7 @@ jobs:
           fi
           (cd releases && sha256sum "dsh-codebuddy-cli-${VERSION}.tgz" > "SHA256SUMS-${VERSION}.txt")
           gh release upload "$TAG" "$TGZ" "releases/SHA256SUMS-${VERSION}.txt" --clobber
-          gh release view "$TAG" --json assets -q '.assets[] | "\(.name) \(.size) \(.digest)"'
+          ASSETS=$(gh release view "$TAG" --json assets -q '.assets[] | "\(.name) \(.size) \(.digest)"')
+          echo "$ASSETS"
+          echo "$ASSETS" | grep -q "^dsh-codebuddy-cli-${VERSION}\.tgz [1-9]"
+          echo "$ASSETS" | grep -q "^SHA256SUMS-${VERSION}\.txt [1-9]"

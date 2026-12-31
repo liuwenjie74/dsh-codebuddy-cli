@@ -34,6 +34,8 @@ const localRelease = argv.includes('--local-release')
 const waitCi = argv.includes('--wait-ci')
 const target = argv.find((a) => !/^-/u.test(a))
 const GITHUB_API_TIMEOUT_MS = 30000
+const GITHUB_UPLOAD_TIMEOUT_MS = 120000
+const GIT_CREDENTIAL_TIMEOUT_MS = 10000
 const RELEASE_ALLOWED_PATHS = new Set([
   'package.json',
   'package-lock.json',
@@ -77,11 +79,13 @@ function readToken({ optional = false } = {}) {
   const res = spawnSync('git', ['credential', 'fill'], {
     cwd: root,
     encoding: 'utf8',
+    timeout: GIT_CREDENTIAL_TIMEOUT_MS,
+    env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
     input: 'protocol=https\nhost=github.com\n\n',
   })
   const line = (res.stdout ?? '').split(/\r?\n/u).find((l) => l.startsWith('password='))
   const token = line ? line.slice('password='.length).trim() : ''
-  if (!token && !optional) fail('未能从 git credential 取到 GitHub 凭据；请先确认本机已登录 GitHub（不打印凭据）')
+  if (!token && !optional) fail('未能从 git credential 取到 GitHub 凭据（或读取超时）；请先确认本机已登录 GitHub（不打印凭据）')
   return token
 }
 
@@ -355,34 +359,53 @@ if (dryRun) {
     log(`[ok] 复用已有 Release ${release.id} 并同步更新正文（${body.length} 字节）`)
   }
 
-  for (const asset of release.assets ?? []) {
-    if (asset.name !== tgzName && asset.name !== sumsName) continue
-    const del = await api(`https://api.github.com/repos/${owner}/${repo}/releases/assets/${asset.id}`, { method: 'DELETE' }, token)
-    if (del.status !== 204) fail(`删除同名旧资产 ${asset.id} 失败：${del.status} ${del.text.slice(0, 200)}`)
-    log(`[ok] 删除同名旧资产 ${asset.id}`)
+  // 逐个资产带重试上传：避免先批量删除全部旧资产导致网络抖动后留下缺资产半成品 Release
+  const uploadAsset = async (assetName, contentType, payload) => {
+    const existing = (release.assets ?? []).find((a) => a.name === assetName)
+    let lastErr = ''
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      if (existing && attempt === 1) {
+        const del = await api(`https://api.github.com/repos/${owner}/${repo}/releases/assets/${existing.id}`, { method: 'DELETE' }, token)
+        if (del.status !== 204 && del.status !== 404) {
+          fail(`删除同名旧资产 ${existing.id}（${assetName}）失败：${del.status} ${del.text.slice(0, 200)}`)
+        }
+        log(`[ok] 替换同名旧资产 ${existing.id}（${assetName}）`)
+      }
+      try {
+        const res = await fetch(`https://uploads.github.com/repos/${owner}/${repo}/releases/${release.id}/assets?name=${encodeURIComponent(assetName)}`, {
+          method: 'POST',
+          signal: AbortSignal.timeout(GITHUB_UPLOAD_TIMEOUT_MS),
+          headers: { authorization: `Bearer ${token}`, 'content-type': contentType, 'user-agent': 'dsh-release-script' },
+          body: payload,
+        })
+        const resText = await res.text()
+        if (res.status === 201) return
+        lastErr = `${res.status} ${resText.slice(0, 400)}`
+        if (res.status === 422 && attempt < 3) {
+          const ref = await api(`https://api.github.com/repos/${owner}/${repo}/releases/${release.id}`, {}, token)
+          const dup = (ref.json?.assets ?? []).find((a) => a.name === assetName)
+          if (dup) await api(`https://api.github.com/repos/${owner}/${repo}/releases/assets/${dup.id}`, { method: 'DELETE' }, token)
+        } else if (res.status < 500 && res.status !== 429) {
+          break
+        }
+      } catch (err) {
+        lastErr = String(err?.message || err)
+      }
+      if (attempt < 3) {
+        warn(`上传 ${assetName} 第 ${attempt} 次失败（${lastErr}），${attempt * 2}s 后重试…`)
+        await new Promise((r) => setTimeout(r, attempt * 2000))
+      }
+    }
+    fail(`上传资产 ${assetName} 失败：${lastErr}`)
   }
 
   const bytes = await readFile(tgzPath)
-  const upload = await fetch(`https://uploads.github.com/repos/${owner}/${repo}/releases/${release.id}/assets?name=${encodeURIComponent(tgzName)}`, {
-    method: 'POST',
-    signal: AbortSignal.timeout(GITHUB_API_TIMEOUT_MS),
-    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/octet-stream', 'user-agent': 'dsh-release-script' },
-    body: bytes,
-  })
-  const uploadText = await upload.text()
-  if (upload.status !== 201) fail(`上传资产失败：${upload.status} ${uploadText.slice(0, 400)}`)
+  await uploadAsset(tgzName, 'application/octet-stream', bytes)
   log(`[ok] 资产已上传（${bytes.length} bytes）`)
 
   const sha = localSha || createHash('sha256').update(bytes).digest('hex')
   const sumsBody = Buffer.from(`${sha}  ${tgzName}\n`, 'utf8')
-  const sumsUpload = await fetch(`https://uploads.github.com/repos/${owner}/${repo}/releases/assets?name=${encodeURIComponent(sumsName)}`, {
-    method: 'POST',
-    signal: AbortSignal.timeout(GITHUB_API_TIMEOUT_MS),
-    headers: { authorization: `Bearer ${token}`, 'content-type': 'text/plain; charset=utf-8', 'user-agent': 'dsh-release-script' },
-    body: sumsBody,
-  })
-  const sumsUploadText = await sumsUpload.text()
-  if (sumsUpload.status !== 201) fail(`上传校验清单失败：${sumsUpload.status} ${sumsUploadText.slice(0, 400)}`)
+  await uploadAsset(sumsName, 'text/plain; charset=utf-8', sumsBody)
   log(`[ok] 校验清单已上传（${sumsName}）`)
 }
 
@@ -450,19 +473,30 @@ if (dryRun) {
   const token = readToken()
   const detail = await api(`https://api.github.com/repos/${owner}/${repo}/releases/tags/${tag}`, {}, token)
   if (detail.status !== 200) fail(`读取 Release 失败：${detail.status}`)
-  const asset = (detail.json.assets ?? []).find((a) => a.name === tgzName)
-  if (!asset) fail('Release 中找不到刚上传的资产')
+  const assets = detail.json.assets ?? []
+  const asset = assets.find((a) => a.name === tgzName)
+  if (!asset) fail(`Release 中找不到刚上传的资产 ${tgzName}`)
+  const sumsAsset = assets.find((a) => a.name === sumsName)
+  if (!sumsAsset) fail(`Release 中找不到校验清单资产 ${sumsName}`)
   const bytes = await readFile(tgzPath)
   const sha = createHash('sha256').update(bytes).digest('hex')
-  log(`服务端 asset: size=${asset.size} digest=${asset.digest ?? '(none)'}`)
+  const expectedSumsBytes = Buffer.from(`${sha}  ${tgzName}\n`, 'utf8')
+  const expectedSumsSha = createHash('sha256').update(expectedSumsBytes).digest('hex')
+  log(`服务端 tgz:  size=${asset.size} digest=${asset.digest ?? '(none)'}`)
+  log(`服务端 sums: size=${sumsAsset.size} digest=${sumsAsset.digest ?? '(none)'}`)
   log(`本地包:      size=${bytes.length} sha256=${sha}`)
-  if (asset.size !== bytes.length) fail('服务端资产大小与本地不一致')
+  if (asset.size !== bytes.length) fail(`服务端 ${tgzName} 大小与本地不一致`)
   if (typeof asset.digest === 'string') {
-    if (asset.digest !== `sha256:${sha}`) fail('服务端 digest 与本地 SHA-256 不一致')
-    log('[ok] digest 与本地 SHA-256 完全一致')
+    if (asset.digest !== `sha256:${sha}`) fail(`服务端 ${tgzName} digest 与本地 SHA-256 不一致`)
+    log(`[ok] ${tgzName} digest 与本地 SHA-256 完全一致`)
   } else {
     warn('服务端未返回 digest，仅按大小判定（请用浏览器打开 Release 页再确认一次）')
   }
+  if (sumsAsset.size !== expectedSumsBytes.length) fail(`服务端 ${sumsName} 大小（${sumsAsset.size}）与预期（${expectedSumsBytes.length}）不一致`)
+  if (typeof sumsAsset.digest === 'string' && sumsAsset.digest !== `sha256:${expectedSumsSha}`) {
+    fail(`服务端 ${sumsName} digest（${sumsAsset.digest}）与预期 SHA-256（sha256:${expectedSumsSha}）不一致`)
+  }
+  log(`[ok] ${sumsName} 核验通过`)
 
   const url = `https://github.com/${owner}/${repo}/releases/download/${tag}/${tgzName}`
   const probe = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(20000) })

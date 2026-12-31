@@ -1,5 +1,27 @@
 # 更新记录 / Changelog
 
+## 3.2.3 - 2026-12-31
+
+### 工程门禁、发布可靠性、测试底座与文档收口（F-05–F-10 / F-18–F-20 / F-27–F-29 / F-37–F-41）
+- **发布脚本与 CI 门禁加固（`scripts/{check-locales,check-links,release}.mjs`、`.github/workflows/release.yml`、`eslint.config.js`）**：
+  - `check-locales.mjs` 扩展错误码正则覆盖 `.code = '...'` 属性赋值与 `PROXY` 领域前缀，消除 `LOG_INVALID_SHAPE` 等经辅助函数设置错误码的检测盲区（`F-37`）；
+  - `release.mjs` 为 `git credential fill` 增加 `GIT_TERMINAL_PROMPT=0` 与 10 秒超时防止无交互挂起；`--local-release` 上传超时延长至 120 秒并改为逐资产带重试替换，结尾自校验同步核验 `SHA256SUMS-${target}.txt` 大小与 `digest`（`F-38`）；
+  - `check-links.mjs` 扩展仓库内链检查范围至 `lib/{cn,intl,shared}/**/*.js` 与 `locales/*.json`（`F-40`）；
+  - `.github/workflows/release.yml` 在上传后增加 `.tgz` 与 `SHA256SUMS-${VERSION}.txt` 存在性与非零大小断言；`eslint.config.js` 补充 `no-debugger` / `no-eval` / `no-implied-eval` 并覆盖 `scripts/**/*.cjs`（`F-05`, `F-06`）。
+- **测试底座升级与文档校准（`test/helpers/react-test-dom.js`、`README.md`、`README.en.md`、`test/cn/cli-process-aborted.test.js`）**：
+  - `react-test-dom.js` 实现 `MiniElement`/`MiniDocument` 基础 `querySelector`/`querySelectorAll` 匹配（`#id`/`.class`/`tag`/`[attr]`/`[attr="val"]`/逗号与后代选择器），并在事件派发循环中严格尊重 `stopPropagation()` 与 `stopImmediatePropagation()`（`F-39`）；
+  - 校准中英文 README，将“额度耗尽自动换号 / quota-exhaustion failover”统一归入多账号管理小节（`F-41`）；
+  - 补齐 `test/cn/cli-process-aborted.test.js` 对称用例，并修复 `lib/shared/cli-process.js` 预取消路径仅向 INTL 挂载 `processDiagnostics` 的漂移（`F-41`）。
+- **剩余边缘防御与代码整洁度（`lib/shared/{cli-invocation,cli-process,cli-image-process,text-envelope,request-audit,account-maintenance,account-helpers,cli-runtime,usage,accounts}.js`）**：
+  - 放宽并严谨化 Windows npm shim 路径解析正则以兼容含空格路径、单/双引号及 `.js`/`.mjs`/`.cjs` 后缀（`F-18`）；
+  - `cli-process.js` `cleanupTemp` 补齐 `ENOENT` 处理与 `finally` 中 `activeOutTargets` 兜底移除；`cli-image-process.js` `startDrain()` 增加幂等守卫（`F-19`）；
+  - `text-envelope.js` 与 `request-audit.js` 补充非字符串输入前置防御判断（`F-20`）；
+  - `account-maintenance.js` 抽出 `shouldIncludeDefaultAccount` 统一双端默认账号纳入逻辑（`F-27`）；
+  - `account-helpers.js` `NPM_ENTRY` 兼容 `.js`/`.mjs`/`.cjs` 后缀，并与 `cli-runtime.js` 对齐代理配置下的通配 `NO_PROXY` 清理（`F-28`）；
+  - 规范 `usage.js` 为纯 LF 换行并附加不可枚举 `usageSource` 标签；统一 `accounts.js` 业务时间读取为注入时钟 `now()`（`F-29`）。
+- **回归测试（`test/v323-engineering-hardening.test.js`）**：
+  - 新增 5 组工程门禁、测试 DOM、文档与边缘防御回归测试覆盖全部 16 项。
+
 ## 3.2.2 - 2026-12-31
 
 ### 跨平台账号维护、双端一致与诊断体验补齐（F-01–F-04 / F-13 / F-15 / F-16 / F-23 / F-24 / F-30–F-33 / F-35 / F-36）

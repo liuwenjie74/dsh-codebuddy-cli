@@ -133,20 +133,43 @@ for (const file of markdown) {
   }
 }
 
-// 代码内指向本仓库的文档链接（toolCoverageUrl / accountGuideUrl 等）
-const client = await readFile(rel('lib/client.js'), 'utf8')
-const stopChars = new Set(["'", '"', '`', ')', ' ', '\n', '\t', '>', ']'])
-let index = client.indexOf(marker)
-while (index >= 0) {
-  let end = index + marker.length
-  while (end < client.length && !stopChars.has(client[end])) end += 1
-  const tail = client.slice(index + marker.length, end)
-  await checkRepoUrlTail('lib/client.js', tail)
-  index = client.indexOf(marker, end)
+async function walkExt(dir, exts, acc = []) {
+  let entries
+  try {
+    entries = await readdir(dir, { withFileTypes: true })
+  } catch {
+    return acc
+  }
+  for (const entry of entries) {
+    if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === 'releases') continue
+    const target = path.join(dir, entry.name)
+    if (entry.isDirectory()) await walkExt(target, exts, acc)
+    else if (exts.some((ext) => entry.name.endsWith(ext))) acc.push(target)
+  }
+  return acc
+}
+
+// 代码与语言包内指向本仓库的文档链接（覆盖 lib/client.js、lib/{cn,intl,shared}/*.js 与 locales/*.json）
+const codeAndLocaleFiles = [
+  ...(await walkExt(rel('lib'), ['.js'])),
+  ...(await walkExt(rel('locales'), ['.json']))
+]
+const stopChars = new Set(["'", '"', '`', ')', ' ', '\n', '\r', '\t', '>', ']'])
+for (const filePath of codeAndLocaleFiles) {
+  const source = await readFile(filePath, 'utf8')
+  const label = path.relative(root, filePath).replace(/\\/gu, '/')
+  let index = source.indexOf(marker)
+  while (index >= 0) {
+    let end = index + marker.length
+    while (end < source.length && !stopChars.has(source[end])) end += 1
+    const tail = source.slice(index + marker.length, end)
+    await checkRepoUrlTail(label, tail)
+    index = source.indexOf(marker, end)
+  }
 }
 
 if (errors.length > 0) {
   for (const error of errors) console.error('[fail] ' + error)
   process.exit(1)
 }
-console.log('[ok] ' + markdown.length + ' 个 Markdown 文件的内部链接全部可达；代码内仓库链接全部可达；外链 ' + external.size + ' 条仅记录')
+console.log('[ok] ' + markdown.length + ' 个 Markdown 文件的内部链接全部可达；' + codeAndLocaleFiles.length + ' 个代码与词表文件的仓库链接全部可达；外链 ' + external.size + ' 条仅记录')

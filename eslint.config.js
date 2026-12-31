@@ -155,6 +155,9 @@ const CORE_RULES = {
   'no-unsafe-negation': 'error',
   'use-isnan': 'error',
   'valid-typeof': 'error',
+  'no-debugger': 'error',
+  'no-eval': 'error',
+  'no-implied-eval': 'error',
   eqeqeq: ['error', 'smart'],
   'no-empty': ['error', { allowEmptyCatch: true }]
 }
@@ -180,7 +183,7 @@ export default [
     rules: CORE_RULES
   },
   {
-    files: ['test/**/*.cjs'],
+    files: ['scripts/**/*.cjs', 'test/**/*.cjs'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'commonjs',

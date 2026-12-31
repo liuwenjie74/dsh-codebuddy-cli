@@ -168,12 +168,12 @@ const guidanceEnObj = await readJson('locales/guidance.en.json')
 const guidanceZhKeys = new Set(Object.keys(guidanceZhObj))
 const guidanceEnKeys = new Set(Object.keys(guidanceEnObj))
 checkPair('错误指引', 'locales/guidance.zh.json', 'locales/guidance.en.json', guidanceZhObj, guidanceEnObj)
-// 支持识别多参数 fail()/CodeBuddyCliError()、对象 code/error/errorCode 字段及领域码字面量与回退表达式，
-// 避免因多参写法或 `|| 'CODE'` 回退漏检真实缺失的 fix_* 引导键。
-const domainPrefix = '(?:CLI|ACCOUNT|TOOL|KEEPALIVE|QUOTA|CHECKIN|MODEL|IMAGE|REQUEST|STRUCTURED|PREFLIGHT|PROBE|MAINTENANCE|LOG|USAGE)'
+// 支持识别多参数 fail()/CodeBuddyCliError()/failure()、对象 code/error/errorCode 字段、属性赋值 err.code = '...' 及领域码字面量与回退表达式，
+// 避免因封装辅助函数或 `|| 'CODE'` 回退漏检真实缺失的 fix_* 引导键（含 LOG_INVALID_SHAPE 等）。
+const domainPrefix = '(?:CLI|ACCOUNT|TOOL|KEEPALIVE|QUOTA|CHECKIN|MODEL|IMAGE|REQUEST|STRUCTURED|PREFLIGHT|PROBE|PROXY|MAINTENANCE|LOG|USAGE)'
 const ignoredSystemCodes = new Set(['ENOENT', 'EACCES', 'EEXIST', 'EPERM', 'EISDIR', 'ENOTDIR', 'EBUSY', 'EMFILE', 'ECONNREFUSED', 'ETIMEDOUT', 'ECONNRESET'])
 const codeRe = new RegExp(
-  `(?:CodeBuddyCliError\\([^\\n;]{0,120}?|fail\\([^\\n;]{0,120}?|failure\\([^\\n;]{0,120}?|\\berror:\\s*|\\bcode:\\s*|\\berrorCode:\\s*)['"]([A-Z][A-Z0-9_]+)['"]` +
+  `(?:CodeBuddyCliError\\([^\\n;]{0,120}?|fail\\([^\\n;]{0,120}?|failure\\([^\\n;]{0,120}?|\\berror:\\s*|\\bcode:\\s*|\\berrorCode:\\s*|\\.code\\s*=\\s*)['"]([A-Z][A-Z0-9_]+)['"]` +
   `|(?:\\|\\||\\?\\?|new Error\\(|[,[\\n]|storageError\\s*=)\\s*['"](${domainPrefix}_[A-Z0-9_]+)['"]`,
   'gu'
 )
