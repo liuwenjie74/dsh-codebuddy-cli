@@ -98,7 +98,9 @@
               t('loginTitle'),
               h('span', { style: { marginLeft: 'auto' } }, h(Chevron, { size: 13 }))),
             h('div', { className: 'cb-details-body' },
-              h(Notice, null, status?.loginCommand ? t('loginHelp') : t('loginMissing')),
+              h(Notice, null, status?.loginCommand
+                ? t('loginHelp')
+                : (status?.accounts?.selectedId && cliCheck?.state === 'available' ? t('loginAccountMissing') : t('loginMissing'))),
               status?.loginCommand ? h(React.Fragment, null,
                 h('code', { className: 'cb-input cb-mono', style: { display: 'block', padding: '8px 10px', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 12 } }, status.loginCommand),
                 h('button', { type: 'button', onClick: copyLogin, className: 'cb-btn cb-btn-sm', style: { justifySelf: 'start' } }, t('copyLogin'))) : null)) : null),

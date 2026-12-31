@@ -136,7 +136,13 @@
           setPendingAdd(createdId)
           const prepared = await postAccounts({ action: 'prepareLogin', id: createdId })
           if (!mountedRef.current) return
-          if (!prepared) { setAddStep(''); setPendingAdd('') }
+          if (!prepared) {
+            setAddStep('')
+            setPendingAdd('')
+            // 自动回滚未初始化的占位账号，避免 CLI 未就绪时重复点击新增残留孤儿账号
+            const removed = await postAccounts({ action: 'remove', id: createdId })
+            if (removed && mountedRef.current) clearAccountUiCache(createdId)
+          }
         } finally { if (mountedRef.current) setAction('') }
       }
 

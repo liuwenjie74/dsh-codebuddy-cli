@@ -1,5 +1,23 @@
 # 更新记录 / Changelog
 
+## 3.1.6 - 2026-12-30
+
+### 代理探测对齐、账号交互修复与安装说明收口（CB-04 / CB-05 / CB-06 / CB-09 / CB-12）
+- **对齐系统环境变量代理探测与 `networkVerdict` 判定（`lib/shared/{net,region-routes}.js`）**：
+  - `networkFacts()` 新增 `nodeMinor`；`networkVerdict(facts, { explicitProxy })` 在有效显式代理时直接返回 `'proxy-active'`，并将 `NODE_USE_ENV_PROXY` 支持门限对齐至 `nodeMajor >= 24 || (nodeMajor === 22 && nodeMinor >= 18)`；
+  - `probeRegionConnectivity()` 在插件 `proxyUrl` 留空、系统环境变量存在合法代理且 `!envProxyEnabled`、`fetchImpl === fetch` 时回退走 `probeViaProxy` 探测并如实透出 `viaProxy`；`publicStatus()` 透传有效 `explicitProxy` 标记。
+- **规范代理隧道公网 IPv6 字面量 `Host` 头（`lib/shared/net.js`）**：
+  - `singleProxiedRequest()` 在请求未自带 `Host` 头时显式赋值为 `target.host`，保留 IPv6 方括号与非默认端口（RFC 7230 §5.4）。
+- **修复前端孤儿账号残留与登录引导误导（`src/client/{43-tab-accounts,41-tab-connection}.js`、`locales/cn.{zh,en}.json`、`lib/client.js`）**：
+  - `AccountsTab.addAccount()` 在 `prepareLogin` 失败时自动调用 `remove` 回滚新建占位账号并清理 UI 缓存；
+  - `ConnectionTab` 新增 `loginAccountMissing` 双语提示，区分“CLI 未配置”与“CLI 可用但当前选中独立账号尚未生成登录命令”。
+- **国际版安装脚本重定向防御性白名单加固（`lib/{shared,intl}/cli-runtime.js`）**：
+  - 经香港实测，`GET https://copilot.tencent.com/cli/install.{ps1,sh}` 直返 `200` 无跳转且与 `www.codebuddy.cn` / `www.codebuddy.ai` 脚本逐字节一致（仅 `HEAD` 302 到 `www.codebuddy.cn`）；因此保留 `installBaseUrl: 'https://copilot.tencent.com'` 不变，新增可选 `trustedInstallHosts` 并在国际版防御性纳入 `['copilot.tencent.com', 'codebuddy.cn', 'codebuddy.ai']`（严格保持 `https:` 协议与精确/子域匹配）。
+- **更新 `setupNote` 双语说明（`locales/cn.{zh,en}.json`、`lib/client.js`）**：
+  - 准确反映 `npm` 托管安装优先（Windows `x64/arm64`、macOS、Linux）与官方脚本回退（Windows 仅限 `x64`）策略。
+- **回归测试（`test/v316-proxy-accounts-ux.test.js`）**：
+  - 新增 6 项回归测试覆盖 `nodeMinor` / `networkVerdict`、系统代理隧道回退探测、IPv6 `Host` 方括号、`addAccount` 失败回滚、`ConnectionTab` 分流提示、`trustedInstallHosts` 白名单及 `setupNote` 双语文案。
+
 ## 3.1.5 - 2026-12-30
 
 ### 紧急安全隐私修复与防数据丢失补丁（CB-01 / CB-02 / CB-03 / CB-07）
