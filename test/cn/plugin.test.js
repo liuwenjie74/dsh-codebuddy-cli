@@ -60,7 +60,7 @@ test('DSH integration discovers all models, forwards selected IDs and efforts, s
   assert.ok(notifications > 0)
   const resolved = await adapter.resolveModel('codebuddy-cli-cn', 'future-alpha')
   assert.deepEqual(resolved.reasoning.efforts, [{ id: 'high', name: 'High' }])
-  assert.equal(resolved.context.contextWindow, 1000000)
+  assert.equal(resolved.context.contextWindow, 200000)
   assert.equal(resolved.reasoning.defaultEffort, undefined)
   const chunks = []
   for await (const chunk of adapter.stream({ model: 'future-alpha', reasoningEffort: 'high', messages: [{ role: 'user', content: 'tool-round' }], tools: [{ name: 'read_test', parameters: { type: 'object', properties: { target: { type: 'string' } } } }] })) chunks.push(chunk)

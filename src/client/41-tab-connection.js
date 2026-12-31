@@ -115,6 +115,8 @@
             prefBusyKey === 'imageBase64' ? h(Notice, null, t('saving')) : null,
             h(SwitchRow, { title: t('textStreamTitle'), subtitle: t('textStreamToggle'), checked: draft.textStreamMode === true, disabled: busy || prefBusy || !!action || dirty || readOnly, switchLabel: t('textStreamLabel'), onChange: (next) => savePref('textStreamMode', next) }),
             prefBusyKey === 'textStreamMode' ? h(Notice, null, t('saving')) : null,
+            h(SwitchRow, { title: t('historyTrimTitle'), subtitle: t('historyTrimToggle'), hint: h(Hint, { label: t('hintShow') }, t('historyTrimNote')), checked: draft.historyTrimEnabled !== false, disabled: busy || prefBusy || !!action || dirty || readOnly, onChange: (next) => savePref('historyTrimEnabled', next) }),
+            prefBusyKey === 'historyTrimEnabled' ? h(Notice, null, t('saving')) : null,
             h('div', { className: 'cb-group-label' }, t('switchGroupAutomation')),
             h(SwitchRow, { title: t('accountRotation'), subtitle: t('accountRotationToggle'), hint: h(Hint, { label: t('hintShow') }, t('accountRotationNote')), checked: rotationOn, disabled: !!action || dirty || readOnly || !!status?.accounts?.storageError, onChange: onRotationChange }),
             h(SwitchRow, { title: t('autoCheckin'), subtitle: t('autoCheckinToggle'), hint: h(Hint, { label: t('hintShow') }, t('autoCheckinNote')), checked: draft.autoCheckin === true, disabled: busy || prefBusy || !!action || dirty || readOnly, onChange: (next) => savePref('autoCheckin', next) }),
@@ -178,7 +180,25 @@
                 placeholder: 'http://127.0.0.1:7897',
                 disabled: busy || !!action || readOnly,
                 onChange: (event) => edit('proxyUrl', event.target.value)
-              }), t('proxyUrlHint'))),
+              }), t('proxyUrlHint')),
+              formField('maxContextWindowField', h('input', {
+                type: 'number', className: 'cb-input', min: 0, max: 2000000, step: 1000,
+                value: draft.maxContextWindow ?? 200000,
+                disabled: busy || !!action || readOnly,
+                onChange: (event) => edit('maxContextWindow', event.target.value)
+              }), t('maxContextWindowHint')),
+              formField('keepRecentTrimField', h('input', {
+                type: 'number', className: 'cb-input', min: 4, max: 200, step: 1,
+                value: draft.keepRecentTrim ?? 12,
+                disabled: busy || !!action || readOnly,
+                onChange: (event) => edit('keepRecentTrim', event.target.value)
+              }), t('keepRecentTrimHint')),
+              formField('maxToolResultCharsField', h('input', {
+                type: 'number', className: 'cb-input', min: 200, max: 50000, step: 100,
+                value: draft.maxToolResultChars ?? 2000,
+                disabled: busy || !!action || readOnly,
+                onChange: (event) => edit('maxToolResultChars', event.target.value)
+              }), t('maxToolResultCharsHint'))),
             h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, paddingTop: 6 } },
               h('button', { type: 'button', disabled: busy || !!action || !dirty || readOnly, onClick: save, className: 'cb-btn cb-btn-primary' }, busy ? t('saving') : t('save'))))))
     })

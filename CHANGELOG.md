@@ -1,5 +1,23 @@
 # 更新记录 / Changelog
 
+## 3.1.4 - 2026-12-30
+
+### 长会话历史工具结果 KV-Cache 友好裁剪与 `contextWindow` 上限封顶
+- **新增 `maxContextWindow` 安全上限封顶（`lib/shared/model-catalog.js`、`lib/shared/region-index.js`）**：
+  - 在 `Config` 与 `configOf()` 新增 `.volatile()` 字段 `maxContextWindow`（默认 `200000`；`0` 表示透传 CLI 原始上报值，正数安全整数范围 `16000`–`2000000`，非法值如空串/布尔/越界回退默认 `200000`）；
+  - 扩展 `modelInfo(provider, model, configuredEffort = '', maxContextWindow = 0)`：仅对 CLI 上报的正安全整数 `contextWindow` 应用封顶，未知/`null`/`0` 模型保持省略 `context` 字段绝不虚构上限；`normalizeCatalog()` 保留原始上报值不被篡改；
+  - `RegionCodeBuddyCliAdapter.resolveModel()` 同步传入 `current.maxContextWindow`，并在 `settings/document-updated` 事件中额外触发 `ctx.emit('llm/models-updated', provider)` 以刷新宿主上下文上限。
+- **实现 KV-Cache 友好型历史 `tool` 结果本地裁剪（`lib/shared/{request,region-index,diagnostics}.js`、`lib/cn/diagnostics.js`、`src/client/25-feedback-kit.js`）**：
+  - 新增 `historyTrimEnabled`（默认 `true`）、`keepRecentTrim`（默认 `12`，范围 `4`–`200`）、`maxToolResultChars`（默认 `2000`，范围 `200`–`50000`）3 项 `.volatile()` 配置；
+  - 在 `lib/shared/request.js` 导出 `HISTORY_TRIM_STEP = 8` 与纯函数 `trimHistoricalToolResults()`，仅在 `makeRequest()` 显式接收 `historyTrim.enabled === true` 时生效（`region-index.js` 的 `streamWith()` 显式透传，既有直调单测零破坏）；
+  - 采用固定步长 `8` 向下对齐裁剪边界，确保连续多轮历史前缀字节恒等以保护上游 `cacheReadTokens`；仅裁剪 `< cutoff` 的 `role === 'tool'` 文本，采用头尾 70%/30% 摘要保留与截断标注（含原字符数及可重调工具提示），跳过 CN/INTL `prepareImages()` 图片占位块，切点避开 UTF-16 代理对，且绝不原地修改入参；
+  - 新增纯数值诊断字段 `trimmedToolMessages` 与 `trimmedChars`（不落正文），打通 `shared/cn/intl` 诊断存储与前端反馈包白名单。
+- **后端 `preflight`/`/status`、设置页、双语词表与处置指引全链路对齐（`lib/shared/region-routes.js`、`src/client/{40-settings-shell,41-tab-connection}.js`、`locales/{cn,guidance}.{zh,en}.json`、`test/helpers/ui-harness.js`）**：
+  - `publicStatus()` 透出 4 个新配置字段；`preflight` 补齐 `PREFLIGHT_MAX_CONTEXT_WINDOW`、`PREFLIGHT_KEEP_RECENT_TRIM`、`PREFLIGHT_MAX_TOOL_RESULT_CHARS` 严格整数范围校验并更新双区 `model-visibility.test.js`（9 项检查）；
+  - 连接页新增 `historyTrimEnabled` 即时开关与 3 项高级参数输入框；`save()` 补齐范围预检、增量 `preflight` 透传与字段名映射（避免失败提示误回退为 `cliPath`），并同步更新中英词表与 `fix_PREFLIGHT_*` 指引。
+- **回归测试（`test/v314-long-session-context.test.js`）**：
+  - 覆盖双区 `maxContextWindow` 封顶契约、`settings/document-updated` 事件与 `streamWith()` 透传、步长 `8` 前缀稳定性、代理对安全与不可变性、CN/INTL `prepareImages()` 占位块保护、后端 `preflight`/`/status` 及中英双语前端黑盒 UI 测试。
+
 ## 3.1.3 - 2026-12-30
 
 ### 修复官方 CLI 大输出管道截断并补齐 `CLI_OUTPUT_INVALID` 失败样本采集

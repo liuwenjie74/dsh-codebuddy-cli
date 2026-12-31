@@ -387,5 +387,17 @@
   "viaProxy": "经由 {proxy}",
   "modelCapabilitiesAria": "模型能力筛选",
   "feedbackScreenshotAlt": "问题上下文截图 {index}",
-  "feedbackFileItem": "{path} · {bytes} 字节 · SHA256 {sha}"
+  "feedbackFileItem": "{path} · {bytes} 字节 · SHA256 {sha}",
+  "historyTrimTitle": "历史工具结果裁剪",
+  "historyTrimToggle": "开启后按固定阶梯步长裁剪超出保留窗口的历史工具输出文本，控制输入体量并保护 Prompt Cache",
+  "historyTrimNote": "默认开启。仅裁剪早于保留窗口的 tool 文本消息（保留头尾与截断标注，跳过图片占位块），并按步长 8 对齐裁剪边界以避免每轮击穿上游缓存。",
+  "maxContextWindowLabel": "上下文窗口上限",
+  "maxContextWindowField": "上下文窗口上限封顶（tokens，可选）",
+  "maxContextWindowHint": "默认 200000；0 表示关闭封顶并透传 CLI 上报值，正数范围 16000–2000000（仅对已知上下文窗口的模型生效）。",
+  "keepRecentTrimLabel": "裁剪保留消息数",
+  "keepRecentTrimField": "历史裁剪保留消息数",
+  "keepRecentTrimHint": "完整保留最近 N 条消息不裁剪（范围 4–200，默认 12）。",
+  "maxToolResultCharsLabel": "工具结果字符上限",
+  "maxToolResultCharsField": "历史工具结果字符上限",
+  "maxToolResultCharsHint": "超过保留窗口的历史 tool 文本按头尾摘要保留的最大字符数（范围 200–50000，默认 2000）。"
 }

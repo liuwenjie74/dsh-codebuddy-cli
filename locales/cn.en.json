@@ -387,5 +387,17 @@
   "viaProxy": "via {proxy}",
   "modelCapabilitiesAria": "Filter by model capabilities",
   "feedbackScreenshotAlt": "Context screenshot {index}",
-  "feedbackFileItem": "{path} · {bytes} bytes · SHA256 {sha}"
+  "feedbackFileItem": "{path} · {bytes} bytes · SHA256 {sha}",
+  "historyTrimTitle": "Trim historical tool outputs",
+  "historyTrimToggle": "Trim older tool text beyond the recent window in fixed step batches to shrink input payloads and protect prompt cache",
+  "historyTrimNote": "Enabled by default. Only trims tool text older than the keep-recent window (keeps head and tail with a truncation notice, skipping image placeholder blocks), aligned to step 8 to avoid busting upstream cache every turn.",
+  "maxContextWindowLabel": "Max context window",
+  "maxContextWindowField": "Context window cap (tokens, optional)",
+  "maxContextWindowHint": "Default 200000; 0 disables capping and passes through the CLI-reported value, positive range 16000–2000000 (applies only when the model reports a context window).",
+  "keepRecentTrimLabel": "Keep recent messages",
+  "keepRecentTrimField": "Messages kept untrimmed",
+  "keepRecentTrimHint": "Keep the most recent N messages completely untrimmed (range 4–200, default 12).",
+  "maxToolResultCharsLabel": "Tool result char limit",
+  "maxToolResultCharsField": "Max chars per historical tool result",
+  "maxToolResultCharsHint": "Maximum characters kept (head + tail summary) for trimmed historical tool text (range 200–50000, default 2000)."
 }

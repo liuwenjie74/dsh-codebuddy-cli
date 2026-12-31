@@ -264,7 +264,7 @@
         if (busy || snapshot?.writable === false) return
         setBusy(true); clearNotice()
         try {
-          const changed = Object.fromEntries(['cliPath', 'configDir', 'model', 'effort', 'timeoutMs', 'firstByteTimeoutMs', 'maxConcurrency', 'proxyUrl']
+          const changed = Object.fromEntries(['cliPath', 'configDir', 'model', 'effort', 'timeoutMs', 'firstByteTimeoutMs', 'maxConcurrency', 'maxContextWindow', 'keepRecentTrim', 'maxToolResultChars', 'proxyUrl']
             .filter((key) => draft[key] !== undefined && draft[key] !== value[key]).map((key) => [key, draft[key]]))
           if (Object.keys(changed).length) {
             const effTimeout = Object.hasOwn(changed, 'timeoutMs') ? Number(String(changed.timeoutMs).trim()) : Number(value.timeoutMs ?? 300000)
@@ -296,7 +296,34 @@
               }
               changed.maxConcurrency = mc
             }
-            const needsPreflight = ['cliPath', 'configDir', 'timeoutMs', 'firstByteTimeoutMs', 'proxyUrl'].some((key) => Object.hasOwn(changed, key))
+            if (Object.hasOwn(changed, 'maxContextWindow')) {
+              const rawMcw = String(changed.maxContextWindow).trim()
+              const mcw = rawMcw === '' ? Number.NaN : Number(rawMcw)
+              if (!Number.isSafeInteger(mcw) || (mcw !== 0 && (mcw < 16000 || mcw > 2000000))) {
+                showError(translate(t, 'preflightFailed', { item: t('maxContextWindowLabel'), code: 'PREFLIGHT_MAX_CONTEXT_WINDOW' }) + (guidance('PREFLIGHT_MAX_CONTEXT_WINDOW') ? ' ' + guidance('PREFLIGHT_MAX_CONTEXT_WINDOW') : ''))
+                return
+              }
+              changed.maxContextWindow = mcw
+            }
+            if (Object.hasOwn(changed, 'keepRecentTrim')) {
+              const rawKrt = String(changed.keepRecentTrim).trim()
+              const krt = rawKrt === '' ? Number.NaN : Number(rawKrt)
+              if (!Number.isSafeInteger(krt) || krt < 4 || krt > 200) {
+                showError(translate(t, 'preflightFailed', { item: t('keepRecentTrimLabel'), code: 'PREFLIGHT_KEEP_RECENT_TRIM' }) + (guidance('PREFLIGHT_KEEP_RECENT_TRIM') ? ' ' + guidance('PREFLIGHT_KEEP_RECENT_TRIM') : ''))
+                return
+              }
+              changed.keepRecentTrim = krt
+            }
+            if (Object.hasOwn(changed, 'maxToolResultChars')) {
+              const rawMtrc = String(changed.maxToolResultChars).trim()
+              const mtrc = rawMtrc === '' ? Number.NaN : Number(rawMtrc)
+              if (!Number.isSafeInteger(mtrc) || mtrc < 200 || mtrc > 50000) {
+                showError(translate(t, 'preflightFailed', { item: t('maxToolResultCharsLabel'), code: 'PREFLIGHT_MAX_TOOL_RESULT_CHARS' }) + (guidance('PREFLIGHT_MAX_TOOL_RESULT_CHARS') ? ' ' + guidance('PREFLIGHT_MAX_TOOL_RESULT_CHARS') : ''))
+                return
+              }
+              changed.maxToolResultChars = mtrc
+            }
+            const needsPreflight = ['cliPath', 'configDir', 'timeoutMs', 'firstByteTimeoutMs', 'proxyUrl', 'maxContextWindow', 'keepRecentTrim', 'maxToolResultChars'].some((key) => Object.hasOwn(changed, key))
             if (needsPreflight) {
               const response = await fetchBounded(actionUrl, {
                 method: 'POST', headers: { 'Content-Type': 'application/json', 'X-DSH-CodeBuddy-Action': '1' },
@@ -307,6 +334,9 @@
                   timeoutMs: effTimeout,
                   firstByteTimeoutMs: effFirstByte,
                   ...(Object.hasOwn(changed, 'maxConcurrency') ? { maxConcurrency: changed.maxConcurrency } : {}),
+                  ...(Object.hasOwn(changed, 'maxContextWindow') ? { maxContextWindow: changed.maxContextWindow } : {}),
+                  ...(Object.hasOwn(changed, 'keepRecentTrim') ? { keepRecentTrim: changed.keepRecentTrim } : {}),
+                  ...(Object.hasOwn(changed, 'maxToolResultChars') ? { maxToolResultChars: changed.maxToolResultChars } : {}),
                   proxyUrl: Object.hasOwn(changed, 'proxyUrl') ? draft.proxyUrl : ''
                 }), cache: 'no-store'
               }, 15000)
@@ -315,13 +345,18 @@
               if (!mountedRef.current) return
               if (report && report.ok === false) {
                 const failed = (report.checks || []).find((check) => !check.ok) || {}
-                const itemLabel = failed.key === 'proxyUrl'
-                  ? t('proxyUrlLabel')
-                  : failed.key === 'firstByteTimeoutMs'
-                    ? t('firstByteTimeoutLabel')
-                    : failed.key === 'maxConcurrency'
-                      ? t('maxConcurrency')
-                      : t(['timeoutMs', 'cliPath', 'configDir'].includes(failed.key) ? failed.key : 'cliPath')
+                const fieldLabels = {
+                  proxyUrl: t('proxyUrlLabel'),
+                  firstByteTimeoutMs: t('firstByteTimeoutLabel'),
+                  maxConcurrency: t('maxConcurrency'),
+                  maxContextWindow: t('maxContextWindowLabel'),
+                  keepRecentTrim: t('keepRecentTrimLabel'),
+                  maxToolResultChars: t('maxToolResultCharsLabel'),
+                  timeoutMs: t('timeoutMs'),
+                  cliPath: t('cliPath'),
+                  configDir: t('configDir')
+                }
+                const itemLabel = fieldLabels[failed.key] ?? t('cliPath')
                 showError(translate(t, 'preflightFailed', { item: itemLabel, code: failed.code || 'CLI_ERROR' }) + (guidance(failed.code) ? ' ' + guidance(failed.code) : ''))
                 return
               }
