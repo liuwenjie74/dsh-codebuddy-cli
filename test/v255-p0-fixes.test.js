@@ -195,11 +195,16 @@ test('A-06: resolveCli 拒绝 UNC 与非官方程序，ensureCli 优先 npm 且�
   // 4. 无 npm 回退远端脚本时校验 installerSha256
   const body = '# official fallback script'
   const goodSha = createHash('sha256').update(body).digest('hex')
+  const makeTrustedResponse = (url) => {
+    const res = new Response(body)
+    Object.defineProperty(res, 'url', { value: url })
+    return res
+  }
   await assert.rejects(
     () => ensureCli({}, {
       inspect: async () => { throw new CodeBuddyCliError('CLI_NOT_FOUND', 'missing') },
       findNpm: async () => null,
-      fetchImpl: async () => new Response(body),
+      fetchImpl: async (url) => makeTrustedResponse(url),
       installerSha256: '0'.repeat(64),
       run: async () => { throw new Error('must not run mismatched installer') }
     }),
@@ -210,7 +215,7 @@ test('A-06: resolveCli 拒绝 UNC 与非官方程序，ensureCli 优先 npm 且�
   const okFallback = await ensureCli({}, {
     inspect: async () => { if (++scriptChecks === 1) throw new CodeBuddyCliError('CLI_NOT_FOUND', 'missing'); return { path: '/fallback/cli', version: '2.185.0' } },
     findNpm: async () => null,
-    fetchImpl: async () => new Response(body),
+    fetchImpl: async (url) => makeTrustedResponse(url),
     installerSha256: goodSha,
     run: async () => ({ stdout: '' })
   })

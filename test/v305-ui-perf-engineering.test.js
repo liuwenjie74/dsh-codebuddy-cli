@@ -435,7 +435,11 @@ test('v3.0.5 #8: cli-runtime installMethod 字段、CHANGELOG 归档链接与 re
   const scriptRes = await runtime.ensureCli({}, {
     inspect: async () => { if (++checksScript === 1) throw new Error('missing'); return { path: '/script/cli', version: '2.63.2' } },
     findNpm: async () => null,
-    fetchImpl: async () => new Response('# installer fixture'),
+    fetchImpl: async (url) => {
+      const res = new Response('# installer fixture')
+      Object.defineProperty(res, 'url', { value: url })
+      return res
+    },
     run: async () => ({ stdout: '', stderr: '' })
   })
   assert.equal(scriptRes.installed, true)

@@ -1,5 +1,23 @@
 # 更新记录 / Changelog
 
+## 3.2.1 - 2026-12-31
+
+### 高危安全与核心稳定性加固（F-11 / F-12 / F-14 / F-17 / F-21 / F-22 / F-25 / F-26 / F-34）
+- **网络与安全边界加固（`lib/shared/{net-proxy-fetch,cli-runtime,upstream-http,quota-client,checkin-client}.js`）**：
+  - 修复 `createProxyFetch` 与 `probeViaProxy` 在 `timeoutMs: 0` 时未区分“禁用超时”与正数超时导致请求立即抛出 `TimeoutError` 的缺陷，并为非法代理错误补充 `code: 'PROXY_URL_INVALID'`（`F-11`）；
+  - 远程安装脚本回退下载强制要求 `response.url` 非空、无内嵌凭据、为 `https:` 且归属官方白名单域名，新增 `Content-Type`、`Content-Length`、256 KiB 流式字节上限及非空/非 HTML/非 JSON 错误页校验（`F-12`）；
+  - `readBoundedJson` 增加 `AbortSignal` 监听与取消保护，在读体前及流式 `reader.read()` / `response.text()` 中途立即取消底层流并抛出 `AbortError`，并由 `quota-client` 与 `checkin-client` 全链路透传与降级归类（`F-17`）。
+- **凭据脱敏与诊断外链安全（`lib/shared/{redact,upstream-http,quota-client,checkin-client}.js`、`src/client/30-feedback.js`、`lib/client.js`）**：
+  - 补全 `Cookie:` / `Set-Cookie:` / `X-Cookie:` 与含分号多段 `cookie=`/`set-cookie=` 键值对及 `JSESSIONID` / `PHPSESSID` / `session_id` / `xsrf_token` / `connect.sid` 脱敏规则，并扩展 `ASIA`、`AKID`、`LTAI`、`xox*`、`glpat-`、`hf_`、`npm_`、`pypi-`、`gsk_`、`pplx_`、`xai-`、`r8_`、`whsec_`、`sk_live_`、`ya29.`、`SG.`、`PMAK-`、`sbp_`、`lin_api_`、`ntn_`、`dop_v1_`、`dapi` 等新型密钥前缀（`F-14`）；
+  - 在 `upstreamFailure`（及 `QUOTA_PENDING`）公共出口先执行 `redactCommonSecrets` 再截断至 300 字符，杜绝上游失败摘要透传凭据至前端（`F-22`）；
+  - 统一 `src/client/30-feedback.js` 截图预览外链为 `rel="noopener noreferrer"`，并通过 `npm run build:client` 同步 `@redact-block` 至 `lib/client.js`（`F-34`）。
+- **账号维护稳定性与令牌持久化（`lib/shared/{account-maintenance,region-controllers,region-routes,region-index}.js`、`locales/guidance.{zh,en}.json`）**：
+  - 统一在额度控制器、账号维护模块及 `/actions` 路由捕获并前置拦截非法 `proxyUrl`，返回结构化 `PROXY_URL_INVALID`（路由兜底返回 HTTP 400 而非 500），并补齐中英文 `fix_PROXY_URL_INVALID` 处置指引（`F-21`）；
+  - 调整 `quotaPoll` 顺序为先原子持久化新签发的 `refreshToken` 并推进 `epoch`，再执行首次 `readQuota`，防止网络抖动丢失一次性授权凭据（`F-25`）；
+  - 由 `region-controllers` 暴露并向 `account-maintenance` 注入统一的 `recordQuotaRejection` / `resetQuotaRejections` 协调状态机，`invalidateCache` 仅失效内存缓存而不清零连续拒绝计数（`F-26`）。
+- **回归测试（`test/v321-security-stability.test.js`）**：
+  - 新增 7 组回归测试全面覆盖 `F-11`、`F-12`、`F-14`、`F-17`、`F-21`、`F-22`、`F-25`、`F-26`、`F-34`，同步更新 5 处既有测试 mock 以贴合真实 `Response.url` 与正数超时语义。
+
 ## 3.2.0 - 2026-12-30
 
 ### 拆分 `net.js`、迁移 UI 测试脱离 `react-test-renderer` 并启用 React 19 CI（CB-11 / CB-13）

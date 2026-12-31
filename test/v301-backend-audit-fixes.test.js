@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
 import https from 'node:https'
+import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { EventEmitter } from 'node:events'
@@ -76,22 +77,24 @@ test('v3.0.1 B-P1-1 & P3-7b: HTTPS 代理 CONNECT 显式设置 servername，重�
   })
   await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve))
   port = srv.address().port
-  // 测试重定向总预算超限：用极短 timeoutMs 触发 hop 间 remainingMs <= 0
+  // 测试重定向总预算超限：用极短正数 timeoutMs 触发延迟响应超时并带 TimeoutError
   let pSrvPort = 0
   const proxySrv = http.createServer()
   proxySrv.on('connect', (_req, clientSocket) => {
     clientSocket.write('HTTP/1.1 200 Connection Established\r\n\r\n')
-    const target = http.request({ host: '127.0.0.1', port })
-    target.destroy()
-    clientSocket.destroy()
+    const upstream = net.connect(port, '127.0.0.1')
+    clientSocket.pipe(upstream)
+    upstream.pipe(clientSocket)
+    clientSocket.on('error', () => upstream.destroy())
+    upstream.on('error', () => clientSocket.destroy())
   })
   await new Promise((resolve) => proxySrv.listen(0, '127.0.0.1', resolve))
   pSrvPort = proxySrv.address().port
   try {
     const netSrc = await readFile(path.resolve(import.meta.dirname, '..', 'lib/shared/net-proxy-fetch.js'), 'utf8')
     assert.match(netSrc, /if \(remainingMs <= 0\)\s*\{\s*const err = new Error\(`proxy request timed out after \$\{timeoutMs\}ms`\)\s*err\.name = 'TimeoutError'/u)
-    const pFetch = createProxyFetch(`http://127.0.0.1:${pSrvPort}`, fetch, { timeoutMs: 0 })
-    await assert.rejects(() => pFetch('http://93.184.216.34/'), (err) => err.name === 'TimeoutError')
+    const pFetch = createProxyFetch(`http://127.0.0.1:${pSrvPort}`, fetch, { timeoutMs: 25 })
+    await assert.rejects(() => pFetch(`http://127.0.0.1:${port}/`), (err) => err.name === 'TimeoutError')
   } finally {
     await new Promise((resolve) => srv.close(resolve))
     await new Promise((resolve) => proxySrv.close(resolve))
