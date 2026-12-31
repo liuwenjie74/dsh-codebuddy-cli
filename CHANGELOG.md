@@ -1,5 +1,19 @@
 # 更新记录 / Changelog
 
+## 3.1.3 - 2026-12-30
+
+### 修复官方 CLI 大输出管道截断并补齐 `CLI_OUTPUT_INVALID` 失败样本采集
+- **安全临时文件 `stdoutToFile` 模式根治大输出管道截断（`lib/shared/{cli-process,region-index}.js`、`lib/{cn,intl}/diagnostic-facts.js`）**：
+  - `runProcess()` 新增可选参数 `stdoutToFile = false`（默认关闭，小输出命令 `inspectCli`/`ensureCli` 保持原有管道行为）；`lib/shared/region-index.js` 在默认纯文本 `--output-format json` 模型调用处显式传入 `stdoutToFile: true`（双区同步生效）；
+  - 私有 `0o700` 随机临时目录 + `O_CREAT | O_EXCL | O_RDWR | O_NOFOLLOW`（`0o600`）独占创建输出文件并经 `fstatSync` 校验为常规文件；子进程退出后显式从偏移 `0` 读取 `outFd`（避免继承 fd 共享 EOF 偏移读出空串），并先校验最终 `size <= maxStdoutBytes` 防止 OOM；
+  - 保留 `firstByteTimeoutMs` 首包超时（定时 `250ms` `fstat` 轮询记录 `firstByteMs` 并清除首包定时器，超时触发瞬间补检一次 `fstat` 防误杀，继续沿用仓库既有 `CLI_TIMEOUT` 错误码并补充 `streamReason: 'first-byte-timeout'`）与 `maxStdoutBytes` 实时熔断（不等进程退出立即 `terminateProcess` 并报 `CLI_OUTPUT_TOO_LARGE`、`terminationInitiator: 'parser'`）；
+  - 覆盖正常 `close`、非零退出、`ABORTED`、`CLI_TIMEOUT`、`CLI_OUTPUT_TOO_LARGE`、`spawn` 异常等全路径先关闭 `outFd` 再清理临时目录（Windows 下对 `EBUSY`/`EPERM` 有限退避重试）；在双区 `diagnostic-facts.js` 白名单补充 `firstByteMs`。
+- **补齐解析失败分支的不可枚举 `rawResult` 诊断样本挂载（`lib/{shared,cn,intl}/cli-response.js`、`lib/{cn,intl}/cli-image-process.js`）**：
+  - 在 `lib/shared/cli-response.js` 抽取 `attachRawResult(error, rawText)`，仅在非空字符串时以不可枚举属性挂载 `rawResult`，严禁混入 `stderr` 或暴露至 `error.message`、`Object.keys(error)`、`JSON.stringify(error)`；
+  - 覆盖双区 `cliOutputError()` 的 `CLI_OUTPUT_INVALID` 分支、双区 `readResult()` 的 `!isRecord(document)` 分支、`finalResult()` 非 `native` 无结果数组分支，以及双区 `cli-image-process.js` 的 `CLI_STREAM_INVALID`（`partial-tail` / `json-parse` / `frame-shape`）；带图请求继续由 `suppressRawSample` 与 `diagnostics.js` 双重拦截绝不落盘，非图样本仍经过 `redact.js` 先脱敏后头尾各 `128 KiB` 截断。
+- **回归测试（`test/v313-stdout-file-diagnostics.test.js`）**：
+  - 新增 5 组回归用例覆盖 768 KB 退出竞态零截断、`CLI_OUTPUT_TOO_LARGE` 实时熔断、`firstByteTimeoutMs` 首包超时与正常慢请求放行、`ABORTED`/`CLI_TIMEOUT`/`CLI_NOT_FOUND` 全路径清理，以及 `armCapture` 样本采集脱敏与隐私红线。
+
 ## 3.1.2 - 2026-12-28
 
 ### 放行 DSH `0.4.x` 全系列兼容与 3 处 P2/P3 工程细节收口
