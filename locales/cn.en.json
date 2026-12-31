@@ -157,6 +157,7 @@
   "navlogs": "Logs",
   "navmodels": "Models",
   "navusage": "Token usage",
+  "inheritedCliAuthEnvWarning": "Detected external CODEBUDDY/ANTHROPIC auth or base-URL environment variables in the parent process. Default sign-in mode inherits them; check your environment or switch to an isolated account if you see unexpected 401 or cross-region behavior.",
   "networkFacts": "Network: proxy {proxy} · custom CA {ca} · Node {node}",
   "networkHint": "Shows this region's configured proxyUrl first, falling back to inherited process variables (HTTPS_PROXY / https_proxy / HTTP_PROXY / ALL_PROXY). From Node 24 on, built-in fetch also requires NODE_USE_ENV_PROXY=1 for env proxies. Custom CA comes from NODE_EXTRA_CA_CERTS (PEM file set before DSH starts). \"None\" means no proxy is configured and requests go direct.",
   "noEffort": "Model default",

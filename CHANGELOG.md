@@ -1,5 +1,20 @@
 # 更新记录 / Changelog
 
+## 3.1.7 - 2026-12-30
+
+### 文档与提示对齐、外部环境变量串扰诊断及冗余清理（CB-08 / CB-10 / CB-13）
+- **文档与代理校验报错全链路对齐（`docs/RELEASE.md`、`README.md`、`README.en.md`、`lib/shared/region-routes.js`）**：
+  - `docs/RELEASE.md` 同步 `scripts/release.mjs` 的 `--wait-ci` 模式、步骤 0 `npm run lint`、步骤 3 增量 `node --check` 与步骤 4/5 真实流程；
+  - 中英文 README 补齐 `historyTrimEnabled`、`maxContextWindow`、`keepRecentTrim`、`maxToolResultChars`，并将 `textStreamMode` 归回即时生效功能开关区；
+  - `region-routes.js` 的 `probeNetwork` 非法代理错误提示补齐 `socks5h://`。
+- **默认单账号模式外部认证/网关环境变量只读诊断（`lib/shared/{account-helpers,region-routes}.js`、`src/client/41-tab-connection.js`、`locales/cn.{zh,en}.json`、`lib/client.js`）**：
+  - 新增纯函数 `hasInheritedCliAuthEnv()`，非破坏性检测父进程是否设置非空 `CODEBUDDY_{API_KEY,AUTH_TOKEN,BASE_URL}` 或 `ANTHROPIC_{API_KEY,AUTH_TOKEN,BASE_URL}`（仅返回布尔值，绝不剥离变量或泄露值/变量名）；
+  - `publicStatus()` 仅在默认单账号模式（`!cfg.accountId`）透出 `inheritedCliAuthEnv`；`ConnectionTab` 仅在该标记为 `true` 时显示 `inheritedCliAuthEnvWarning` 双语提示。
+- **清理 `streamWith` 冗余释放调用（`lib/shared/region-index.js`）**：
+  - 移除 `finally` 块中已被 `releaseActive()` 涵盖的重复 `releaseAccount()` 调用。
+- **回归测试（`test/v317-docs-env-cleanup.test.js`）**：
+  - 新增 3 项回归测试覆盖文档/报错文案一致性、`inheritedCliAuthEnv` 布尔边界与防泄露及 UI 条件渲染、`finally` 冗余释放清理。
+
 ## 3.1.6 - 2026-12-30
 
 ### 代理探测对齐、账号交互修复与安装说明收口（CB-04 / CB-05 / CB-06 / CB-09 / CB-12）

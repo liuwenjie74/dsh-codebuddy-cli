@@ -93,6 +93,7 @@
               translate(t, 'networkFacts', { proxy: status?.proxyUrl || status?.network?.proxy || t('notConfigured'), ca: status?.network?.caFile ? redactUserPath(status.network.caFile) : t('notConfigured'), node: status?.network?.nodeMajor ?? '?' }),
               h(Hint, { label: t('hintShow') }, t('networkHint'))),
             h(SafeExternalLink, { href: guideUrl }, `${t('installationGuide')} ↗`)),
+          status?.inheritedCliAuthEnv === true ? h(Notice, null, t('inheritedCliAuthEnvWarning')) : null,
           region !== 'intl' ? h('details', { className: 'cb-details-card', open: catalog?.errorCode === 'CLI_LOGIN_REQUIRED' || lastCall?.errorCode === 'CLI_AUTH_REQUIRED' || undefined },
             h('summary', { className: 'cb-details-summary' },
               t('loginTitle'),
