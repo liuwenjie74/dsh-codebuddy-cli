@@ -104,7 +104,10 @@ test('C-07: usage-store 流式加载历史并严格拒绝溢出日期（如 2026
 })
 
 test('C-08: net.js openHttpConnectTunnel 设 agent: false 且 probeViaProxy 精确按字节计数', async () => {
-  const netSrc = await readFile(path.join(ROOT, 'lib/shared/net.js'), 'utf8')
+  const netSrc = [
+    await readFile(path.join(ROOT, 'lib/shared/net-tunnel.js'), 'utf8'),
+    await readFile(path.join(ROOT, 'lib/shared/net-proxy-fetch.js'), 'utf8')
+  ].join('\n')
   assert.match(netSrc, /method: 'CONNECT'[\s\S]{0,120}agent: false/u)
   assert.match(netSrc, /bufBytes \+= Buffer\.byteLength\(chunk, 'utf8'\)/u)
 })

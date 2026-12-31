@@ -88,7 +88,7 @@ test('v3.0.1 B-P1-1 & P3-7b: HTTPS 代理 CONNECT 显式设置 servername，重�
   await new Promise((resolve) => proxySrv.listen(0, '127.0.0.1', resolve))
   pSrvPort = proxySrv.address().port
   try {
-    const netSrc = await readFile(path.resolve(import.meta.dirname, '..', 'lib/shared/net.js'), 'utf8')
+    const netSrc = await readFile(path.resolve(import.meta.dirname, '..', 'lib/shared/net-proxy-fetch.js'), 'utf8')
     assert.match(netSrc, /if \(remainingMs <= 0\)\s*\{\s*const err = new Error\(`proxy request timed out after \$\{timeoutMs\}ms`\)\s*err\.name = 'TimeoutError'/u)
     const pFetch = createProxyFetch(`http://127.0.0.1:${pSrvPort}`, fetch, { timeoutMs: 0 })
     await assert.rejects(() => pFetch('http://93.184.216.34/'), (err) => err.name === 'TimeoutError')

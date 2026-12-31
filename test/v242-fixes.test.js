@@ -16,7 +16,10 @@ import { cliOutputError as intlCliOutputError } from '../lib/intl/cli-response.j
 const ROOT = path.resolve(import.meta.dirname, '..')
 
 test('v2.4.2 #1/#7/#11: net.js 禁用 globalAgent、保留 CONNECT head 字节并拦截扩展 IPv6 私网段', async () => {
-  const src = await readFile(path.join(ROOT, 'lib/shared/net.js'), 'utf8')
+  const src = [
+    await readFile(path.join(ROOT, 'lib/shared/net-tunnel.js'), 'utf8'),
+    await readFile(path.join(ROOT, 'lib/shared/net-ssrf.js'), 'utf8')
+  ].join('\n')
   assert.ok(src.includes('agent: false,'), 'singleProxiedRequest 必须显式设置 agent: false')
   assert.ok(src.includes("req.once('connect', (res, socket, head) =>"), 'openHttpConnectTunnel 必须接收第 3 参数 head')
   assert.ok(src.includes('if (head && head.length) socket.unshift(head)'), 'openHttpConnectTunnel 必须 unshift head 字节')

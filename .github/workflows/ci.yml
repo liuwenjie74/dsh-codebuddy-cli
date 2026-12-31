@@ -44,3 +44,21 @@ jobs:
 
       - name: Pack dry-run check
         run: npm pack --dry-run
+
+  verify-react19:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install (React 19 override)
+        run: |
+          npm ci
+          npm install --no-save react@19 react-dom@19
+
+      - name: Tests under React 19
+        run: npm run test:strict

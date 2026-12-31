@@ -4,14 +4,14 @@ import vm from 'node:vm'
 import { readFile } from 'node:fs/promises'
 import { webcrypto } from 'node:crypto'
 import React from 'react'
-import renderer, { act } from 'react-test-renderer'
+import renderer, { act } from './helpers/react-test-dom.js'
 import { PLUGIN_VERSION } from '../lib/shared/version.js'
 import { CLIENT_STYLE_PARTS } from '../scripts/client-build-shared.mjs'
 import { assembleClientBundle } from '../scripts/build-client.mjs'
 
 const clientSource = await readFile(new URL('../lib/client.js', import.meta.url), 'utf8')
 
-// 递归提取 react-test-renderer 节点树的纯文本内容
+// 递归提取测试节点树的纯文本内容
 function nodeText(node) {
   if (node == null || typeof node === 'boolean') return ''
   if (typeof node === 'string' || typeof node === 'number') return String(node)

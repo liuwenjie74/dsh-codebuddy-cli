@@ -6,7 +6,7 @@ import path from 'node:path'
 import { readFile } from 'node:fs/promises'
 import { spawnSync } from 'node:child_process'
 import React from 'react'
-import renderer, { act } from 'react-test-renderer'
+import renderer, { act } from './helpers/react-test-dom.js'
 
 import { PLUGIN_VERSION } from '../lib/shared/version.js'
 import { createProxyFetch, isPrivateOrDnsReboundHost } from '../lib/shared/net.js'
@@ -95,7 +95,7 @@ test('v3.0.6 #1: net.js 跨源重定向源站 failClosed=false 防 SSRF 绕过�
       (err) => err?.name === 'AbortError'
     )
 
-    const netSrc = await readFile(path.join(ROOT, 'lib/shared/net.js'), 'utf8')
+    const netSrc = await readFile(path.join(ROOT, 'lib/shared/net-proxy-fetch.js'), 'utf8')
     assert.match(netSrc, /if \(init\.signal\?\.aborted\)/u)
     assert.match(netSrc, /isPrivateOrDnsReboundHost\(prevParsed\.hostname, \{ signal: init\.signal, failClosed: false \}\)/u)
   } finally {

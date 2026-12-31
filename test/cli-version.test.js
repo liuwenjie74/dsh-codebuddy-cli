@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import React from 'react'
-import renderer, { act } from 'react-test-renderer'
+import renderer, { act } from './helpers/react-test-dom.js'
 import {
   ACCOUNT_CLI_VERSION,
   ACCOUNT_CLI_VERIFIED_VERSIONS,

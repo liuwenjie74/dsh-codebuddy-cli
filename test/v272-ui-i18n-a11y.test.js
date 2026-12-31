@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import vm from 'node:vm'
 import React from 'react'
-import renderer from 'react-test-renderer'
+import renderer from './helpers/react-test-dom.js'
 import { PLUGIN_VERSION } from '../lib/shared/version.js'
 
 const ROOT = path.resolve(import.meta.dirname, '..')

@@ -295,7 +295,7 @@ test('B-07: createProxyFetch 兼容标准 Headers 实例与 Uint8Array body，�
     assert.equal(receivedHeaders['x-custom-token'], 'hello-headers', 'Headers 实例中的请求头必须完整透传')
     assert.equal(receivedBody, 'binary-payload-ok', 'Uint8Array body 必须原样传输而非转成逗号数字串')
 
-    const netSrc = await readFile(path.join(ROOT, 'lib', 'shared', 'net.js'), 'utf8')
+    const netSrc = await readFile(path.join(ROOT, 'lib', 'shared', 'net-ssrf.js'), 'utf8')
     assert.ok(netSrc.includes('x-api-key') && netSrc.includes('x-access-token') && netSrc.includes('x-domain'))
     assert.ok(netSrc.includes('0x64') && netSrc.includes('0x9b') && netSrc.includes('0x20'))
   } finally {

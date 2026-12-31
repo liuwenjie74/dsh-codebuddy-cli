@@ -1,5 +1,23 @@
 # 更新记录 / Changelog
 
+## 3.2.0 - 2026-12-30
+
+### 拆分 `net.js`、迁移 UI 测试脱离 `react-test-renderer` 并启用 React 19 CI（CB-11 / CB-13）
+- **拆分 `lib/shared/net.js` 为内聚子模块并保留薄门面**：
+  - 拆出 `lib/shared/net-ssrf.js`（代理 URL 校验/脱敏、IPv6 解析与 SSRF/DNS 重绑定拦截）、`lib/shared/net-tunnel.js`（HTTP/SOCKS 隧道建立与连通性探测）和 `lib/shared/net-proxy-fetch.js`（代理 `fetch` 实现与重定向处理）；
+  - `lib/shared/net.js` 改为薄门面重导出全部 9 个既有公共函数，保持外部导入与协议行为零变更；
+  - 同步更新 6 个源码契约测试（`test/{v236-fixes,v242-fixes,v256-p1-fixes,v260-p2-refactor,v301-backend-audit-fixes,v306-regression-hardening}.test.js`）指向拆分后的子模块；
+  - 评估后保留 `lib/shared/region-index.js` 与 `src/client/43-tab-accounts.js` 原状（职责边界清晰，继续拆分收益低且改动面过大）。
+- **移除已废弃的 `react-test-renderer` 并新增 React 19 CI 任务（`CB-11`）**：
+  - 新增零依赖 `test/helpers/react-test-dom.js`，基于 `react-dom/client`（`createRoot`）+ `React.act` 与最小 DOM shim 实现渲染树查询与事件派发（兼容 React 18.3 与 React 19）；
+  - 全部 16 个 UI 测试文件迁移至 `./helpers/react-test-dom.js`，移除 `_fiber?.key` 私有属性依赖并改为 DOM 节点身份断言；
+  - 卸载 `devDependencies` 中的 `react-test-renderer`（`package.json`、`package-lock.json`）；
+  - `.github/workflows/ci.yml` 新增 `verify-react19` 任务（`ubuntu-latest` / Node 22），以 `npm install --no-save react@19 react-dom@19 && npm run test:strict` 验证 React 19 兼容性。
+- **修复 `AccountsTab` 非法 DOM 嵌套（`src/client/43-tab-accounts.js`、`lib/client.js`）**：
+  - 将包裹 `accountNote` 与 `Hint` 的 `<p>` 改为 `<div>`（样式保持不变），消除真实 `react-dom/client` 暴露的 `Hint` 浮层 `<div>`/`Notice(p)` 嵌套在 `<p>` 内的 `validateDOMNesting` 警告。
+- **回归测试（`test/v320-react-dom-net-split.test.js`）**：
+  - 新增 2 项回归测试覆盖 `net.js` 门面导出与拆分模块完整性，以及 `react-test-renderer`/`_fiber` 彻底移除与 `verify-react19` CI 配置。
+
 ## 3.1.7 - 2026-12-30
 
 ### 文档与提示对齐、外部环境变量串扰诊断及冗余清理（CB-08 / CB-10 / CB-13）

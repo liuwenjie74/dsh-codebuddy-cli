@@ -6,7 +6,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { readFile, writeFile, mkdtemp, mkdir, cp, rm, symlink } from 'node:fs/promises'
 import { webcrypto } from 'node:crypto'
 import React from 'react'
-import renderer, { act } from 'react-test-renderer'
+import renderer, { act } from './helpers/react-test-dom.js'
 import { PLUGIN_VERSION } from '../lib/shared/version.js'
 import { assembleClientBundle } from '../scripts/build-client.mjs'
 
@@ -166,7 +166,7 @@ import vm from 'node:vm'
 function vmCreate(obj) { return vm.createContext(obj) }
 function vmRun(code, ctx) { return vm.runInContext(code, ctx) }
 
-// 递归提取 react-test-renderer 节点树的纯文本内容，避免 Fiber 循环引用导致 JSON.stringify 报错
+// 递归提取测试节点树的纯文本内容，避免循环引用导致 JSON.stringify 报错
 function nodeText(node) {
   if (node == null || typeof node === 'boolean') return ''
   if (typeof node === 'string' || typeof node === 'number') return String(node)
@@ -410,16 +410,16 @@ test('ModelsTab、UsageTab 与 LogsTab（含 IssueFeedback 附件稳定 key）�
   })
   const attNodes = cnPane.findAll((n) => n.type === 'summary' && /^context-\d+\.txt$/.test(n.children.join('')))
   assert.equal(attNodes.length, 2, '应挂载两个补充文本附件')
-  // 删除第一个附件，确保第二个保留且无重渲染索引错位
-  const firstDivKeyBefore = attNodes[0].parent.parent._fiber?.key
-  const secondDivKeyBefore = attNodes[1].parent.parent._fiber?.key
-  assert.ok(firstDivKeyBefore && secondDivKeyBefore && firstDivKeyBefore !== secondDivKeyBefore, '附件列表应使用稳定唯一 key 而非数组下标')
-  assert.ok(!/^\d+$/.test(String(secondDivKeyBefore)), '附件 key 不应是数字索引')
-  const removeFirstBtn = attNodes[0].parent.parent.findByType('button')
+  // 删除第一个附件，通过真实 DOM 节点引用一致性验证 key 稳定且未误复用首项节点
+  const firstDivBefore = attNodes[0].parent.parent
+  const secondDivBefore = attNodes[1].parent.parent
+  assert.notEqual(firstDivBefore._dom, secondDivBefore._dom, '两个附件应挂载为独立的 DOM 节点')
+  const removeFirstBtn = firstDivBefore.findByType('button')
   await act(async () => { removeFirstBtn.props.onClick() })
   const remainingAtt = cnPane.findAll((n) => n.type === 'summary' && /^context-\d+\.txt$/.test(n.children.join('')))
   assert.equal(remainingAtt.length, 1)
-  assert.equal(remainingAtt[0].parent.parent._fiber?.key, secondDivKeyBefore, '移除首项后剩余附件的 key 应保持不变')
+  assert.equal(remainingAtt[0].parent.parent._dom, secondDivBefore._dom, '移除首项后剩余附件应复用原 DOM 节点')
+  assert.notEqual(remainingAtt[0].parent.parent._dom, firstDivBefore._dom, '不得误复用被删除首项的 DOM 节点')
 })
 
 test('scripts/build-client 与 build-client-locales 构建产物与 locales 严格一致', async () => {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import vm from 'node:vm'
 import React from 'react'
-import renderer,{act} from 'react-test-renderer'
+import renderer, { act } from './helpers/react-test-dom.js'
 import { PLUGIN_VERSION } from '../lib/shared/version.js'
 
 test('one UI keeps regional drafts, actions, consent, log exports and diagnostic formats separate',async t=>{

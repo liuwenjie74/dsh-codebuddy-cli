@@ -4,7 +4,7 @@ import net from 'node:net'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import React from 'react'
-import renderer, { act } from 'react-test-renderer'
+import renderer, { act } from './helpers/react-test-dom.js'
 
 import { createProxyFetch, networkFacts, networkVerdict, probeRegionConnectivity } from '../lib/shared/net.js'
 import { createCliRuntimeModule } from '../lib/shared/cli-runtime.js'

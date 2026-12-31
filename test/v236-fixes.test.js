@@ -104,8 +104,8 @@ test('M1 & M4: HTTP 代理非 CONNECT 响应快速失败、SSRF 拦截 CGNAT、q
     }
   }, true), true)
 
-  // net.js CGNAT 网段保护源码检查
-  const netSrc = await readFile('lib/shared/net.js', 'utf8')
+  // net-ssrf.js CGNAT 网段保护源码检查
+  const netSrc = await readFile('lib/shared/net-ssrf.js', 'utf8')
   assert.match(netSrc, /a === 100 && b >= 64 && b <= 127/u)
 })
 

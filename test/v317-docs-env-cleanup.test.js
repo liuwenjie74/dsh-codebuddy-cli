@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { Readable } from 'node:stream'
 import React from 'react'
-import renderer, { act } from 'react-test-renderer'
+import renderer, { act } from './helpers/react-test-dom.js'
 
 import { hasInheritedCliAuthEnv } from '../lib/shared/account-helpers.js'
 import { createRegionRoutes } from '../lib/shared/region-routes.js'

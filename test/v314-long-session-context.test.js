@@ -4,7 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import React from 'react'
-import renderer, { act } from 'react-test-renderer'
+import renderer, { act } from './helpers/react-test-dom.js'
 
 import { normalizeCatalog as cnNormalizeCatalog, modelInfo as cnModelInfo } from '../lib/cn/model-catalog.js'
 import { normalizeCatalog as intlNormalizeCatalog, modelInfo as intlModelInfo } from '../lib/intl/model-catalog.js'
