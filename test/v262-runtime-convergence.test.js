@@ -473,7 +473,10 @@ test('region-index 支持 3 账号连续 quota failover 与 ?checkCli=1 账号�
   const directory = await mkdtemp(path.join(tmpdir(), 'dsh-v262-failover-'))
   const stateKey = process.platform === 'win32' ? 'LOCALAPPDATA' : process.platform === 'darwin' ? 'HOME' : 'XDG_STATE_HOME'
   const oldState = process.env[stateKey]
+  const oldLocalAppData = process.env.LOCALAPPDATA
   process.env[stateKey] = directory
+  // createAccountStore({ platform: 'win32' }) 在非 Windows 下仍读取 LOCALAPPDATA，需同步隔离
+  process.env.LOCALAPPDATA = directory
 
   const binDirectory = process.platform === 'win32'
     ? path.join(directory, 'node_modules', '@tencent-ai', 'codebuddy-code', 'bin')
@@ -569,6 +572,7 @@ console.log(JSON.stringify({ type: 'result', subtype: 'success', structured_outp
   t.after(async () => {
     for (const fn of cleanups.reverse()) fn()
     if (oldState === undefined) delete process.env[stateKey]; else process.env[stateKey] = oldState
+    if (oldLocalAppData === undefined) delete process.env.LOCALAPPDATA; else process.env.LOCALAPPDATA = oldLocalAppData
     await rm(directory, { recursive: true, force: true }).catch(() => {})
   })
 

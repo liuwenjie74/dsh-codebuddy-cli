@@ -24,8 +24,8 @@
     }
     function redactUserPath(value) {
       return String(value ?? '')
-        .replace(/([A-Za-z]:\\{1,2}Users\\{1,2})([^\\/\s"'<>|]+)/giu, '$1<user>')
-        .replace(/(\/(?:Users|home)\/)([^/\s"'<>|]+)/gu, '$1<user>')
+        .replace(/([A-Za-z]:(?:\\{1,2}|\\?\/)Users(?:\\{1,2}|\\?\/))([^\\/\s"'<>|]+)/giu, '$1<user>')
+        .replace(/((?:\\?\/)(?:Users|home)(?:\\?\/))([^\\/\s"'<>|]+)/gu, '$1<user>')
     }
     async function copyText(text) {
       const value = String(text ?? '')

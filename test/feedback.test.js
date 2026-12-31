@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import vm from 'node:vm'
-import { readFile } from 'node:fs/promises'
+import { readFile, rm } from 'node:fs/promises'
 import { webcrypto } from 'node:crypto'
 import { inflateRawSync } from 'node:zlib'
 import React from 'react'
@@ -83,9 +83,11 @@ test('local diagnostic replacement accepts bounded exports, verifies region, rej
   assert.throws(()=>kit.importLogs(' '.repeat(4*1024*1024+1),'cn'),/log-size/)
 })
 
-test('both diagnostic exporters include trustworthy regional metadata for new local replacements', async () => {
+test('both diagnostic exporters include trustworthy regional metadata for new local replacements', async (t) => {
   for(const [region, factory] of [['cn',chinaDiagnostics],['intl',internationalDiagnostics]]){
-    const store=factory({directory:path.join(tmpdir(),'dkn-feedback-test-'+webcrypto.randomUUID())})
+    const dir=path.join(tmpdir(),'dkn-feedback-test-'+webcrypto.randomUUID())
+    t.after(()=>rm(dir,{recursive:true,force:true}).catch(()=>{}))
+    const store=factory({directory:dir})
     const exported=await store.export()
     assert.equal(exported.region,region);assert.equal(exported.provider,'codebuddy-cli-'+region)
     assert.equal(fixture().kit.importLogs(JSON.stringify(exported),region).regionVerified,true)

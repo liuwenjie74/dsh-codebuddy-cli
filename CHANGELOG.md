@@ -1,5 +1,22 @@
 # 更新记录 / Changelog
 
+## 3.1.5 - 2026-12-30
+
+### 紧急安全隐私修复与防数据丢失补丁（CB-01 / CB-02 / CB-03 / CB-07）
+- **宿主退出时同步清理 `stdoutToFile` 临时输出目录（`lib/shared/cli-process.js`）**：
+  - 新增模块级 `activeOutTargets` 与统一 `ensureExitHook()`，在 `mkdtempSync` 创建 `dsh-cb-out-*` 后立即登记关闭回调，并在异步 `cleanupTemp()` 删除成功后移除；
+  - `cleanupChildrenOnExit()` 在终止活跃子进程树后同步关闭残留 `fd` 并执行 `rmSync(dir, { recursive: true, force: true })`，消除进程异常或提前退出时未脱敏 CLI 输出残留 `%TEMP%` 的泄露风险。
+- **防止 Windows 瞬态文件锁误归档清空历史诊断与 90 天用量（`lib/shared/{atomic-fs,diagnostics,usage-store}.js`）**：
+  - `atomic-fs.js` 导出 `RETRYABLE_FS_CODES`（`EPERM`、`EBUSY`、`EACCES`）供 `usage-store.js` 复用；
+  - `diagnostics.js` 启动读取改用 `readFileWithRetry()` 并抽取 `parseDiagnosticsEntries()`，仅对 `SyntaxError` 与 `LOG_INVALID_SHAPE` 允许置 `pendingCorruptArchive = true`；底层 IO 读错置 `readBlocked = true`（保持 `LOG_READ_FAILED`）并在下次 `persist()` 前重试合并读取，仍失败则禁止覆写或归档原文件；
+  - `usage-store.js` 的 `loadJsonlStream()` 对 `RETRYABLE_FS_CODES` 接入 4 次退避重试，抽取 `loadFromDisk()` / `tryRecoverRead()`；底层 IO 读错不再置 `pendingCorruptArchive = true`（保留既有状态机变量与源码契约），改为 `readBlocked = true` 并在后续写入前重试合并历史后全量原子落盘。
+- **修复 `redactUserPath` 混合斜杠与转义斜杠脱敏绕过（`src/client/10-helpers.js`、`lib/client.js`）**：
+  - 统一兼容正反斜杠与转义斜杠 `(?:\\{1,2}|\\?\/)`，并在两条正则用户名捕获组同时排除 `\` 与 `/`，修复 `C:\Users/Alice/...` 与 `C:\/Users\/Alice` 用户名泄露及 `C:/Users/Alice\AppData\...` 过度吞噬路径问题。
+- **修复跨平台测试环境隔离与临时目录清理（`test/{v262-runtime-convergence,feedback}.test.js`）**：
+  - `test/v262-runtime-convergence.test.js` 同步隔离并恢复 `process.env.LOCALAPPDATA`，避免非 Windows 下 `createAccountStore({ platform: 'win32' })` 写脏真实 `~/AppData/Local`；`test/feedback.test.js` 为 `dkn-feedback-test-*` 补齐 `t.after` 清理钩子。
+- **回归测试（`test/v315-safety-lock-redaction.test.js`）**：
+  - 新增 4 组回归用例覆盖 `process.exit(0)` 同步清理 `dsh-cb-out-*`、`diagnostics.js` 瞬态/持续 `EBUSY` 与损坏 JSON 分流、`usage-store.js` 瞬态/持续 `EPERM` 不误归档及解锁合并，以及 `redactUserPath` 混合/转义斜杠与反馈取证包导出脱敏。
+
 ## 3.1.4 - 2026-12-30
 
 ### 长会话历史工具结果 KV-Cache 友好裁剪与 `contextWindow` 上限封顶
