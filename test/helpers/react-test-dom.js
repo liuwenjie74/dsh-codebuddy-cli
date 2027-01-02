@@ -105,10 +105,54 @@ function matchesChain(el, parts, root) {
   return true
 }
 
+function splitSelectorAware(input, onComma) {
+  const out = []
+  let cur = ''
+  let quote = ''
+  let bracketDepth = 0
+  for (let i = 0; i < input.length; i += 1) {
+    const ch = input[i]
+    if (quote) {
+      cur += ch
+      if (ch === '\\' && i + 1 < input.length) {
+        i += 1
+        cur += input[i]
+      } else if (ch === quote) {
+        quote = ''
+      }
+      continue
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch
+      cur += ch
+      continue
+    }
+    if (ch === '[') {
+      bracketDepth += 1
+      cur += ch
+      continue
+    }
+    if (ch === ']') {
+      if (bracketDepth > 0) bracketDepth -= 1
+      cur += ch
+      continue
+    }
+    if (bracketDepth === 0 && (onComma ? ch === ',' : /\s/u.test(ch))) {
+      const trimmed = cur.trim()
+      if (trimmed) out.push(trimmed)
+      cur = ''
+      continue
+    }
+    cur += ch
+  }
+  const tail = cur.trim()
+  if (tail) out.push(tail)
+  return out
+}
+
 function querySubtree(root, selector, firstOnly = false) {
-  const groups = String(selector ?? '')
-    .split(',')
-    .map((s) => s.trim().split(/\s+/u).filter(Boolean))
+  const groups = splitSelectorAware(String(selector ?? ''), true)
+    .map((s) => splitSelectorAware(s, false))
     .filter((parts) => parts.length > 0)
   if (!groups.length) return firstOnly ? null : []
   const matches = []

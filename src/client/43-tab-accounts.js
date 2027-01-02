@@ -349,7 +349,7 @@
         ['cb-account-current', 'accountSummaryCurrent', currentLabel, true],
         ['cb-account-list', 'accountSummarySigned', `${signedInCount} / ${totalAccountSlots}`, true],
         ['cb-account-current', 'quotaRemain', !noDefaultHere && currentBalance?.available ? translate(t, 'accountCreditsLeft', { credits: currentBalance.remain ?? 0 }) : '—', !noDefaultHere && Boolean(currentBalance?.available)],
-        ['cb-rewrite', 'accountSummaryRotation', rotationOn ? t('accountOn') : t('accountOff'), rotationOn]
+        ...(multiSupported ? [['cb-rewrite', 'accountSummaryRotation', rotationOn ? t('accountOn') : t('accountOff'), rotationOn]] : [])
       ]
 
       const identityLine = (identity, code) => {

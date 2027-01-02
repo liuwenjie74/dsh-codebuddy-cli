@@ -33,7 +33,9 @@ test('preserves tool failure flags and instructs the model to honor DSH file and
 
 test('counts inline image data URIs without retaining contents and enforces the aggregate character budget', () => {
   const marker = 'PRIVATE_IMAGE_PAYLOAD_MARKER'
-  const uri = `data:image/png;base64,${'A'.repeat(MAX_INLINE_IMAGE_DATA_URI_CHARS - 'data:image/png;base64,'.length)}`
+  const prefix = 'data:image/png;base64,'
+  const perUriChars = MAX_INLINE_IMAGE_DATA_URI_CHARS / 2
+  const uri = `${prefix}${'A'.repeat(perUriChars - prefix.length)}`
   const messages = [{ role: 'user', content: [{ type: 'text', text: `prefix ${uri} ${marker}` }, { type: 'text', text: uri }] }]
   const stats = inlineImageDataUriStats(messages)
   assert.deepEqual(stats, { inlineImageDataUriCount: 2, inlineImageDataUriChars: uri.length * 2 })
@@ -41,6 +43,13 @@ test('counts inline image data URIs without retaining contents and enforces the 
   assert.deepEqual({ inlineImageDataUriCount: request.diagnostics.inlineImageDataUriCount,
     inlineImageDataUriChars: request.diagnostics.inlineImageDataUriChars }, stats)
   assert.equal(JSON.stringify(request.diagnostics).includes(marker), false)
+
+  const overMessages = [{ role: 'user', content: [{ type: 'text', text: `${uri}A` }, { type: 'text', text: uri }] }]
+  assert.throws(() => makeRequest({ messages: overMessages }, []), error => {
+    assert.equal(error.code, 'IMAGE_DATA_URI_TOO_LARGE')
+    assert.match(error.message, /未提交本轮模型请求/u)
+    return true
+  })
 
   const withinBudget = { inlineImageDataUriChars: MAX_INLINE_IMAGE_DATA_URI_CHARS }
   assert.doesNotThrow(() => assertInlineImageDataUriBudget(withinBudget))

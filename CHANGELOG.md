@@ -1,5 +1,23 @@
 # 更新记录 / Changelog
 
+## 3.2.4 - 2027-01-01
+
+### 复扫残留项与细节收口（R-01–R-04）
+- **远程代理 SSRF 边界收紧（`lib/shared/net-ssrf.js`）**：
+  - 移除 `isPrivateOrDnsReboundHost` 中重复检查 `signal?.aborted` 的空操作死分支；
+  - 在 `remoteProxy=true && failClosed=true` 时拦截非官方明文公网 IPv4/IPv6 字面量，同时保留直连与 `failClosed=false` 源站判定行为，并同步对齐 JSDoc 说明（`R-01`）。
+- **CN/INTL 请求校验一致性与契约显式化（`lib/shared/request.js`、`lib/cn/request.js`、`test/cn/request.test.js`）**：
+  - 将 `assertDataUriInMakeRequest` 统一为默认 `true` 并在 CN 端启用，使 CN 与 INTL 的 `makeRequest` 均直接拦截超 32,768 字符的内联图片 Data URI；
+  - 显式保留 CN 端 `includeCliInputBytesOnEnvelopeOverflow: false` 既有诊断契约（不在 `envelope` 阶段伪造 `cliInputBytes`）并补充注释说明（`R-02`）。
+- **代理清理精简与 Windows `cmd.exe` 登录命令引号兼容（`lib/shared/account-helpers.js`、`lib/shared/accounts.js`）**：
+  - 精简 `isolatedAccountEnv` 代理环境清理条件，仅对 `NO_PROXY` 执行通配判定，与 `lib/shared/cli-runtime.js` 保持一致；
+  - 将 `loginCommand` 的 `-File` 路径参数切换为 `quoteWindowsArg` 双引号转义，同时兼容 Windows `cmd.exe` 与 PowerShell 含空格路径（`R-03`）。
+- **非 Windows 账号页指标条清理与测试 DOM 选择器增强（`src/client/43-tab-accounts.js`、`lib/client.js`、`test/helpers/react-test-dom.js`）**：
+  - 在 `!multiSupported`（非 Windows）下从顶部 `summaryCells` 隐藏仅多账号模式生效的 `accountSummaryRotation` 指标格，并同步重建 `lib/client.js`；
+  - 为 `react-test-dom.js` 新增引号与方括号感知的 `splitSelectorAware`，支持带空格与逗号的属性选择器匹配（`R-04`）。
+- **回归测试（`test/v324-residual-hardening.test.js`）**：
+  - 新增 4 组回归用例覆盖 `R-01` 至 `R-04` 全部边界，全量单测增至 615 项并全部通过。
+
 ## 3.2.3 - 2026-12-31
 
 ### 工程门禁、发布可靠性、测试底座与文档收口（F-05–F-10 / F-18–F-20 / F-27–F-29 / F-37–F-41）

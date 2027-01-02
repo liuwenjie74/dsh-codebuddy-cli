@@ -336,13 +336,13 @@ test('v3.0.1 B-P1-6 & B-P1-7 & B-P2-6: quotePs Base64 括号、首次 add 回滚
     const snapBeforeLogin = await store.snapshot({})
     assert.equal(snapBeforeLogin.accounts.length, 1)
 
-    // B-P1-6: 在含智能撇号 ’ 的目录创建账号并 prepareLogin，验证 loginCommand 含括号包裹
+    // B-P1-6 + R-03: loginCommand 采用双引号转义兼容 cmd.exe 与 PowerShell，login.ps1 内部仍对智能引号目录使用 Base64 解码
     const smartStoreDir = path.join(dir, 'smart’s-root')
     const smartStore = acc.createAccountStore({ directory: smartStoreDir, platform: 'win32' })
     const sa = await smartStore.add('智能引号目录')
     await smartStore.prepareLogin({}, sa.id)
     const smartSnap = await smartStore.snapshot({})
-    assert.match(smartSnap.accounts[0].loginCommand, /-File \(\[Text\.Encoding\]::UTF8\.GetString\(\[Convert\]::FromBase64String\('/u)
+    assert.match(smartSnap.accounts[0].loginCommand, /-File "[^"]*smart’s-root[\\/][^"]+[\\/]login\.ps1"$/u)
     const loginScript = await readFile(path.join(smartStoreDir, sa.id, 'login.ps1'), 'utf8')
     assert.match(loginScript, /Set-Location -LiteralPath \(\[Text\.Encoding\]::UTF8\.GetString/u)
 
